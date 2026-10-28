@@ -1,3 +1,88 @@
+<template>
+  <div class="min-h-screen bg-gray-100">
+    <div class="container mx-auto p-4">
+      <div class="text-left">
+        <router-link to="/create-form" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-lg">
+          Back
+        </router-link>
+      </div>
+
+      <div class="bg-white shadow-md rounded my-6 p-4">
+        <h1 class="text-green-800 text-3xl font-bold mb-2">
+          แก้ไขรายการยานพาหนะหน่วยงาน {{ receivedOrgName }} ปี {{ receivedYear }}
+        </h1>
+
+        <input v-model="searchKeyword" type="text" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ, รุ่น)"
+          class="border rounded text-center py-2 px-4 mb-4" />
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full bg-white">
+            <thead class="bg-orange-300 text-white">
+              <tr>
+                <th class="text-center py-2">เลือก</th>
+                <th class="text-center py-2">ลำดับ</th>
+                <th class="text-center py-2">ทะเบียน</th>
+                <th class="text-center py-2">ยี่ห้อ</th>
+                <th class="text-center py-2">รุ่น</th>
+                <th class="text-center py-2">อายุการใช้งาน (ปี)</th>
+                <th class="text-center py-2">ตรวจปีล่าสุด</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr v-if="filteredVehicles.length === 0">
+                <td colspan="7" class="text-center py-4 text-gray-500">
+                  ไม่พบข้อมูล
+                </td>
+              </tr>
+
+              <tr v-for="(item, index) in filteredVehicles" :key="item.id" class="even:bg-gray-100">
+                <td class="text-center py-2">
+                  <input type="checkbox" v-model="item.selected" />
+                </td>
+
+                <td class="text-center py-2">{{ index + 1 }}</td>
+
+                <td class="text-center py-2">
+                  {{ item.detail?.plate_no || "-" }}
+                </td>
+
+                <td class="text-center py-2">
+                  {{ item.detail?.brand || "-" }}
+                </td>
+
+                <td class="text-center py-2">
+                  {{ item.detail?.model || "-" }}
+                </td>
+
+                <td class="text-center py-2">
+                  {{ getVehicleAge(item.detail?.first_use_date) }}
+                </td>
+
+                <td class="text-center py-2">
+                  {{ item.lastCheckYear || "-" }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-center gap-2">
+      <button @click="deleteSelected"
+        class="bg-red-500 text-white px-4 py-2 hover:bg-red-600 focus:outline-none rounded-lg">
+        ลบยานพาหนะ
+      </button>
+
+      <router-link to="/create-form"
+        class="bg-green-500 text-white px-4 py-2 hover:bg-green-600 focus:outline-none rounded-lg">
+        ยืนยัน
+      </router-link>
+    </div>
+  </div>
+</template>
+
 <script>
 import api from "@/services/api";
 
@@ -6,8 +91,9 @@ export default {
 
   data() {
     return {
-      machines: [],
-      searchmachines: "",
+      vehicles: [],
+      searchKeyword: "",
+      currentThaiYear: new Date().getFullYear() + 543,
     };
   },
 
@@ -28,20 +114,25 @@ export default {
       return this.$route.query.year;
     },
 
-    filterMachines() {
-      const keyword = this.searchmachines.toLowerCase().trim();
+    filteredVehicles() {
+      const keyword = this.searchKeyword.toLowerCase().trim();
 
-      return this.machines
-        .filter((machine) => {
-          const machineid = machine.machineid?.toLowerCase() || "";
-          const newdept = machine.detail?.newdept?.toLowerCase() || "";
+      return this.vehicles
+        .filter((item) => {
+          const plateNo = item.detail?.plate_no?.toLowerCase() || "";
+          const brand = item.detail?.brand?.toLowerCase() || "";
+          const model = item.detail?.model?.toLowerCase() || "";
 
-          return machineid.includes(keyword) || newdept.includes(keyword);
+          return (
+            plateNo.includes(keyword) ||
+            brand.includes(keyword) ||
+            model.includes(keyword)
+          );
         })
         .sort((a, b) => {
-          const machineA = a.machineid || "";
-          const machineB = b.machineid || "";
-          return machineA.localeCompare(machineB);
+          const plateA = a.detail?.plate_no || "";
+          const plateB = b.detail?.plate_no || "";
+          return plateA.localeCompare(plateB, "th");
         });
     },
   },
@@ -56,43 +147,40 @@ export default {
           },
         });
 
-        this.machines = response.data.map((machine) => ({
-          ...machine,
+        this.vehicles = response.data.map((item) => ({
+          ...item,
           selected: false,
         }));
       } catch (error) {
-        console.error("Error fetching machines:", error);
-        alert("Error fetching machine data. Please try again later.");
+        console.error("Error fetching vehicles:", error);
+        alert("ดึงข้อมูลยานพาหนะไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       }
     },
 
-    getMachineAge(recvdd) {
-      if (!recvdd || typeof recvdd !== "string") return "-";
+    // คำนวณอายุการใช้งานจาก first_use_date (format: YYYY-MM-DD ค.ศ.)
+    getVehicleAge(firstUseDate) {
+      if (!firstUseDate) return "-";
 
-      const parts = recvdd.split("/");
-      if (parts.length !== 3) return "-";
+      const date = new Date(firstUseDate);
+      if (Number.isNaN(date.getTime())) return "-";
 
-      const buddhistYear = parseInt(parts[2], 10);
-      if (Number.isNaN(buddhistYear)) return "-";
+      // แปลง ค.ศ. เป็น พ.ศ. แล้วหาผลต่าง
+      const useYear = date.getFullYear() + 543;
+      const age = this.currentThaiYear - useYear;
 
-      const currentThaiYear = new Date().getFullYear() + 543;
-      const age = currentThaiYear - buddhistYear;
-
-      if (age < 0 || age >= 100) return "-";
-
-      return age;
+      return age >= 100 || age < 0 ? "-" : age;
     },
 
     async deleteSelected() {
       try {
-        const selectedMachines = this.machines.filter(
-          (machine) => machine.selected,
+        const selectedVehicles = this.vehicles.filter(
+          (item) => item.selected,
         );
 
-        const planIds = selectedMachines.map((machine) => machine.id);
+        const planIds = selectedVehicles.map((item) => item.id);
 
         if (planIds.length === 0) {
-          alert("กรุณาเลือกเครื่องจักรกลที่ต้องการลบ");
+          alert("กรุณาเลือกยานพาหนะที่ต้องการลบ");
           return;
         }
 
@@ -103,11 +191,11 @@ export default {
         });
 
         if (response.status === 200) {
-          this.machines = this.machines.filter((machine) => !machine.selected);
+          this.vehicles = this.vehicles.filter((item) => !item.selected);
           alert("ดำเนินการลบข้อมูลแล้ว");
         }
       } catch (error) {
-        console.error("Error deleting machines:", error);
+        console.error("Error deleting vehicles:", error);
         alert("ไม่สามารถลบข้อมูลได้");
       }
     },
@@ -116,95 +204,3 @@ export default {
 </script>
 
 <style scoped></style>
-
-<template>
-  <div class="min-h-screen bg-gray-100">
-    <div class="container mx-auto p-4">
-      <div class="text-left">
-        <router-link
-          to="/create-form"
-          class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-lg"
-        >
-          Back
-        </router-link>
-      </div>
-
-      <div class="bg-white shadow-md rounded my-6 p-4">
-        <h1 class="text-green-800 text-3xl font-bold mb-2">
-          แก้ไขเครื่องจักรกลหน่วยงาน {{ receivedOrgName }} ปี {{ receivedYear }}
-        </h1>
-
-        <input
-          v-model="searchmachines"
-          type="text"
-          placeholder="ค้นหาเครื่องจักรกล"
-          class="border rounded text-center py-2 px-4 mb-4"
-        />
-
-        <div class="overflow-x-auto">
-          <table class="min-w-full bg-white">
-            <thead class="bg-orange-300 text-white">
-              <tr>
-                <th class="w-1/12 text-center py-2">เลือก</th>
-                <th class="w-1/12 text-center py-2">ลำดับ</th>
-                <th class="w-3/12 text-center py-2">หมายเลขเครื่องจักรกล</th>
-                <th class="w-3/12 text-center py-2">อายุการใช้งาน (ปี)</th>
-                <th class="w-2/12 text-center py-2">ตรวจปีล่าสุด</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              <tr v-if="filterMachines.length === 0">
-                <td colspan="5" class="text-center py-4 text-gray-500">
-                  ไม่พบข้อมูล
-                </td>
-              </tr>
-
-              <tr
-                v-for="(item, index) in filterMachines"
-                :key="item.id"
-                class="even:bg-gray-100"
-              >
-                <td class="text-center py-2">
-                  <input type="checkbox" v-model="item.selected" />
-                </td>
-
-                <td class="text-center py-2">{{ index + 1 }}</td>
-
-                <td class="text-center py-2">
-                  {{ item.machineid || "-" }}
-                </td>
-
-                <td class="text-center py-2">
-                  {{ getMachineAge(item.detail?.recvdd) }}
-                </td>
-
-                <td class="text-center py-2">
-                  {{ item.lastCheckYear || "-" }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="flex justify-center gap-2">
-      <button
-        @click="deleteSelected"
-        class="bg-red-500 text-white px-4 py-2 hover:bg-red-600 focus:outline-none rounded-lg"
-      >
-        ลบเครื่องจักร
-      </button>
-
-      <router-link
-        to="/create-form"
-        class="bg-green-500 text-white px-4 py-2 hover:bg-green-600 focus:outline-none rounded-lg"
-      >
-        ยืนยัน
-      </router-link>
-    </div>
-  </div>
-</template>
-
-

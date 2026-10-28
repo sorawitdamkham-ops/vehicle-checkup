@@ -1,43 +1,21 @@
 const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
-const InspectionItem = require("./chk_inspectionitem");
+const { decimalColumn } = require("./_decimal");
 
+// คะแนนรายหมวดของผลตรวจ (1 แถวต่อ 1 หมวด)
 const inspectiondetails = sequelize.define(
   "chk_inspectiondetails",
   {
-    detail_id: {
-      type: DataTypes.INTEGER(11),
-      autoIncrement: true,
-      allowNull: false,
-      primaryKey: true,
-    },
-    inspection_id: {
-      type: DataTypes.INTEGER(11),
-      allowNull: true,
-    },
-    item_id: {
-      type: DataTypes.INTEGER(11),
-      allowNull: true,
-    },
-    score_received: {
-      type: DataTypes.INTEGER(11),
-      allowNull: true,
-      defaultValue: 0,
-    },
-    remark: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
+    detail_id: { type: DataTypes.INTEGER, autoIncrement: true, allowNull: false, primaryKey: true },
+    inspection_id: { type: DataTypes.INTEGER, allowNull: false },
+    item_id: { type: DataTypes.INTEGER, allowNull: false },
+    // เดิม default 0 ตอนนี้ null = "ยังไม่มีคะแนน" (ต่างจาก 0 คะแนน)
+    score_received: decimalColumn("score_received", 5, 2, { allowNull: true, defaultValue: null }),
+    remark: { type: DataTypes.STRING(100), allowNull: true },
+    score_source: { type: DataTypes.ENUM("auto", "manual"), allowNull: false, defaultValue: "auto" },
+    scored_by: { type: DataTypes.INTEGER, allowNull: true },
   },
-  {
-    tableName: "chk_inspectiondetails",
-    timestamps: false,
-  },
+  { tableName: "chk_inspectiondetails", timestamps: false }
 );
-
-inspectiondetails.belongsTo(InspectionItem, {
-  foreignKey: "item_id",
-  as: "items",
-});
 
 module.exports = inspectiondetails;

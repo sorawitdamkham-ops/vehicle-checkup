@@ -32,7 +32,7 @@ export default {
   data() {
     return {
       filteredData: "",
-      totalMachineCount: 0,
+      totalVehicleCount: 0,
       countComplete: 0,
       chartData: {
         labels: ["จำนวนรายการตามแผน", "ผลดำเนินการ"],
@@ -66,7 +66,7 @@ export default {
           },
           title: {
             display: true,
-            text: `สรุปผลตรวจสภาพเครื่องจักรกล ประจำปี ${this.year}`,
+            text: `สรุปผลตรวจสภาพยานพาหนะ ประจำปี ${this.year}`,
             font: {
               size: 18,
             },
@@ -103,7 +103,7 @@ export default {
 
   watch: {
     year(newYear) {
-      this.chartOptions.plugins.title.text = `สรุปผลตรวจสภาพเครื่องจักร ประจำปี ${newYear}`;
+      this.chartOptions.plugins.title.text = `สรุปผลตรวจสภาพยานพาหนะ ประจำปี ${newYear}`;
       this.fetchData();
     },
   },
@@ -118,7 +118,7 @@ export default {
           `/plan/status?statusid=6&year=${this.year}`,
         );
 
-        this.totalMachineCount = response.data.totalMachineCount;
+        this.totalVehicleCount = response.data.totalVehicleCount;
         this.countComplete = response2.data.count;
         this.updateChartData();
       } catch (error) {
@@ -132,7 +132,7 @@ export default {
         datasets: [
           {
             ...this.chartData.datasets[0],
-            data: [this.totalMachineCount, 0],
+            data: [this.totalVehicleCount, 0],
           },
           {
             ...this.chartData.datasets[1],

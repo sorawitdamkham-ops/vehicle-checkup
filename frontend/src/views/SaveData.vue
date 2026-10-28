@@ -2,332 +2,6 @@
 <!--มีหน้าที่แสดงรายการตรวจตามเมนูต่างๆ(รอตรวจ กำลังตรวจ บันทึกผล เสร็จสิ้น ทั้งหมด) แบ่งแยกตามสถานะเท่านั้น-->
 <!--กรองตามสถานะ(status)ของรายการตรวจ-->
 
-<script>
-import Swal from "sweetalert2";
-import api from "@/services/api";
-import { generatePdf } from "@/utils/pdfGenerator";
-import { getPlanYears } from "@/utils/yearOptions";
-
-export default {
-  name: "SaveData",
-
-  // กำหนดตัวแปรของข้อมูลให้ computed จำไว้
-  data() {
-    // ตัวแปรพวกนี้จะนำไปผูกกับ v-model หรือ @click 
-    // ของ input หรือถูกประกาศเป็นอาร์เรย์เอาไว้รับข้อมูลดิบจาก backend
-    return {
-      activeTab: "รอตรวจ",
-      machines: [],
-      inspection_id: "",
-      searchmachines: "",
-      years: [],
-      forms: [],
-      loading: true,
-    };
-  },
-
-  // ทำงานครั้งเดียวหน้าเว็บเปิด
-  async created() {
-    await this.fetchYears();
-    await this.fetchForms();
-
-    if (this.selectedYear) {
-      await this.fetchMachine();
-    } else {
-      this.loading = false;
-    }
-  },
-
-  // ทำงานใหม่ทุกครั้งเมื่อข้อมูลใน state(ที่กำหนดไว้ data() หรือ store)มีการเปลี่ยนแปลง
-  computed: {
-    selectedYear: {
-      get() {
-        return String(this.$store.getters.selectedYear || "");
-      },
-      set(value) {
-        const year = String(value || "");
-
-        this.$store.commit("setSelectedYear", year);
-
-        this.$router.replace({
-          query: {
-            ...this.$route.query,
-            year,
-          },
-        });
-
-        this.fetchMachine();
-      },
-    },
-
-    filteredItems() {
-      let filtered = [];
-
-      // ถ้ากดปุ่มทั้งหมด ให้แสดงรายการทั้งหมดเลยไม่ว่าจะสถานะใดก็ตาม(plan ทั้งหมด)
-      if (this.activeTab === "ทั้งหมด") {
-        filtered = this.machines;
-        // ถ้ากดปุ่มบันทึกผล ให้แสดงรายการที่เป็นสถานะ บันทึกผล,ผู้ตรวจลงนาม,หน่วยงานลงนาม เท่านั้น
-      } else if (this.activeTab === "บันทึกผล") {
-        filtered = this.machines.filter(
-          (item) =>
-            item.status?.status === "บันทึกผล" ||
-            item.status?.status === "ผู้ตรวจลงนาม" ||
-            item.status?.status === "หน่วยงานลงนาม",
-        );
-      } else {
-        filtered = this.machines.filter(
-          (item) => item.status?.status === this.activeTab,
-        );
-      }
-
-      if (this.searchmachines.trim() !== "") {
-        const searchQuery = this.searchmachines.toLowerCase().trim();
-
-        filtered = filtered.filter((item) => {
-          const machineid = item.machineid?.toLowerCase() || "";
-          const orgName = item.organization?.name?.toLowerCase() || "";
-          const budgetdesc = item.detail?.budgetdesc?.toLowerCase() || "";
-
-          return (
-            machineid.includes(searchQuery) ||
-            orgName.includes(searchQuery) ||
-            budgetdesc.includes(searchQuery)
-          );
-        });
-      }
-
-      return filtered.sort((a, b) => {
-        const machineA = a.machineid || "";
-        const machineB = b.machineid || "";
-
-        return machineA.localeCompare(machineB);
-      });
-    },
-  },
-
-  methods: {
-    async fetchYears() {
-      this.years = await getPlanYears();
-
-      const currentThaiYear = String(new Date().getFullYear() + 543);
-      const yearFromQuery = this.$route.query.year
-        ? String(this.$route.query.year)
-        : "";
-
-      if (yearFromQuery && this.years.includes(yearFromQuery)) {
-        this.selectedYear = yearFromQuery;
-        return;
-      }
-
-      if (!this.selectedYear) {
-        this.selectedYear = this.years.includes(currentThaiYear)
-          ? currentThaiYear
-          : this.years[this.years.length - 1];
-      }
-    },
-
-    // ดึงข้อมูล machines มาเก็บไว้ในตัวแปร this.machines (น่าจะมี status ติดมาด้วย)
-    async fetchMachine() {
-      try {
-        if (!this.selectedYear) return;
-
-        this.loading = true;
-
-        const response = await api.get("/plan/machine", {
-          params: {
-            year: this.selectedYear,
-          },
-        });
-
-        this.machines = response.data || [];
-      } catch (error) {
-        console.error("Error fetching machine data:", error);
-        this.machines = [];
-      } finally {
-        this.loading = false;
-      }
-    },
-
-    // ดึงข้อมูลแบบฟอร์มมาแล้วเก็บไว้ในตัวแปร this.forms
-    async fetchForms() {
-      try {
-        const response = await api.get("/form");
-        this.forms = response.data || [];
-      } catch (error) {
-        console.error("Error fetching forms:", error);
-        this.forms = [];
-      }
-    },
-
-    // ไม่เขียนใน computed เพราะมีการรับพารามิเตอร์มาด้วย
-    async updateForm(item) {
-      try {
-        if (!item?.detail?.form?.id) {
-          alert("ไม่พบข้อมูลแบบฟอร์ม");
-          return;
-        }
-
-        await api.put(`/machine/updateform/${item.machineid}`, {
-          form_id: item.detail.form.id,
-        });
-
-        const selectedForm = this.forms.find(
-          (form) => form.id === item.detail.form.id,
-        );
-
-        if (selectedForm) {
-          item.detail.form = {
-            ...item.detail.form,
-            ...selectedForm,
-          };
-        }
-
-        alert("อัปเดทแบบฟอร์มเรียบร้อย");
-      } catch (error) {
-        console.error("Error updating form:", error);
-        alert("ไม่สามารถอัปเดทแบบฟอร์มได้");
-      }
-    },
-
-    async createinspection(machineid, statusid, plan_id, form_id) {
-      if (!form_id) {
-        alert("ไม่พบข้อมูลแบบฟอร์ม");
-        return;
-      }
-
-      Swal.fire({
-        title: "ต้องการสร้างแบบฟอร์ม <br> การตรวจสภาพ หรือไม่?",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#3085d6",
-        cancelButtonColor: "#d33",
-        confirmButtonText: "ตกลง",
-        cancelButtonText: "ยกเลิก",
-      }).then(async (result) => {
-        if (result.isConfirmed) {
-          try {
-            const inspection_id = await this.inspectioncreate(plan_id);
-
-            await this.createForm(form_id, inspection_id);
-            await this.updateStatus(plan_id, statusid);
-
-            Swal.fire(
-              "ดำเนินการสร้างแบบฟอร์ม <br> การตรวจสภาพแล้ว",
-              "",
-              "success",
-            ).then(async () => {
-              await this.fetchMachine();
-            });
-          } catch (error) {
-            console.error("Error creating inspection:", error);
-            Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถสร้างแบบฟอร์มได้", "error");
-          }
-        } else if (result.dismiss === Swal.DismissReason.cancel) {
-          Swal.fire("ยกเลิกแบบฟอร์มการตรวจ", "", "error");
-        }
-      });
-    },
-
-    viewinpection(machineid, inspection_id) {
-      this.$router.push({
-        name: "SaveDataCheckup",
-        query: {
-          machineid,
-          inspectionid: inspection_id,
-          year: this.selectedYear,
-        },
-      });
-    },
-
-    viewhistory(machineid) {
-      this.$router.push({
-        name: "SaveDataHistory",
-        query: {
-          machineid,
-          year: this.selectedYear,
-        },
-      });
-    },
-
-    // รับพารามิเตอร์เป็น item.status?.status เพื่อคืนค่าสีของแต่ละ status กลับไป
-    statusColor(status) {
-      switch (status) {
-        case "รอตรวจ":
-          return "bg-red-400";
-        case "กำลังตรวจ":
-          return "bg-orange-400";
-        case "บันทึกผล":
-        case "ผู้ตรวจลงนาม":
-        case "หน่วยงานลงนาม":
-          return "bg-yellow-400";
-        default:
-          return "bg-green-400";
-      }
-    },
-
-    async updateStatus(planid, statusid) {
-      try {
-        await api.put(`/plan/updatestatus/${planid}`, {
-          statusid,
-        });
-      } catch (error) {
-        console.error("Error updating status:", error);
-        throw new Error("Failed to update the status in the database");
-      }
-    },
-
-    async inspectioncreate(plan_id) {
-      try {
-        const response = await api.post("/inspection/create", {
-          plan_id,
-        });
-
-        return response.data.inspection_id;
-      } catch (error) {
-        console.error("Error creating inspection:", error);
-        throw new Error("Failed to inspectioncreate");
-      }
-    },
-
-    async createForm(form_id, inspection_id) {
-      try {
-        const itemdata = await api.get(`/inspection/item/${form_id}`);
-
-        for (const item of itemdata.data) {
-          await api.post("/inspection/form/create", {
-            inspection_id,
-            item_id: item.item_id,
-          });
-        }
-
-        // เพิ่มบรรทัดนี้: สร้างแถว chk_inspecsubdetails ให้ครบทุก detail ที่เพิ่งสร้างไป
-        await api.post("/inspection/subitem/create", {
-          inspection_id,
-        });
-
-      } catch (error) {
-        console.error("Error creating form details:", error);
-        throw new Error("Failed to Create Form");
-      }
-    },
-
-    async handleGeneratePdf(machineId, inspection_id, typemachine) {
-      try {
-        if (!machineId || !inspection_id || !typemachine) {
-          alert("ไม่พบข้อมูลสำหรับสร้าง PDF");
-          return;
-        }
-
-        await generatePdf(machineId, inspection_id, typemachine);
-      } catch (error) {
-        console.error("Error generating PDF:", error);
-        alert("เกิดข้อผิดพลาดในการสร้าง PDF");
-      }
-    },
-  },
-};
-</script>
-
 <template>
   <div class="min-h-screen bg-gray-100">
     <div class="container mx-auto p-4">
@@ -342,11 +16,11 @@ export default {
         </div>
 
         <h1 class="text-green-800 text-3xl font-bold mb-4">
-          บันทึกผลการตรวจสภาพเครื่องจักรกล
+          บันทึกผลการตรวจสภาพยานพาหนะ
           <span v-if="selectedYear">ปี {{ selectedYear }}</span>
         </h1>
 
-        <input v-model="searchmachines" list="carNumOption" id="SearchCar" placeholder="ค้นหาเครื่องจักรกล"
+        <input v-model="searchKeyword" list="carNumOption" id="SearchCar" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ, รุ่น)"
           class="border text-center rounded py-2 px-4 mb-4" />
 
         <div class="flex flex-wrap gap-2 mb-4">
@@ -380,13 +54,12 @@ export default {
           <table class="min-w-full bg-white">
             <thead class="bg-orange-300 text-white">
               <tr>
-                <!--ลำดับกับหมายเลขเครื่องจักรกล จะแสดงให้ทุกปุ่ม-->
                 <th class="w-1/12 text-center py-2">ลำดับ</th>
-                <th class="w-2/12 text-center py-2">หมายเลขเครื่องจักรกล</th>
+                <th class="w-2/12 text-center py-2">ทะเบียน</th>
 
-                <!--เขียนเงื่อนไขการแสดงหัวข้อในแต่ละปุ่ม-->
+                <!--แสดงคอลัมน์ยี่ห้อ/รุ่นเฉพาะแท็บ ทั้งหมด และ รอตรวจ-->
                 <th v-if="activeTab === 'ทั้งหมด' || activeTab === 'รอตรวจ'" class="w-2/12 text-center py-2">
-                  ชื่อเครื่องจักรกล
+                  ยี่ห้อ / รุ่น
                 </th>
 
                 <th class="w-1/12 text-center py-2">หน่วยงาน</th>
@@ -427,11 +100,11 @@ export default {
               <tr v-else v-for="(item, index) in filteredItems" :key="item.id" class="even:bg-gray-100">
                 <td class="text-center py-2">{{ index + 1 }}</td>
 
-                <td class="text-center py-2">{{ item.machineid }}</td>
+                <td class="text-center py-2">{{ item.detail?.plate_no || "-" }}</td>
 
-                <!--ชื่อเครื่องจักรกล-->
+                <!--ยี่ห้อ / รุ่น-->
                 <td v-if="activeTab === 'ทั้งหมด' || activeTab === 'รอตรวจ'" class="text-center py-2">
-                  {{ item.detail?.budgetdesc || "-" }}
+                  {{ [item.detail?.brand, item.detail?.model].filter(Boolean).join(" ") || "-" }}
                 </td>
 
                 <td class="text-center py-2">
@@ -442,7 +115,7 @@ export default {
                   <select v-if="item.detail && item.detail.form" v-model="item.detail.form.id"
                     @change="updateForm(item)" class="border rounded px-2 py-1 w-full min-w-[180px] text-sm">
                     <option v-for="form in forms" :key="form.id" :value="form.id">
-                      {{ form.form_type }} - {{ form.form_title }}
+                      {{ form.form_title }}
                     </option>
                   </select>
 
@@ -472,8 +145,8 @@ export default {
                 <td v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="text-center py-2">
                   <div class="flex justify-center items-center">
                     <button style="margin-right: 10px" v-if="item.inspections?.[0]?.inspection_id" @click="
-                      viewinpection(
-                        item.machineid,
+                      viewInspection(
+                        item.vehicle_id,
                         item.inspections[0].inspection_id,
                       )
                       " type="button">
@@ -484,16 +157,8 @@ export default {
                       </svg>
                     </button>
 
-                    <button v-if="
-                      item.inspections?.[0]?.inspection_id &&
-                      item.detail?.form?.form_type
-                    " type="button" @click="
-                      handleGeneratePdf(
-                        item.machineid,
-                        item.inspections[0].inspection_id,
-                        item.detail.form.form_type,
-                      )
-                      ">
+                    <button v-if="item.inspections?.[0]?.inspection_id" type="button" title="ออกใบรายงานผล (PDF)"
+                      @click="handleGeneratePdf(item.inspections[0].inspection_id)">
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
                         stroke="currentColor" class="size-6">
                         <path stroke-linecap="round" stroke-linejoin="round"
@@ -505,20 +170,20 @@ export default {
                   </div>
                 </td>
 
-                <!--เมื่อกดปุ่มเริ่มตรวจ จะเรียกใช้ createinspection พร้อมอัพเดทสถานะ-->
+                <!--เมื่อกดปุ่มเริ่มตรวจ จะเรียกใช้ createInspection พร้อมอัพเดทสถานะ-->
                 <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
                   <button @click="
-                    createinspection(
-                      item.machineid,
+                    createInspection(
+                      item.vehicle_id,
                       2,
                       item.id,
-                      item.detail?.form?.form_type,
+                      item.detail?.form?.id,
                     )
                     " class="inline-block bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-center">
                     เริ่มตรวจ
                   </button>
 
-                  <button @click="viewhistory(item.machineid)"
+                  <button @click="viewHistory(item.vehicle_id)"
                     class="inline-block bg-yellow-100 hover:bg-yellow-200 text-green-600 px-4 py-2 rounded-lg text-center">
                     ประวัติการตรวจ
                   </button>
@@ -526,8 +191,8 @@ export default {
 
                 <td v-if="activeTab === 'กำลังตรวจ'" class="text-center py-2">
                   <button v-if="item.inspections?.[0]?.inspection_id" @click="
-                    viewinpection(
-                      item.machineid,
+                    viewInspection(
+                      item.vehicle_id,
                       item.inspections[0].inspection_id,
                     )
                     " class="inline-block bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-center">
@@ -542,3 +207,349 @@ export default {
     </div>
   </div>
 </template>
+
+<script>
+import Swal from "sweetalert2";
+import api from "@/services/api";
+import { generatePdf } from "@/utils/pdfGenerator";
+import { getPlanYears } from "@/utils/yearOptions";
+
+export default {
+  name: "SaveData",
+
+  // กำหนดตัวแปรของข้อมูลให้ computed จำไว้
+  data() {
+    // ตัวแปรพวกนี้จะนำไปผูกกับ v-model หรือ @click 
+    // ของ input หรือถูกประกาศเป็นอาร์เรย์เอาไว้รับข้อมูลดิบจาก backend
+    return {
+      activeTab: "รอตรวจ",
+      vehicles: [],
+      inspection_id: "",
+      searchKeyword: "",
+      years: [],
+      forms: [],
+      loading: true,
+    };
+  },
+
+  // ทำงานครั้งเดียวหน้าเว็บเปิด
+  async created() {
+    await this.fetchYears();
+    await this.fetchForms();
+
+    if (this.selectedYear) {
+      await this.fetchVehicles();
+    } else {
+      this.loading = false;
+    }
+  },
+
+  // ทำงานใหม่ทุกครั้งเมื่อข้อมูลใน state(ที่กำหนดไว้ data() หรือ store)มีการเปลี่ยนแปลง
+  computed: {
+    selectedYear: {
+      get() {
+        return String(this.$store.getters.selectedYear || "");
+      },
+      set(value) {
+        const year = String(value || "");
+
+        this.$store.commit("setSelectedYear", year);
+
+        this.$router.replace({
+          query: {
+            ...this.$route.query,
+            year,
+          },
+        });
+
+        this.fetchVehicles();
+      },
+    },
+
+    filteredItems() {
+      let filtered = [];
+
+      // ถ้ากดปุ่มทั้งหมด ให้แสดงรายการทั้งหมดเลยไม่ว่าจะสถานะใดก็ตาม(plan ทั้งหมด)
+      if (this.activeTab === "ทั้งหมด") {
+        filtered = this.vehicles;
+        // ถ้ากดปุ่มบันทึกผล ให้แสดงรายการที่เป็นสถานะ บันทึกผล,ผู้ตรวจลงนาม,หน่วยงานลงนาม เท่านั้น
+      } else if (this.activeTab === "บันทึกผล") {
+        filtered = this.vehicles.filter(
+          (item) =>
+            item.status?.status === "บันทึกผล" ||
+            item.status?.status === "ผู้ตรวจลงนาม" ||
+            item.status?.status === "หน่วยงานลงนาม",
+        );
+      } else {
+        filtered = this.vehicles.filter(
+          (item) => item.status?.status === this.activeTab,
+        );
+      }
+
+      if (this.searchKeyword.trim() !== "") {
+        const searchQuery = this.searchKeyword.toLowerCase().trim();
+
+        filtered = filtered.filter((item) => {
+          const plateNo = item.detail?.plate_no?.toLowerCase() || "";
+          const brand = item.detail?.brand?.toLowerCase() || "";
+          const model = item.detail?.model?.toLowerCase() || "";
+          const orgName = item.organization?.name?.toLowerCase() || "";
+
+          return (
+            plateNo.includes(searchQuery) ||
+            brand.includes(searchQuery) ||
+            model.includes(searchQuery) ||
+            orgName.includes(searchQuery)
+          );
+        });
+      }
+
+      return filtered.sort((a, b) => {
+        const plateA = a.detail?.plate_no || "";
+        const plateB = b.detail?.plate_no || "";
+
+        return plateA.localeCompare(plateB, "th");
+      });
+    },
+  },
+
+  methods: {
+    async fetchYears() {
+      this.years = await getPlanYears();
+
+      const currentThaiYear = String(new Date().getFullYear() + 543);
+      const yearFromQuery = this.$route.query.year
+        ? String(this.$route.query.year)
+        : "";
+
+      if (yearFromQuery && this.years.includes(yearFromQuery)) {
+        this.selectedYear = yearFromQuery;
+        return;
+      }
+
+      if (!this.selectedYear) {
+        this.selectedYear = this.years.includes(currentThaiYear)
+          ? currentThaiYear
+          : this.years[this.years.length - 1];
+      }
+    },
+
+    // ดึงข้อมูลยานพาหนะมาเก็บไว้ในตัวแปร this.vehicles (มี status ติดมาด้วย)
+    async fetchVehicles() {
+      try {
+        if (!this.selectedYear) return;
+
+        this.loading = true;
+
+        const response = await api.get("/plan/machine", {
+          params: {
+            year: this.selectedYear,
+          },
+        });
+
+        this.vehicles = response.data || [];
+      } catch (error) {
+        console.error("Error fetching vehicle data:", error);
+        this.vehicles = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    // ดึงข้อมูลแบบฟอร์มมาแล้วเก็บไว้ในตัวแปร this.forms
+    async fetchForms() {
+      try {
+        const response = await api.get("/form");
+        this.forms = response.data || [];
+      } catch (error) {
+        console.error("Error fetching forms:", error);
+        this.forms = [];
+      }
+    },
+
+    // อัปเดตแบบฟอร์มของยานพาหนะ
+    async updateForm(item) {
+      try {
+        if (!item?.detail?.form?.id) {
+          alert("ไม่พบข้อมูลแบบฟอร์ม");
+          return;
+        }
+
+        await api.put(`/vehicles/updateform/${item.vehicle_id}`, {
+          form_id: item.detail.form.id,
+        });
+
+        const selectedForm = this.forms.find(
+          (form) => form.id === item.detail.form.id,
+        );
+
+        if (selectedForm) {
+          item.detail.form = {
+            ...item.detail.form,
+            ...selectedForm,
+          };
+        }
+
+        alert("อัปเดทแบบฟอร์มเรียบร้อย");
+      } catch (error) {
+        console.error("Error updating form:", error);
+        alert("ไม่สามารถอัปเดทแบบฟอร์มได้");
+      }
+    },
+
+    // vehicleId ใช้ส่งต่อไปหน้าให้คะแนน (VehicleScoring) หลังสร้างรอบตรวจสำเร็จ
+    async createInspection(vehicleId, statusid, plan_id, form_id) {
+      if (!form_id) {
+        alert("ไม่พบข้อมูลแบบฟอร์ม");
+        return;
+      }
+
+      Swal.fire({
+        title: "ต้องการสร้างแบบฟอร์ม <br> การตรวจสภาพ หรือไม่?",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "ตกลง",
+        cancelButtonText: "ยกเลิก",
+      }).then(async (result) => {
+        if (result.isConfirmed) {
+          try {
+            const inspection_id = await this.inspectionCreate(plan_id);
+
+            await this.createForm(form_id, inspection_id);
+            await this.updateStatus(plan_id, statusid);
+
+            Swal.fire(
+              "ดำเนินการสร้างแบบฟอร์ม <br> การตรวจสภาพแล้ว",
+              "",
+              "success",
+            ).then(() => {
+              // ไปหน้าให้คะแนนต่อเลย (เดิมอยู่หน้าเดิมแล้วแค่โหลดรายการใหม่)
+              this.goToScoring(vehicleId, inspection_id);
+            });
+          } catch (error) {
+            console.error("Error creating inspection:", error);
+            Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถสร้างแบบฟอร์มได้", "error");
+          }
+        } else if (result.dismiss === Swal.DismissReason.cancel) {
+          Swal.fire("ยกเลิกแบบฟอร์มการตรวจ", "", "error");
+        }
+      });
+    },
+
+    // หน้ากรอก/ให้คะแนนผลตรวจของสคีมายานพาหนะใหม่คือ VehicleScoring
+    // (SaveDataCheckup เป็นหน้าของระบบเครื่องจักรกลเดิม ยังไม่ได้พอร์ต)
+    goToScoring(vehicleId, inspection_id) {
+      this.$router.push({
+        name: "VehicleScoring",
+        query: {
+          vehicleId,
+          inspectionid: inspection_id,
+          year: this.selectedYear,
+        },
+      });
+    },
+
+    viewInspection(vehicleId, inspection_id) {
+      this.goToScoring(vehicleId, inspection_id);
+    },
+
+    viewHistory(vehicleId) {
+      this.$router.push({
+        name: "SaveDataHistory",
+        query: {
+          vehicleId,
+          year: this.selectedYear,
+        },
+      });
+    },
+
+    // รับพารามิเตอร์เป็น item.status?.status เพื่อคืนค่าสีของแต่ละ status กลับไป
+    statusColor(status) {
+      switch (status) {
+        case "รอตรวจ":
+          return "bg-red-400";
+        case "กำลังตรวจ":
+          return "bg-orange-400";
+        case "บันทึกผล":
+        case "ผู้ตรวจลงนาม":
+        case "หน่วยงานลงนาม":
+          return "bg-yellow-400";
+        default:
+          return "bg-green-400";
+      }
+    },
+
+    async updateStatus(planid, statusid) {
+      try {
+        await api.put(`/plan/updatestatus/${planid}`, {
+          statusid,
+        });
+      } catch (error) {
+        console.error("Error updating status:", error);
+        throw new Error("Failed to update the status in the database");
+      }
+    },
+
+    async inspectionCreate(plan_id) {
+      try {
+        const response = await api.post("/inspection/create", {
+          plan_id,
+        });
+
+        return response.data.inspection_id;
+      } catch (error) {
+        console.error("Error creating inspection:", error);
+        throw new Error("Failed to inspectionCreate");
+      }
+    },
+
+    async createForm(form_id, inspection_id) {
+      try {
+        const itemdata = await api.get(`/inspection/item/${form_id}`);
+
+        for (const item of itemdata.data) {
+          await api.post("/inspection/form/create", {
+            inspection_id,
+            item_id: item.item_id,
+          });
+        }
+
+        // เพิ่มบรรทัดนี้: สร้างแถว chk_inspecsubdetails ให้ครบทุก detail ที่เพิ่งสร้างไป
+        await api.post("/inspection/subitem/create", {
+          inspection_id,
+        });
+
+      } catch (error) {
+        console.error("Error creating form details:", error);
+        throw new Error("Failed to Create Form");
+      }
+    },
+
+    async handleGeneratePdf(inspection_id) {
+      if (!inspection_id) {
+        Swal.fire("ไม่พบข้อมูล", "รอบการตรวจนี้ยังไม่มีข้อมูลสำหรับออกรายงาน", "warning");
+        return;
+      }
+
+      try {
+        const { previewed } = await generatePdf(inspection_id);
+        // ปกติจะเปิดพรีวิวในแท็บใหม่ ถ้าเบราว์เซอร์บล็อกป๊อปอัปจะกลายเป็นโหลดลงเครื่อง
+        // ต้องบอกผู้ใช้ ไม่งั้นเขาจะงงว่ากดแล้วไม่มีอะไรขึ้น
+        if (!previewed) {
+          Swal.fire(
+            "ดาวน์โหลดไฟล์แล้ว",
+            "เบราว์เซอร์บล็อกการเปิดแท็บใหม่ จึงบันทึกไฟล์ลงเครื่องให้แทน " +
+              "ถ้าต้องการดูพรีวิว ให้อนุญาตป๊อปอัปของเว็บนี้",
+            "info",
+          );
+        }
+      } catch (error) {
+        console.error("Error generating PDF:", error);
+        Swal.fire("ออกรายงานไม่สำเร็จ", error.message || "เกิดข้อผิดพลาดในการสร้าง PDF", "error");
+      }
+    },
+  },
+};
+</script>

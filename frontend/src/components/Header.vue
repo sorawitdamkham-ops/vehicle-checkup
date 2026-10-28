@@ -1,11 +1,14 @@
 <script>
 import { mapGetters } from "vuex";
+import api from "@/services/api";
 
 export default {
   data() {
     return {
       isMobileMenuOpen: false,
       isProfileMenuOpen: false,
+      // จำนวนงานที่รอเราลงนาม แสดงเป็นตัวเลขข้างเมนู "ลงนาม"
+      signCount: 0,
     };
   },
 
@@ -16,12 +19,12 @@ export default {
     menus() {
       return [
         // กำหนดว่าแต่ละหน้าให้กำหนด label เป็นอะไร และ role ใดที่สามารถเข้าถึงได้บ้าง
-        { path: "/admin", label: "หน้าหลัก", roles: ["admin"] },
-        { path: "/user", label: "หน้าหลัก", roles: ["user"] },
-        { path: "/create-form", label: "สร้างแบบฟอร์ม", roles: ["admin"] },
-        { path: "/save-data", label: "บันทึกข้อมูล", roles: ["admin"] },
-        { path: "/sign", label: "ลงนาม", roles: ["admin", "user"] },
-        { path: "/report", label: "รายงาน", roles: ["admin", "user"] },
+        { path: "/admin", label: "หน้าหลัก", roles: ["superadmin", "admin"] },
+        { path: "/create-form", label: "สร้างแบบฟอร์ม", roles: ["superadmin", "admin"] },
+        { path: "/save-data", label: "บันทึกข้อมูล", roles: ["superadmin", "admin"] },
+        { path: "/sign", label: "ลงนาม", roles: ["superadmin", "admin"] },
+        { path: "/report", label: "รายงาน", roles: ["superadmin", "admin"] },
+        { path: "/manage", label: "จัดการข้อมูล", roles: ["superadmin"] },
       ];
     },
 
@@ -34,7 +37,31 @@ export default {
     },
   },
 
+  watch: {
+    // เปลี่ยนหน้าแล้วอัปเดตตัวเลข เช่น เพิ่งลงนามเสร็จจำนวนต้องลดลง
+    $route: "loadSignCount",
+  },
+
+  mounted() {
+    this.loadSignCount();
+  },
+
   methods: {
+    async loadSignCount() {
+      if (!this.isAuthenticated) {
+        this.signCount = 0;
+        return;
+      }
+
+      try {
+        const res = await api.get("/vehicle-inspection/pending-signatures");
+        this.signCount = res.data.counts.my_turn;
+      } catch {
+        // ไม่ให้ตัวเลขแจ้งเตือนทำให้ทั้งหน้าพัง
+        this.signCount = 0;
+      }
+    },
+
     toggleMobileMenu() {
       // ทำให้ isMobileMenuOpen เป็น true เมื่อแสดงเมนูสำหรับมือถือ
       this.isMobileMenuOpen = !this.isMobileMenuOpen;
@@ -48,11 +75,10 @@ export default {
       this.isMobileMenuOpen = false;
     },
 
-    logout() {
+    async logout() {
       if (confirm("ต้องการออกจากระบบ หรือไม่")) {
-        this.$store.dispatch("logout");
-
-        window.location.replace(process.env.VUE_APP_API_BASE_URL + "/logout");
+        await this.$store.dispatch("logout");
+        this.$router.push("/login");
       }
     },
   },
@@ -73,7 +99,7 @@ export default {
         class="container mx-auto px-4 py-3 flex justify-between items-center"
       >
         <router-link to="/" class="text-white text-lg font-semibold">
-          ระบบตรวจสภาพเครื่องจักรกล ออนไลน์
+          ระบบตรวจสภาพยานพาหนะ ออนไลน์
         </router-link>
 
         <button
@@ -97,6 +123,10 @@ export default {
             class="text-white hover:text-gray-300"
           >
             {{ menu.label }}
+            <span v-if="menu.path === '/sign' && signCount"
+              class="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5">
+              {{ signCount }}
+            </span>
           </router-link>
 
           <div class="relative ml-4">
@@ -105,7 +135,7 @@ export default {
               @click="toggleProfileMenu"
               class="flex items-center text-white"
             >
-              {{ currentUser?.displayName }}
+              {{ currentUser?.name }}
               <span class="ml-1">▼</span>
             </button>
 
@@ -140,6 +170,10 @@ export default {
         @click="closeMobile"
       >
         {{ menu.label }}
+        <span v-if="menu.path === '/sign' && signCount"
+          class="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5">
+          {{ signCount }}
+        </span>
       </router-link>
 
       <button @click="logout">ออกจากระบบ</button>

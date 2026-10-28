@@ -16,7 +16,7 @@ export default {
       selectedOrg: null,
       years: [],
       filteredData: [],
-      totalMachineCount: null,
+      totalVehicleCount: null,
     };
   },
 
@@ -76,7 +76,7 @@ export default {
       try {
         if (!this.selectedYear) return;
 
-        this.totalMachineCount = null;
+        this.totalVehicleCount = null;
 
         const res = await api.get("/plan/data", {
           params: {
@@ -91,11 +91,11 @@ export default {
           return orgA.localeCompare(orgB, "th");
         });
 
-        this.totalMachineCount = res.data.totalMachineCount ?? 0;
+        this.totalVehicleCount = res.data.totalVehicleCount ?? 0;
       } catch (err) {
         console.error("Error fetching plan data:", err);
         this.filteredData = [];
-        this.totalMachineCount = 0;
+        this.totalVehicleCount = 0;
       }
     },
 
@@ -114,27 +114,19 @@ export default {
         return;
       }
 
-      // เมื่อกดปุ่ม OK ให้ push ไปที่หน้ารายการเครื่องจักรของฝ่ายนั้นเท่านั้น(กรณีเลือกทั้งปีและฝ่าย)
-      if (this.selectedOrg) {
-        this.$router.push({
-          name: "CreateFormSelect",
-          query: {
-            year: this.selectedYear,
-            org: JSON.stringify(this.selectedOrg),
-          },
-        });
-      } 
-      // เมื่อกดปุ่ม OK ให้ push ไปที่หน้ารายการเครื่องจักร "ทั้งหมด"(กรณีเลือกแค่ปี)
-      // !!! สำคัญมาก: จะแนบ "all" ไปกับ url ซึ่งมีผลกับหน้า CreateFormSelect.vue
-      else {
-        this.$router.push({
-          name: "CreateFormSelect",
-          query: {
-            year: this.selectedYear,
-            all: "true",
-          },
-        });
+      if (!this.selectedOrg) {
+        alert("กรุณาเลือกหน่วยงานก่อนสร้างแผน");
+        return;
       }
+
+      // push ไปที่หน้ารายการยานพาหนะของฝ่ายที่เลือก
+      this.$router.push({
+        name: "CreateFormSelect",
+        query: {
+          year: this.selectedYear,
+          org: JSON.stringify(this.selectedOrg),
+        },
+      });
     },
 
     goTocreateformedit(orgid, orgname) {
@@ -172,27 +164,27 @@ export default {
         </div>
 
         <h1 class="text-green-800 text-3xl font-bold mb-2">
-          แผนการตรวจสภาพเครื่องจักรกล
+          แผนการตรวจสภาพยานพาหนะ
           <span v-if="selectedYear">ปี {{ selectedYear }}</span>
         </h1>
 
         <!-- แสดงหัวข้อแบบมีเงื่อนไข แสดงรายการกับไม่แสดงรายการ(เพราะไม่มีรายการ) -->
-        <h2 v-if="totalMachineCount !== null && totalMachineCount > 0" class="text-orange-500 text-2xl mb-4">
-          {{ totalMachineCount }} รายการ
+        <h2 v-if="totalVehicleCount !== null && totalVehicleCount > 0" class="text-orange-500 text-2xl mb-4">
+          {{ totalVehicleCount }} รายการ
         </h2>
 
-        <h2 v-else-if="totalMachineCount === 0" class="text-gray-500 text-2xl mb-4">
+        <h2 v-else-if="totalVehicleCount === 0" class="text-gray-500 text-2xl mb-4">
           ไม่พบข้อมูล
         </h2>
 
         <button @click="toggleModal" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 mb-4 rounded-lg">
-          สร้างแบบฟอร์มใบตรวจสภาพเครื่องจักรกล
+          สร้างแบบฟอร์มใบตรวจสภาพยานพาหนะ
         </button>
 
         <!-- จะแสดงส่วน modal ต่อไปนี้เมื่อ isModalOpen=true -->
         <div v-if="isModalOpen" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center">
           <div class="bg-white rounded-lg shadow-lg max-w-lg w-full p-4">
-            <h2 class="text-xl font-semibold mb-4">สร้างแผนการตรวจสภาพ</h2>
+            <h2 class="text-xl font-semibold mb-4">สร้างแผนการตรวจสภาพยานพาหนะ</h2>
 
             <div class="mb-3 flex items-center gap-2">
               <p>ปีที่ตรวจสภาพ :</p>
@@ -202,7 +194,7 @@ export default {
             </div>
 
             <div class="mb-4 flex items-center gap-2">
-              <p>หน่วยงานเจ้าของเครื่องจักรกล :</p>
+              <p>หน่วยงานเจ้าของยานพาหนะ :</p>
               <!-- แนบ emit ให้กับ component OrgDropdown -->
               <!-- กำหนดให้พารามิเตอร์ที่ส่งเข้า handleOrgSelected เป็นอันที่เลือกไปเลย -->
               <OrgDropdown @org-selected="handleOrgSelected" />
@@ -242,7 +234,7 @@ export default {
                 <td class="text-center py-2">
                   {{ plan.organization?.name || "-" }}
                 </td>
-                <td class="text-center py-2">{{ plan.machineCount }}</td>
+                <td class="text-center py-2">{{ plan.vehicleCount }}</td>
                 <td class="text-center py-2">
                   <button @click="
                     goTocreateformedit(
@@ -258,8 +250,8 @@ export default {
           </table>
         </div>
 
-        <!--กรณีไม่พบเครื่องจักรเลย-->
-        <div v-else-if="totalMachineCount === 0" class="text-gray-500 mt-4">
+        <!--กรณีไม่พบยานพาหนะเลย-->
+        <div v-else-if="totalVehicleCount === 0" class="text-gray-500 mt-4">
           ไม่มีข้อมูลแผนในปี {{ selectedYear }}
         </div>
       </div>

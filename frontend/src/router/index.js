@@ -13,9 +13,19 @@ import SaveDataCondition from "../views/SaveDataCondition.vue";
 import SaveDataDetail from "../views/SaveDataDetail.vue";
 import SaveDataHistory from "../views/SaveDataHistory.vue";
 import SaveDataImage from "../views/SaveDataImage.vue";
-import Sign from "../views/Sign.vue";
-import SignAssign from "../views/SignAssign.vue";
-import UserPage from "../views/UserPage.vue";
+import ManageHome from "../views/ManageHome.vue";
+import OrgManage from "../views/OrgManage.vue";
+import UserManage from "../views/UserManage.vue";
+import VehicleManage from "../views/VehicleManage.vue";
+import VehicleSignList from "../views/VehicleSignList.vue";
+import VehicleSign from "../views/VehicleSign.vue";
+import VehicleScoring from "../views/VehicleScoring.vue";
+
+// ── helper: หน้าหลักของทุก role ──────────────────────
+// เหลือ 2 role (superadmin, admin) ซึ่งใช้หน้าหลักเดียวกัน
+function homePathFor() {
+  return "/admin";
+}
 
 const router = createRouter({
   history: createWebHistory(process.env.BASE_URL),
@@ -25,12 +35,7 @@ const router = createRouter({
       path: "/",
       redirect: () => {
         const user = store.state.user;
-
-        if (user) {
-          return user.role === "admin" ? "/admin" : "/user";
-        }
-
-        return "/checkauth";
+        return user ? homePathFor(user.role) : "/checkauth";
       },
     },
     {
@@ -38,7 +43,7 @@ const router = createRouter({
       component: AdminPage,
       meta: {
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],       // ← อนุญาตทั้ง superadmin + admin
         title: "Home - Checkup Online",
         useYear: true,
       },
@@ -54,7 +59,7 @@ const router = createRouter({
       meta: {
         title: "Plan - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
         useYear: true,
       },
     },
@@ -65,7 +70,7 @@ const router = createRouter({
       meta: {
         title: "Plan - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
       },
     },
     {
@@ -75,7 +80,7 @@ const router = createRouter({
       meta: {
         title: "Plan - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
       },
     },
     {
@@ -103,7 +108,7 @@ const router = createRouter({
       meta: {
         title: "Checkup - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
         useYear: true,
       },
     },
@@ -114,7 +119,7 @@ const router = createRouter({
       meta: {
         title: "Checkup - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
       },
     },
     {
@@ -124,7 +129,7 @@ const router = createRouter({
       meta: {
         title: "Checkup - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
       },
     },
     {
@@ -134,7 +139,7 @@ const router = createRouter({
       meta: {
         title: "Checkup - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
       },
     },
     {
@@ -144,7 +149,7 @@ const router = createRouter({
       meta: {
         title: "Checkup - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
       },
     },
     {
@@ -154,35 +159,84 @@ const router = createRouter({
       meta: {
         title: "Checkup - Checkup Online",
         requiresAuth: true,
-        role: "admin",
+        roles: ["superadmin", "admin"],
       },
     },
     {
+      // หน้ารายการลงนามของสคีมายานพาหนะ (แทน Sign.vue เดิมของระบบเครื่องจักรกล)
       path: "/sign",
       name: "Sign",
-      component: Sign,
+      component: VehicleSignList,
       meta: {
         title: "Sign - Checkup Online",
         requiresAuth: true,
-        useYear: true,
+        roles: ["superadmin", "admin"],
       },
     },
     {
-      path: "/sign-assign",
-      name: "SignAssign",
-      component: SignAssign,
+      path: "/sign-detail",
+      name: "VehicleSign",
+      component: VehicleSign,
       meta: {
-        title: "Assign - Checkup Online",
+        title: "Sign - Checkup Online",
         requiresAuth: true,
+        roles: ["superadmin", "admin"],
       },
     },
     {
-      path: "/user",
-      component: UserPage,
+      path: "/vehicle-scoring",
+      name: "VehicleScoring",
+      component: VehicleScoring,
       meta: {
+        // เป็นหน้าบันทึกผลตรวจจริงของสคีมายานพาหนะแล้ว (มาจากปุ่ม "เริ่มตรวจ" ในหน้า SaveData)
+        // จึงต้อง login และแสดง Header/Footer เหมือนหน้าอื่นในชุดบันทึกข้อมูล
+        title: "Checkup - Checkup Online",
         requiresAuth: true,
-        role: "user",
-        title: "Home - Checkup Online",
+        roles: ["superadmin", "admin"],
+      },
+    },
+    {
+      // หน้ารวมเมนูจัดการข้อมูล
+      path: "/manage",
+      name: "ManageHome",
+      component: ManageHome,
+      meta: {
+        title: "จัดการข้อมูล - Checkup Online",
+        requiresAuth: true,
+        roles: ["superadmin"],
+      },
+    },
+    {
+      // จัดการข้อมูลหน่วยงาน (ฝ่าย/กอง/แผนก)
+      path: "/manage/org",
+      name: "OrgManage",
+      component: OrgManage,
+      meta: {
+        title: "จัดการหน่วยงาน - Checkup Online",
+        requiresAuth: true,
+        roles: ["superadmin"],
+      },
+    },
+    {
+      // จัดการข้อมูลยานพาหนะ
+      path: "/manage/vehicle",
+      name: "VehicleManage",
+      component: VehicleManage,
+      meta: {
+        title: "จัดการยานพาหนะ - Checkup Online",
+        requiresAuth: true,
+        roles: ["superadmin"],
+      },
+    },
+    {
+      // จัดการข้อมูลผู้ใช้งาน
+      path: "/manage/user",
+      name: "UserManage",
+      component: UserManage,
+      meta: {
+        title: "จัดการผู้ใช้งาน - Checkup Online",
+        requiresAuth: true,
+        roles: ["superadmin"],
       },
     },
     {
@@ -193,55 +247,60 @@ const router = createRouter({
 });
 
 router.beforeEach((to, from, next) => {
-  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth);
+  const requiresAuth = to.matched.some((r) => r.meta.requiresAuth);
   const user = store.state.user;
 
-  // ถ้าพยายามจะเข้าหน้า /login แต่ Login แล้ว
+  // ── ถ้าต้องเปลี่ยนรหัสก่อน → บังคับไปหน้า login (แสดงฟอร์มเปลี่ยนรหัส)
+  if (user && user.must_change_password && to.path !== "/login") {
+    return next("/login");
+  }
+
+  // ── หน้า login: ถ้า login แล้ว → เด้งไปหน้าหลัก
   if (to.path === "/login") {
-    if (user) {
-      const targetPath = user.role === "admin" ? "/admin" : "/user";
-      // เช็กก่อนว่าถ้าจุดหมายที่จะไปไม่ใช่หน้าเดิม ถึงค่อยเปลี่ยนหน้า (ป้องกัน loop)
-      return to.path !== targetPath ? next(targetPath) : next();
+    if (user && !user.must_change_password) {
+      const target = homePathFor(user.role);
+      return to.path !== target ? next(target) : next();
     }
     return next();
   }
 
-  // ถ้าหน้านั้นต้อง Auth แต่ยังไม่ได้ Login
+  // ── หน้าที่ต้อง login แต่ยังไม่ได้ login
   if (requiresAuth && !user) {
     return next("/login");
   }
 
-  // ถ้า Login แล้ว แต่ Role ไม่ตรงกับหน้าที่จะไป
-  if (user && to.meta.role && to.meta.role !== user.role) {
-    const defaultPath = user.role === "admin" ? "/admin" : "/user";
-    
-    // ป้องกัน Infinite Loop: 
-    // เช็กว่าถ้าเป้าหมายที่จะ Redirect ไป ดันเป็นหน้าเดิม ให้หยุดแล้วปล่อยผ่าน หรือพาไปหน้าอื่น
+  // ── ตรวจ role (ใช้ meta.roles แทน meta.role เดิม)
+  if (user && to.meta.roles && !to.meta.roles.includes(user.role)) {
+    const defaultPath = homePathFor(user.role);
     if (to.path === defaultPath) {
-      return next(); 
+      return next();
     }
     return next(defaultPath);
   }
 
-  // บันทึก Year ลง Store หากมีการส่งมาทาง URL
+  // ── backward compat: ถ้ายังมี meta.role (ตัวเดิมที่ยังไม่ได้แก้)
+  if (user && to.meta.role && to.meta.role !== user.role) {
+    // superadmin ผ่านเข้าหน้า admin ได้
+    if (!(to.meta.role === "admin" && user.role === "superadmin")) {
+      const defaultPath = homePathFor(user.role);
+      if (to.path === defaultPath) return next();
+      return next(defaultPath);
+    }
+  }
+
+  // ── จัดการ Year ──
   if (to.query.year) {
     store.commit("setSelectedYear", to.query.year);
   }
 
-  // จัดการ Query Parameter 'year'
   if (to.meta.useYear && !to.query.year && store.getters.selectedYear) {
-    // ใช้ path และ name ในการดึงเป้าหมายแทนการคลี่ ...to เพื่อความปลอดภัย
     return next({
       path: to.path,
-      query: {
-        ...to.query,
-        year: store.getters.selectedYear,
-      },
+      query: { ...to.query, year: store.getters.selectedYear },
       replace: true,
     });
   }
 
-  // ปล่อยผ่านตามปกติ
   next();
 });
 

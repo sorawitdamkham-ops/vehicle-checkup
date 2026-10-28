@@ -1,461 +1,510 @@
-// pdfGenerator.js
-// เป็น helper ในการสร้างแบบฟอร์มผลลัพธ์ pdf
+// สร้างใบรายงานผลการตรวจสภาพยานพาหนะเป็น PDF
+//
+//   หน้า 1  โหลดแบบฟอร์มต้นแบบ (vehicle_form.pdf ใบเดียวใช้ทุกแบบตรวจ)
+//           แล้วพ่นข้อมูลลงตามพิกัดใน vehicleFormTemplate.js
+//   หน้า 2  สร้างเอง: รูปถ่ายประกอบการตรวจ 6 ช่อง
+//
+// ข้อมูลทั้งหมดมาจาก 3 endpoint ที่มีอยู่แล้ว ไม่ต้องมี API เฉพาะสำหรับ PDF
+
 import { PDFDocument, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import api from "@/services/api";
 import defaultImage from "@/assets/no_image.jpg";
-import { machineTemplates } from "./machineTemplates";
+import {
+  FORM_FILE,
+  FONT_FILE,
+  DOT_LIFT,
+  vehicleFormTemplate as T,
+  attachmentPage as A,
+} from "./vehicleFormTemplate";
 
-const fetchMachineDetail = async (machineId) => {
-  try {
-    const res = await api.get(`/detail/machine/${machineId}`);
-    return res.data || {};
-  } catch {
-    return {};
-  }
-};
+const BLACK = rgb(0, 0, 0);
+const GREY = rgb(0.45, 0.45, 0.45);
 
-const fetchInspectionResult = async (inspection_id) => {
-  try {
-    const res = await api.get(`/inspection/result/${inspection_id}`);
-    return res.data || [];
-  } catch {
-    return [];
-  }
-};
-
-const fetchMachineImage = async (inspection_id) => {
-  try {
-    const res = await api.get(`/file/inspection/${inspection_id}`);
-    return res.data || [];
-  } catch {
-    return [];
-  }
-};
-
+// ───────────────────────── ตัวช่วยทั่วไป ─────────────────────────
 async function loadBytes(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`fetch failed: ${res.status} (${url})`);
+  const res = await fetch(url, { credentials: "include" });
+  if (!res.ok) throw new Error(`โหลดไฟล์ไม่สำเร็จ: ${res.status} (${url})`);
   const contentType = (res.headers.get("Content-Type") || "").toLowerCase();
-  const bytes = await res.arrayBuffer();
-  return { bytes, contentType };
+  return { bytes: await res.arrayBuffer(), contentType };
 }
 
 const looksLikePng = (s = "") =>
   s.toLowerCase().includes("image/png") || s.toLowerCase().endsWith(".png");
 
-async function embedImageWithFallback(pdfDoc, url, fallbackUrl) {
-  try {
-    const { bytes, contentType } = await loadBytes(url);
-    return looksLikePng(contentType || url)
-      ? await pdfDoc.embedPng(bytes)
-      : await pdfDoc.embedJpg(bytes);
-  } catch {
-    const { bytes, contentType } = await loadBytes(fallbackUrl);
-    return looksLikePng(contentType || fallbackUrl)
-      ? await pdfDoc.embedPng(bytes)
-      : await pdfDoc.embedJpg(bytes);
-  }
+// ย่อรูปก่อนฝังลงไฟล์ รูปจากกล้องมือถือ/ภาพจับหน้าจอใหญ่เกินกว่าที่ใบรายงานต้องใช้
+// ถ้าฝังตามของเดิม ไฟล์ PDF จะใหญ่หลายสิบ MB จนส่งอีเมลไม่ได้
+// กรอบรูปที่ใหญ่สุดในเอกสารกว้างไม่ถึง 300pt จึงเหลือด้านยาว 1400px ก็เกินพอ
+const MAX_EDGE = 1400;
+const JPEG_QUALITY = 0.82;
+
+async function shrinkToJpeg(bytes, contentType) {
+  // ถ้าเบราว์เซอร์ไม่มี API เหล่านี้ (เช่นเวลารันทดสอบนอกเบราว์เซอร์) ก็ใช้ไฟล์เดิม
+  if (typeof createImageBitmap !== "function" || typeof document === "undefined") return null;
+
+  const bitmap = await createImageBitmap(
+    new Blob([bytes], { type: looksLikePng(contentType) ? "image/png" : "image/jpeg" }),
+  );
+  const ratio = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+  canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  const blob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY),
+  );
+  return blob ? await blob.arrayBuffer() : null;
 }
 
+// ตัวโหลดรูปที่จำผลไว้ รูปเดียวกันที่ใช้ทั้งหน้าแรกและหน้าแนบจะฝังลงไฟล์ครั้งเดียว
+function createImageLoader(pdfDoc) {
+  const cache = new Map();
+
+  const embed = async (url) => {
+    const { bytes, contentType } = await loadBytes(url);
+    const smaller = await shrinkToJpeg(bytes, contentType || url);
+    if (smaller) return pdfDoc.embedJpg(smaller);
+    return looksLikePng(contentType || url)
+      ? pdfDoc.embedPng(bytes)
+      : pdfDoc.embedJpg(bytes);
+  };
+
+  return async (filePath) => {
+    if (!cache.has(filePath)) {
+      cache.set(
+        filePath,
+        embed(`${api.defaults.baseURL}/${filePath}`).catch(() =>
+          embed(defaultImage).catch(() => null),
+        ),
+      );
+    }
+    return cache.get(filePath);
+  };
+}
+
+// ย่อรูปให้พอดีกรอบโดยคงสัดส่วน
 function fitIntoBox(imgW, imgH, boxW, boxH) {
   const r = Math.min(boxW / imgW, boxH / imgH);
   return { w: imgW * r, h: imgH * r };
 }
 
-const safeCaption = (s) => (s ?? "").toString().trim() || "ไม่ระบุ";
+const safe = (v) => (v === null || v === undefined || v === "" ? "-" : String(v));
 
-export async function generatePdf(machineId, inspection_id, typemachine) {
-  const template = machineTemplates[typemachine];
-  if (!template)
-    throw new Error("Template not found for machine type " + typemachine);
+// ตัดข้อความให้ไม่กว้างเกินที่กำหนด ถ้าตัดก็เติม ... ท้าย
+function clipText(font, value, maxWidth, size) {
+  const w = (s) => font.widthOfTextAtSize(String(s), size);
+  let out = String(value);
+  if (w(out) <= maxWidth) return out;
+  while (out.length > 1 && w(`${out}...`) > maxWidth) out = out.slice(0, -1);
+  return `${out}...`;
+}
 
-  const [detail, inspectionData, imagesData] = await Promise.all([
-    fetchMachineDetail(machineId),
-    fetchInspectionResult(inspection_id),
-    fetchMachineImage(inspection_id),
+// 2026-05-12 -> 12/05/2569
+function thaiDate(value) {
+  if (!value) return "-";
+  const [y, m, d] = String(value).slice(0, 10).split("-");
+  if (!y || !m || !d) return "-";
+  return `${d}/${m}/${Number(y) + 543}`;
+}
+
+const fmtScore = (n) =>
+  n === null || n === undefined ? "-" : Number(n).toFixed(2).replace(/\.00$/, "");
+
+// 140000 -> 140,000
+const num = (v) => Number(v).toLocaleString("en-US");
+
+// ตัดข้อความยาวลงหลายบรรทัดตามความกว้างที่แต่ละบรรทัดมี
+// ตัดที่ช่องว่างก่อน ถ้าคำเดียวยาวเกินบรรทัดก็ตัดกลางคำ
+// บรรทัดสุดท้ายถ้าไม่พอจะเติม ... ให้รู้ว่ายังมีต่อ
+function wrapLines(font, value, size, lines, maxX) {
+  const words = String(value).split(/\s+/).filter(Boolean);
+  const out = [];
+  let i = 0;
+
+  for (let li = 0; li < lines.length && i < words.length; li += 1) {
+    const room = maxX - lines[li].x;
+    const last = li === lines.length - 1;
+    let line = "";
+
+    while (i < words.length) {
+      const next = line ? `${line} ${words[i]}` : words[i];
+      if (font.widthOfTextAtSize(next, size) <= room) { line = next; i += 1; continue; }
+      // คำเดียวยาวเกินบรรทัดว่างๆ ต้องตัดกลางคำ ไม่งั้นจะวนไม่จบ
+      if (!line) { line = clipText(font, words[i], room, size); i += 1; }
+      break;
+    }
+
+    if (last && i < words.length) {
+      line = clipText(font, `${line} ...`, room, size);
+      i = words.length;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+// ───────────────────────── ดึงข้อมูล ─────────────────────────
+async function fetchReportData(inspectionId) {
+  const [detailRes, signRes, fileRes] = await Promise.all([
+    api.get(`/vehicle-inspection/${inspectionId}`),
+    api.get(`/vehicle-inspection/${inspectionId}/signers`),
+    api.get(`/vehicle-inspection/${inspectionId}/files`),
   ]);
 
-  const detailSafe = detail || {};
-  const inspectionSafe =
-    Array.isArray(inspectionData) && inspectionData.length > 0
-      ? inspectionData[0]
-      : {};
-  const imagesSafe = Array.isArray(imagesData) ? imagesData : [];
+  return {
+    detail: detailRes.data,
+    signers: signRes.data.signers || [],
+    slots: fileRes.data.slots || [],
+  };
+}
 
-  const formRes = await fetch(template.formUrl);
-  if (!formRes.ok) throw new Error(`Template not found: ${template.formUrl}`);
-  const pdfBytes = await formRes.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(pdfBytes);
+// รวมข้อย่อยที่ตอบว่าไม่ปกติ แยกตามหมวด
+// ใช้ answers (คำตอบ+หมายเหตุ) ประกบกับ template.items ที่ได้มาจาก endpoint เดียวกัน
+function collectIssues(detail) {
+  const answers = detail.answers || {};
+  const issues = [];
+
+  (detail.template?.items || []).forEach((item) => {
+    (item.subitems || []).forEach((sub) => {
+      const answer = answers[sub.subitem_id];
+      // ข้อที่ยังไม่ตอบ (result = null) ไม่ใช่ข้อไม่ปกติ
+      // ต้องเทียบแบบเจาะจง เพราะ Number(null) ได้ 0 ซึ่งจะหลุดมาเป็นข้อไม่ปกติ
+      if (!answer || answer.result === null || answer.result === undefined) return;
+      if (Number(answer.result) !== 0) return;
+
+      issues.push({
+        itemId: item.item_id,
+        section: item.item_name,
+        subitem: sub.subitem_name,
+        remark: (answer.remark || "").trim(),
+      });
+    });
+  });
+
+  return issues;
+}
+
+// ───────────────────────── หน้า 1 ─────────────────────────
+// เครื่องหมายถูกในช่อง ☐ วาดเป็นเส้นสองเส้น
+// (ไม่ใช้ glyph จากฟอนต์ เพื่อไม่ต้องฝังฟอนต์ตัวที่สองเข้าไปในไฟล์)
+function drawTick(page, spot, scale = 1) {
+  const line = (from, to) =>
+    page.drawLine({ start: from, end: to, thickness: 1.4, color: BLACK });
+
+  const s = scale;
+  line({ x: spot.x, y: spot.y + 3.5 * s }, { x: spot.x + 3 * s, y: spot.y });
+  line({ x: spot.x + 3 * s, y: spot.y }, { x: spot.x + 8.5 * s, y: spot.y + 8 * s });
+}
+
+function drawFirstPage(page, font, data, issues) {
+  const { detail, signers } = data;
+  const vehicle = detail.vehicle || {};
+  const inspection = detail.inspection || {};
+  const result = detail.result || {};
+  const sections = result.sections || [];
+
+  const text = (s, x, y, size) =>
+    page.drawText(String(s), { x, y, size, font, color: BLACK });
+
+  // วางข้อความกึ่งกลางช่วง x1..x2 และตัดถ้ายาวเกินช่อง
+  // lift = ยกเส้นฐานขึ้น ใช้กับช่องที่เป็นเส้นประ ไม่ให้ตัวอักษรชิดเส้น
+  const center = (s, x1, x2, y, size, lift = 0, pad = 2) => {
+    const body = clipText(font, s, x2 - x1 - pad * 2, size);
+    const w = font.widthOfTextAtSize(body, size);
+    text(body, x1 + (x2 - x1 - w) / 2, y + lift, size);
+  };
+
+  // วางค่าต่อท้าย label/": " ที่ฟอร์มพิมพ์มาแล้ว
+  // ช่องที่ตั้ง onDots ไว้จะยกขึ้นเหนือเส้นประ
+  const atSpot = (spot, value, size, onDots) =>
+    text(
+      clipText(font, value, spot.maxX - spot.x, size),
+      spot.x,
+      spot.y + (onDots || spot.onDots ? DOT_LIFT : 0),
+      size,
+    );
+
+  // ---------- หัวกระดาษ ----------
+  const H = T.header;
+  atSpot(H.inspectionDate, thaiDate(inspection.inspection_date), H.size);
+  // ว.ด.ป จดทะเบียน กับวันเริ่มใช้งาน เป็นข้อมูลตัวเดียวกัน
+  atSpot(H.registerDate, thaiDate(vehicle.first_use_date), H.size);
+
+  // ---------- ข้อมูลรถ ----------
+  const I = T.info;
+  const plate = [vehicle.plate_no, vehicle.plate_province].filter(Boolean).join(" ");
+  const mile = inspection.mile;
+
+  atSpot(I.brand, safe(vehicle.brand), I.size, I.onDots); // ชื่อรถ = ยี่ห้อ ไม่เอารุ่น
+  atSpot(I.assetNo, safe(vehicle.asset_no), I.size, I.onDots);
+  atSpot(I.plateNo, plate || "-", I.size, I.onDots);
+  atSpot(
+    I.mileage,
+    mile === null || mile === undefined ? "-" : `${num(mile)} กม.`,
+    I.size,
+    I.onDots,
+  );
+  atSpot(I.engineNo, safe(vehicle.engine_no), I.size, I.onDots);
+  atSpot(I.chassisNo, safe(vehicle.chassis_no), I.size, I.onDots);
+  atSpot(I.ageYears, result.age?.years ?? "-", I.size, I.onDots);
+  // หน่วยงานเจ้าของรถ ใส่ระดับฝ่ายไปก่อน (อนาคตอาจเปลี่ยนเป็นสังกัดเต็ม)
+  atSpot(I.orgName, safe(vehicle.organization?.name || vehicle.orgid), I.size, I.onDots);
+  // ช่อง "สี" เว้นว่างไว้ ฐานข้อมูลไม่ได้เก็บสีรถ
+
+  // ---------- ตารางคะแนน ----------
+  const S = T.scoreTable;
+  const { result: colResult, got: colGot, sum: colSum } = S.cols;
+
+  const cell = (col, value, y) => center(String(value), col.x1, col.x2, y, col.size);
+  const byType = (type) => sections.find((x) => x.item_type === type);
+
+  // นับข้อไม่ปกติแยกตามหมวด เอาไว้เขียนช่องผลการตรวจของหมวด 3
+  const issueCount = {};
+  issues.forEach((x) => { issueCount[x.itemId] = (issueCount[x.itemId] || 0) + 1; });
+
+  // --- หมวด 1: อายุรถหรือระยะทาง (2 ข้อย่อย) ---
+  const age = result.age || {};
+  const mileage = result.mileage || {};
+
+  cell(colResult, age.total_months === null || age.total_months === undefined
+    ? "-" : `${age.years} ปี ${age.months} เดือน`, S.rows.age);
+  cell(colGot, fmtScore(age.score), S.rows.age);
+
+  cell(colResult, mileage.value === null || mileage.value === undefined
+    ? "-" : `${num(mileage.value)} กม.`, S.rows.mileage);
+  cell(colGot, fmtScore(mileage.score), S.rows.mileage);
+
+  const ageMile = byType("AGE_MILE");
+  cell(colSum, fmtScore(ageMile && ageMile.score), S.sums.ageMile);
+
+  // --- หมวด 2: ตรอ. (ช่องผลการตรวจกับคะแนนเป็นเซลล์เดียวรวม 2.1 + 2.2) ---
+  const tor = result.tor || {};
+  const torSection = byType("TOR");
+
+  if (tor.required === true) {
+    // รถถึงเกณฑ์ต้องตรวจ ตรอ. -> ติ๊กข้อ 2.1 แล้วบอกผลว่าผ่านหรือไม่
+    drawTick(page, S.checkbox.tor, S.checkbox.scale);
+    const label = tor.result === 1 ? "ผ่าน" : tor.result === 0 ? "ไม่ผ่าน" : "-";
+    cell(colResult, label, S.rows.tor);
+  } else if (tor.required === false) {
+    // ยังไม่ถึงเกณฑ์ ตรอ. -> กพน.-ห. เป็นผู้ให้คะแนน ติ๊กข้อ 2.2
+    drawTick(page, S.checkbox.manual, S.checkbox.scale);
+    cell(colResult, "กพน.-ห. ตรวจสภาพ", S.rows.tor);
+  } else {
+    cell(colResult, "-", S.rows.tor);
+  }
+
+  cell(colGot, fmtScore(torSection && torSection.score), S.rows.tor);
+  cell(colSum, fmtScore(torSection && torSection.score), S.sums.tor);
+
+  // --- หมวด 3: ประเมินโดยหน่วยงานเจ้าของยานพาหนะ (4 ข้อย่อย) ---
+  // "ข้อย่อย 3.1-3.4" ในฟอร์ม = หมวด CHECKLIST ในฐานข้อมูล (หมวดละ 10 คะแนน)
+  const checklists = sections.filter((x) => x.item_type === "CHECKLIST");
+  let checklistSum = 0;
+  let checklistReady = checklists.length > 0;
+
+  checklists.forEach((sec, i) => {
+    const y = S.rows.checklist[i];
+    if (y === undefined) return; // ฟอร์มมีที่ให้ 4 ข้อ
+
+    const found = issueCount[sec.item_id] || 0;
+    cell(colResult, found ? `พบข้อบกพร่อง ${found} ข้อ` : "ปกติ", y);
+    cell(colGot, fmtScore(sec.score), y);
+
+    if (sec.score === null || sec.score === undefined) checklistReady = false;
+    else checklistSum += Number(sec.score);
+  });
+
+  cell(colSum, checklistReady ? fmtScore(checklistSum) : "-", S.sums.checklist);
+
+  // --- แถวสภาพโดยรวม ---
+  cell(colSum, fmtScore(result.total), S.sums.total);
+
+  // ---------- ผลการตรวจสภาพ: ☐ ใช้งานต่อได้ / ☐ ไม่ควรใช้งานต่อ ----------
+  // ติ๊กได้เฉพาะเมื่อให้คะแนนครบแล้ว ถ้ายังไม่ครบ is_unfit จะเป็น null
+  const V = T.verdict;
+  if (result.is_unfit === true) drawTick(page, V.unfit, V.scale);
+  else if (result.is_unfit === false) drawTick(page, V.ok, V.scale);
+
+  // ---------- ข้อบกพร่องที่ตรวจพบ ----------
+  // เอาหมายเหตุของข้อย่อยที่ไม่ปกติทุกข้อมาต่อกัน คั่นด้วยลูกน้ำ
+  const D = T.defects;
+  const notes = issues.map((x) => x.remark || x.subitem).filter(Boolean);
+  if (notes.length) {
+    const lift = D.onDots ? DOT_LIFT : 0;
+    wrapLines(font, notes.join(", "), D.size, D.lines, D.maxX).forEach((line, i) => {
+      text(line, D.lines[i].x, D.lines[i].y + lift, D.size);
+    });
+  }
+
+  // ---------- ตารางผู้ลงนาม ----------
+  const G = T.signers;
+  const lift = G.onDots ? DOT_LIFT : 0;
+  signers.slice(0, G.ys.length).forEach((signer, i) => {
+    const y = G.ys[i];
+    center(safe(signer.name), G.name.x1, G.name.x2, y, G.size, lift);
+    // ลงนามทางอิเล็กทรอนิกส์ จึงลงวันที่แทนลายเซ็น
+    center(
+      signer.signed ? `ลงนาม ${thaiDate(signer.approve_date)}` : "รอลงนาม",
+      G.sign.x1, G.sign.x2, y, G.signSize, lift,
+    );
+    // ช่องนี้แคบ ใช้ตัวย่อฝ่าย ถ้าไม่มีก็ใช้ชื่อเต็มแล้วให้ clipText ตัดเอง
+    center(safe(signer.orgabbr || signer.orgname), G.org.x1, G.org.x2, y, G.size, lift);
+    center(safe(signer.tel), G.tel.x1, G.tel.x2, y, G.size, lift);
+  });
+}
+
+function startAttachmentPage(pdfDoc, font, title, subtitle) {
+  const page = pdfDoc.addPage(A.size);
+  const width = (s, size) => font.widthOfTextAtSize(String(s), size);
+
+  page.drawText(title, {
+    x: (A.size[0] - width(title, A.text.title)) / 2,
+    y: A.titleY,
+    size: A.text.title,
+    font,
+    color: BLACK,
+  });
+
+  page.drawText(subtitle, {
+    x: (A.size[0] - width(subtitle, A.text.subtitle)) / 2,
+    y: A.subtitleY,
+    size: A.text.subtitle,
+    font,
+    color: GREY,
+  });
+
+  return page;
+}
+
+// ───────────────────────── หน้า 2: รูปถ่าย ─────────────────────────
+async function drawPhotoPage(pdfDoc, font, data, subtitle, loadImage) {
+  const page = startAttachmentPage(pdfDoc, font, "ภาพถ่ายประกอบการตรวจสภาพ", subtitle);
+
+  const { cols, rows, gap, captionHeight } = A.photoGrid;
+  const usableW = A.size[0] - A.margin * 2;
+  const cellW = (usableW - gap * (cols - 1)) / cols;
+  const cellH = (A.contentTopY - 70 - gap * (rows - 1)) / rows;
+
+  for (let i = 0; i < cols * rows; i += 1) {
+    const slot = data.slots[i] || {};
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = A.margin + col * (cellW + gap);
+    const top = A.contentTopY - row * (cellH + gap);
+    const boxH = cellH - captionHeight;
+
+    page.drawRectangle({
+      x,
+      y: top - boxH,
+      width: cellW,
+      height: boxH,
+      borderColor: GREY,
+      borderWidth: 0.7,
+    });
+
+    // ชื่อภาพผู้ตรวจตั้งเองได้ ยาวแค่ไหนก็ได้ ต้องตัดไม่ให้ล้นไปทับช่องข้างๆ
+    const caption = clipText(
+      font,
+      `${i + 1}. ${slot.file_title || "ไม่ระบุชื่อภาพ"}`,
+      cellW,
+      A.text.body,
+    );
+    page.drawText(caption, {
+      x,
+      y: top - cellH + 5,
+      size: A.text.body,
+      font,
+      color: BLACK,
+    });
+
+    const note = (message) =>
+      page.drawText(message, {
+        x: x + (cellW - font.widthOfTextAtSize(message, A.text.body)) / 2,
+        y: top - boxH / 2,
+        size: A.text.body,
+        font,
+        color: GREY,
+      });
+
+    if (!slot.file_path) {
+      note("ไม่มีภาพ");
+      continue;
+    }
+
+    // รูปเสียหรือโหลดไม่ได้ ต้องบอกให้เห็น ไม่ใช่ปล่อยกรอบว่างเงียบๆ
+    const image = await loadImage(slot.file_path);
+    if (!image) {
+      note("โหลดภาพไม่สำเร็จ");
+      continue;
+    }
+
+    const size = fitIntoBox(image.width, image.height, cellW - 8, boxH - 8);
+    page.drawImage(image, {
+      x: x + (cellW - size.w) / 2,
+      y: top - boxH + (boxH - size.h) / 2,
+      width: size.w,
+      height: size.h,
+    });
+  }
+}
+
+// ───────────────────────── ตัวหลัก ─────────────────────────
+export async function generatePdf(inspectionId) {
+  const data = await fetchReportData(inspectionId);
+  const vehicle = data.detail.vehicle || {};
+
+  const { bytes: formBytes } = await loadBytes(FORM_FILE);
+  const pdfDoc = await PDFDocument.load(formBytes);
   pdfDoc.registerFontkit(fontkit);
 
-  const fontBytes = await fetch("./fonts/THSarabunNew.ttf").then((r) =>
-    r.arrayBuffer(),
-  );
-  const checkBytes = await fetch("./fonts/DejaVuSans.ttf").then((r) =>
-    r.arrayBuffer(),
-  );
-  const customFont = await pdfDoc.embedFont(fontBytes);
-  const checkFont = await pdfDoc.embedFont(checkBytes);
+  const { bytes: thaiFont } = await loadBytes(FONT_FILE);
+  const font = await pdfDoc.embedFont(thaiFont, { subset: false });
 
-  // First Page
-  const firstPage = pdfDoc.getPages()[0];
-  const textSize = 12;
-  const currentYear = new Date().getFullYear();
-  const recvYear = parseInt((detailSafe.recvdd || "").slice(-4), 10);
-  const serviceYear = isNaN(recvYear)
-    ? "-"
-    : Math.max(0, currentYear - recvYear + 543);
+  const issues = collectIssues(data.detail);
 
-  const mapping = {
-    egatnumber: "egatid",
-    acq_date: "recvdd",
-    license: "eqip_lic",
-    Service_life: "recvdd",
-    sub_type: "sub_type",
-    place: "newdept",
-    owner: "newdept",
-    chasis_brand: "carr_body_mk_ml",
-    chasis_no: "carr_body_chassis_nbr",
-    engine_brand: "carr_eng_mk_ml",
-    engine_no: "carr_eng_serial_nbr",
-    chasis_pos: "carr_srl_pos",
-    engine_pos: "carr_eng_srl_pos",
-    spec_code: "speccode",
-    equipment: "equip",
-  };
+  drawFirstPage(pdfDoc.getPages()[0], font, data, issues);
 
-  for (const [key, pos] of Object.entries(template.textPositions)) {
-    const field = mapping[key];
-    let value = "-";
-    if (key === "Service_life")
-      value = isNaN(recvYear) ? "-" : String(serviceYear);
-    else value = detailSafe[field] || "-";
-    firstPage.drawText(value, {
-      x: pos.x,
-      y: pos.y,
-      size: textSize,
-      font: customFont,
-    });
+  const plate = `${vehicle.plate_no || ""} ${vehicle.plate_province || ""}`.trim();
+  const subtitle = `ทะเบียน ${plate} · เลข กฟผ. ${safe(vehicle.asset_no)} · วันที่ตรวจ ${thaiDate(
+    data.detail.inspection?.inspection_date,
+  )}`;
+
+  // แบบฟอร์มใหม่ไม่มีช่องรูปในหน้าแรกแล้ว รูปทั้งหมดไปอยู่หน้าแนบ
+  const loadImage = createImageLoader(pdfDoc);
+
+  // หน้าแนบมีแค่หน้ารูปถ่าย
+  // หน้าตารางรายละเอียดข้อไม่ปกติถูกตัดออก เพราะหน้าแรกมีช่อง
+  // "ข้อบกพร่องที่ตรวจพบ" รวมหมายเหตุทุกข้ออยู่แล้ว
+  await drawPhotoPage(pdfDoc, font, data, subtitle, loadImage);
+
+  const out = await pdfDoc.save();
+  const plateTag = String(vehicle.plate_no || vehicle.vehicle_id).replace(/\s+/g, "");
+  const fileName = `vcr_${plateTag}_${inspectionId}.pdf`;
+  const blob = new Blob([out], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+
+  // เปิดพรีวิวในแท็บใหม่ ไม่โหลดลงเครื่องทันที
+  // ผู้ใช้ดูก่อนแล้วกดเซฟ/พิมพ์เองจากตัวอ่าน PDF ของเบราว์เซอร์
+  const tab = window.open(url, "_blank");
+
+  if (tab) {
+    // ปล่อย URL ช้าหน่อย ให้แท็บใหม่โหลดไฟล์เสร็จก่อน
+    // ถ้าปล่อยทันทีแท็บจะขึ้นหน้าว่าง
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return { fileName, previewed: true };
   }
 
-  // Results Data
-  const resultData = Array.isArray(inspectionSafe.result)
-    ? inspectionSafe.result
-    : [];
-  resultData.forEach((item, i) => {
-    const y =
-      template.inspectionFields.startY - i * template.inspectionFields.yOffset;
-    firstPage.drawText(String(item.score_received ?? ""), {
-      x: template.inspectionFields.startScoreX,
-      y,
-      size: textSize,
-      font: customFont,
-    });
-    firstPage.drawText(String(item.remark || ""), {
-      x: template.inspectionFields.startRemarkX,
-      y,
-      size: textSize,
-      font: customFont,
-    });
-  });
-
-  firstPage.drawText(String(inspectionSafe.summary_score ?? ""), {
-    x: template.inspectionFields.summaryScore.x,
-    y:
-      template.inspectionFields.startY -
-      resultData.length * template.inspectionFields.yOffset,
-    size: textSize,
-    font: customFont,
-  });
-
-  firstPage.drawText(String(inspectionSafe.currentresult ?? ""), {
-    x: template.inspectionFields.result.x,
-    y: template.inspectionFields.result.y,
-    size: textSize,
-    font: customFont,
-  });
-
-  // Wrap Text
-  const wrapText = (text, maxW, font, size, maxLines, secondW) => {
-    const words = (text || "").split(" ");
-    const lines = [];
-    let line = "";
-    for (const w of words) {
-      const test = line + (line ? " " : "") + w;
-      const width = font.widthOfTextAtSize(test, size);
-      const limit = lines.length === 1 ? secondW : maxW;
-      if (width > limit) {
-        if (lines.length + 1 === maxLines) {
-          lines.push(line + " ...");
-          return lines;
-        }
-        lines.push(line);
-        line = w;
-      } else line = test;
-    }
-    if (line) lines.push(line);
-    return lines;
-  };
-  const general = inspectionSafe.general || "";
-  const lines = wrapText(
-    general,
-    template.wrapTextConfig.maxWidthFirstLine,
-    customFont,
-    textSize,
-    template.wrapTextConfig.maxLines,
-    template.wrapTextConfig.maxWidthSecondLine,
-  );
-  let wrapY = template.wrapTextConfig.startY;
-  const { initialX, indentOffset, lineHeight } = template.wrapTextConfig;
-  lines.forEach((line, i) => {
-    const x = i === 0 ? initialX : initialX - indentOffset;
-    firstPage.drawText(line, {
-      x: Math.max(x, 0),
-      y: wrapY,
-      size: textSize,
-      font: customFont,
-    });
-    wrapY -= lineHeight;
-  });
-
-  const summaryResult = inspectionSafe.summary_result;
-  if (summaryResult && template.checkmark[summaryResult]) {
-    const { x, y } = template.checkmark[summaryResult];
-    firstPage.drawText("✓", { x, y, size: textSize, font: checkFont });
-  }
-
-  firstPage.drawText(String(inspectionSafe.mile ?? ""), {
-    x: template.mile.x,
-    y: template.mile.y,
-    size: textSize,
-    font: customFont,
-  });
-
-  // Inspectors
-  const inspectors = Array.isArray(inspectionSafe.inspector)
-    ? inspectionSafe.inspector.sort((a, b) => a.order_approve - b.order_approve)
-    : [];
-
-  inspectors.forEach((ins, idx) => {
-    const y = template.inspectorY - idx * template.inspectorYOffset;
-    firstPage.drawText(String(ins.inspector_name || ""), {
-      x: template.inspectorX.name,
-      y,
-      size: textSize,
-      font: customFont,
-    });
-
-    const statusText =
-      ins.status === 0 ? "รอลงนาม" : "ลงนามผ่านระบบอิเล็กทรอนิกส์";
-    const statusTextSize = ins.status === 0 ? textSize : textSize - 2;
-    const inspectorX =
-      ins.status === 0
-        ? template.inspectorX.status + 20
-        : template.inspectorX.status;
-
-    firstPage.drawText(statusText, {
-      x: inspectorX,
-      y,
-      size: statusTextSize,
-      font: customFont,
-    });
-    firstPage.drawText(String(ins.inspector_pos || ""), {
-      x: template.inspectorX.pos,
-      y,
-      size: textSize,
-      font: customFont,
-    });
-    firstPage.drawText(String(ins.inspector_tel || ""), {
-      x: template.inspectorX.tel,
-      y,
-      size: textSize,
-      font: customFont,
-    });
-  });
-
-  // Date
-  const rawDate = inspectionSafe.inspection_date;
-  if (rawDate) {
-    const [year, month, day] = rawDate.split("-");
-    firstPage.drawText(`${day}/${month}/${parseInt(year) + 543}`, {
-      x: template.datePosition.x,
-      y: template.datePosition.y,
-      size: textSize,
-      font: customFont,
-    });
-  }
-
-  // Preview Image
-  const previewImage =
-    imagesSafe.find((img) => img.file_index === 1) || imagesSafe[0];
-
-  if (previewImage?.file_path) {
-    try {
-      const preview = await embedImageWithFallback(
-        pdfDoc,
-        `${api.defaults.baseURL}/${previewImage.file_path}`,
-        defaultImage,
-      );
-
-      firstPage.drawImage(preview, {
-        x: template.imagePreview.x,
-        y: template.imagePreview.y,
-        width: template.imagePreview.width,
-        height: template.imagePreview.height,
-      });
-    } catch (err) {
-      console.warn("⚠️ preview load failed:", err);
-    }
-  }
-
-  // Second Page
-  const secondPage = pdfDoc.addPage([595.28, 841.89]);
-  const pageW = secondPage.getWidth();
-  const pageH = secondPage.getHeight();
-  secondPage.drawText("\u200B", { x: 5, y: 5, size: 1, font: customFont });
-
-  const title = `รูปถ่ายเครื่องจักรกล หมายเลข กฟผ. ${detailSafe.egatid || ""} ${
-    detailSafe.newdept || ""
-  }`;
-  const titleW = customFont.widthOfTextAtSize(title, 18);
-  secondPage.drawText(title, {
-    x: (pageW - titleW) / 2,
-    y: pageH - 60,
-    size: 18,
-    font: customFont,
-  });
-
-  let headerBottomY = pageH - 100;
-  if (rawDate) {
-    const [y, m, d] = rawDate.split("-");
-    const thaiMonths = [
-      "มกราคม",
-      "กุมภาพันธ์",
-      "มีนาคม",
-      "เมษายน",
-      "พฤษภาคม",
-      "มิถุนายน",
-      "กรกฎาคม",
-      "สิงหาคม",
-      "กันยายน",
-      "ตุลาคม",
-      "พฤศจิกายน",
-      "ธันวาคม",
-    ];
-    const sub = `วันที่ตรวจสภาพ ${parseInt(d)} ${thaiMonths[parseInt(m) - 1]} ${
-      parseInt(y) + 543
-    }`;
-    const subW = customFont.widthOfTextAtSize(sub, 14);
-    secondPage.drawText(sub, {
-      x: (pageW - subW) / 2,
-      y: pageH - 80,
-      size: 14,
-      font: customFont,
-    });
-    headerBottomY = pageH - 120;
-  }
-
-  const margin = 36,
-    cols = 2,
-    rows = 3,
-    gutterX = 16,
-    gutterY = 18,
-    framePad = 8;
-  const contentW = pageW - margin * 2,
-    contentH = headerBottomY - margin;
-  const cellW = (contentW - gutterX * (cols - 1)) / cols;
-  const cellH = (contentH - gutterY * (rows - 1)) / rows;
-  const maxSlots = rows * cols;
-
-  const imageSlots = Array.from({ length: 6 }, () => null);
-
-  imagesSafe.forEach((img) => {
-    const idx = img.file_index - 1;
-
-    if (idx >= 0 && idx < imageSlots.length) {
-      imageSlots[idx] = img;
-    }
-  });
-
-  for (let i = 0; i < maxSlots; i++) {
-    try {
-      const r = Math.floor(i / cols),
-        c = i % cols;
-      const cellX = margin + c * (cellW + gutterX);
-      const cellY = headerBottomY - r * (cellH + gutterY) - cellH;
-
-      secondPage.drawRectangle({
-        x: cellX,
-        y: cellY,
-        width: cellW,
-        height: cellH,
-        borderColor: rgb(0, 0, 0),
-        borderWidth: 1,
-      });
-
-      const imgBoxX = cellX + framePad,
-        imgBoxY = cellY + framePad;
-      const imgBoxW = cellW - framePad * 2,
-        imgBoxH = cellH - framePad * 2;
-
-      const meta = imageSlots[i];
-      const imgUrl = meta
-        ? `${api.defaults.baseURL}/${meta.file_path}`
-        : defaultImage;
-      const image = await embedImageWithFallback(pdfDoc, imgUrl, defaultImage);
-      const dims = fitIntoBox(image.width, image.height, imgBoxW, imgBoxH);
-      const imgX = imgBoxX + (imgBoxW - dims.w) / 2,
-        imgY = imgBoxY + (imgBoxH - dims.h) / 2;
-
-      secondPage.drawImage(image, {
-        x: imgX,
-        y: imgY,
-        width: dims.w,
-        height: dims.h,
-      });
-
-      const caption = safeCaption(meta?.file_title);
-      const capSize = 12,
-        capW = customFont.widthOfTextAtSize(caption, capSize);
-      const overlayH = 22,
-        overlayY = imgY;
-      secondPage.drawRectangle({
-        x: imgX,
-        y: overlayY,
-        width: dims.w,
-        height: overlayH,
-        color: rgb(1, 1, 1),
-        opacity: 0.85,
-      });
-      secondPage.drawText(caption, {
-        x: imgX + Math.max((dims.w - capW) / 2, 4),
-        y: overlayY + 4,
-        size: capSize,
-        font: customFont,
-        color: rgb(0, 0, 0),
-      });
-    } catch (err) {
-      console.error("page2 image error", err);
-    }
-  }
-
-  // Save
-  try {
-    const out = await pdfDoc.save();
-    const blob = new Blob([out], { type: "application/pdf" });
-    const url = URL.createObjectURL(blob);
-    const tab = window.open("", "_blank");
-    if (tab && !tab.closed) tab.location.href = url;
-    else {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `inspection_${machineId}_${inspection_id}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-  } catch (err) {
-    console.error("Error saving PDF:", err);
-  }
+  // เบราว์เซอร์บล็อกป๊อปอัป ก็ถอยไปใช้วิธีโหลดลงเครื่องแทน ไม่ให้ผู้ใช้มือเปล่า
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return { fileName, previewed: false };
 }

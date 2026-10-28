@@ -17,6 +17,9 @@ router.get("/plan/find/:id", planController.findById);
 // Update
 router.put("/plan/updatestatus/:id", planController.updatestatus);
 
+// Create
+router.post("/plan/addplan", planController.addPlan);
+
 // Delete
 router.delete("/plan/delete-machines", planController.deleteSelectedMachines);
 

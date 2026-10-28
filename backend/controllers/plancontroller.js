@@ -2,7 +2,7 @@ const Chkplan = require("../models/chk_checkupplan.js");
 const ChkStatus = require("../models/chk_status.js");
 const ChkInspection = require("../models/chk_inspection.js");
 const ChkOrganize = require("../models/chk_organize.js");
-const ChkMachine = require("../models/chk_machine.js");
+const ChkVehicle = require("../models/chk_vehicle.js");
 const ChkForm = require("../models/chk_forms.js");
 const { Sequelize } = require("sequelize");
 const { Op } = require("sequelize");
@@ -13,7 +13,7 @@ exports.findAll = async (req, res) => {
       attributes: [
         "year",
         "orgid",
-        [Sequelize.fn("COUNT", Sequelize.col("machineid")), "machineCount"],
+        [Sequelize.fn("COUNT", Sequelize.col("vehicle_id")), "vehicleCount"],
       ],
       group: ["year", "orgid"],
       order: [
@@ -26,8 +26,8 @@ exports.findAll = async (req, res) => {
       attributes: [
         "year",
         [
-          Sequelize.fn("COUNT", Sequelize.col("machineid")),
-          "totalMachineCount",
+          Sequelize.fn("COUNT", Sequelize.col("vehicle_id")),
+          "totalVehicleCount",
         ],
       ],
       group: ["year"],
@@ -38,7 +38,7 @@ exports.findAll = async (req, res) => {
       const yearSum = yearlySums.find((sum) => sum.year === item.year);
       return {
         ...item.toJSON(),
-        totalMachineCount: yearSum ? yearSum.dataValues.totalMachineCount : 0,
+        totalVehicleCount: yearSum ? yearSum.dataValues.totalVehicleCount : 0,
       };
     });
 
@@ -51,7 +51,7 @@ exports.findAll = async (req, res) => {
 exports.findform = async (req, res) => {
   try {
     const forms = await ChkForm.findAll({
-      attributes: ["id", "form_type", "form_title"],
+      attributes: ["id", "form_title"],
     });
     res.status(200).json(forms);
   } catch (error) {
@@ -63,26 +63,6 @@ exports.getDistinctYears = async (req, res) => {
   try {
     const years = await Chkplan.findAll({
       attributes: [[Sequelize.fn("DISTINCT", Sequelize.col("year")), "year"]],
-      order: [["year", "ASC"]],
-    });
-
-    res.status(200).json(years);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-};
-
-exports.getDistinctYearsDept = async (req, res) => {
-  try {
-    if (!req.session.user || !req.session.user.dept) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-
-    const dept = req.session.user.dept;
-
-    const years = await Chkplan.findAll({
-      attributes: [[Sequelize.fn("DISTINCT", Sequelize.col("year")), "year"]],
-      where: { orgid: dept },
       order: [["year", "ASC"]],
     });
 
@@ -130,14 +110,14 @@ exports.findById = async (req, res) => {
           ],
         },
         {
-          model: ChkMachine,
+          model: ChkVehicle,
           as: "detail",
-          attributes: ["budgetdesc", "newdept"],
+          attributes: ["brand", "model", "orgid"],
           include: [
             {
               model: ChkForm,
               as: "form",
-              attributes: ["id", "form_type", "form_title"],
+              attributes: ["id", "form_title"],
             },
           ],
         },
@@ -146,12 +126,12 @@ exports.findById = async (req, res) => {
         "id",
         "year",
         "orgid",
-        "machineid",
+        "vehicle_id",
         "create",
         "update",
         "statusid",
       ],
-      order: [["machineid", "ASC"]],
+      order: [["vehicle_id", "ASC"]],
     });
 
     if (item.length > 0) {
@@ -180,33 +160,33 @@ exports.findbydept = async (req, res) => {
       where: conditions,
       include: [
         {
-          model: ChkMachine,
+          model: ChkVehicle,
           as: "detail",
-          attributes: ["recvdd", "newdept", "budgetdesc"],
+          attributes: ["plate_no", "brand", "model", "first_use_date", "orgid"],
         },
       ],
       attributes: [
         "id",
         "year",
         "orgid",
-        "machineid",
+        "vehicle_id",
         "statusid",
         "create",
         "update",
       ],
-      order: [["machineid", "ASC"]],
+      order: [["vehicle_id", "ASC"]],
     });
 
-    const machineIds = chkplans.map((item) => item.machineid);
+    const vehicleIds = chkplans.map((item) => item.vehicle_id);
 
     let lastCheckYearMap = {};
 
-    if (machineIds.length > 0) {
+    if (vehicleIds.length > 0) {
       const completedPlans = await Chkplan.findAll({
-        attributes: ["machineid", "year", "statusid"],
+        attributes: ["vehicle_id", "year", "statusid"],
         where: {
-          machineid: {
-            [Op.in]: machineIds,
+          vehicle_id: {
+            [Op.in]: vehicleIds,
           },
           statusid: 6,
         },
@@ -214,14 +194,14 @@ exports.findbydept = async (req, res) => {
       });
 
       completedPlans.forEach((plan) => {
-        const machineid = plan.machineid;
+        const vid = plan.vehicle_id;
         const planYear = Number(plan.year);
 
         if (
-          !lastCheckYearMap[machineid] ||
-          planYear > Number(lastCheckYearMap[machineid])
+          !lastCheckYearMap[vid] ||
+          planYear > Number(lastCheckYearMap[vid])
         ) {
-          lastCheckYearMap[machineid] = plan.year;
+          lastCheckYearMap[vid] = plan.year;
         }
       });
     }
@@ -231,7 +211,7 @@ exports.findbydept = async (req, res) => {
 
       return {
         ...plainPlan,
-        lastCheckYear: lastCheckYearMap[plainPlan.machineid] || "-",
+        lastCheckYear: lastCheckYearMap[plainPlan.vehicle_id] || "-",
       };
     });
 
@@ -259,25 +239,17 @@ exports.findbyyear = async (req, res) => {
       whereCondition.year = year;
     }
 
-    if (user.role === "admin") {
-      if (requestedOrgid) {
-        whereCondition.orgid = requestedOrgid;
-      }
-    } else {
-      if (!user.orgid) {
-        return res.status(400).json({
-          error: "User organization was not found",
-        });
-      }
-
-      whereCondition.orgid = user.orgid;
+    // superadmin และ admin เห็นข้อมูลทุกฝ่ายเหมือนกัน
+    // กรองเฉพาะตอนผู้ใช้เลือกฝ่ายเองจาก dropdown
+    if (requestedOrgid) {
+      whereCondition.orgid = requestedOrgid;
     }
 
     const chkplans = await Chkplan.findAll({
       attributes: [
         "year",
         "orgid",
-        [Sequelize.fn("COUNT", Sequelize.col("machineid")), "machineCount"],
+        [Sequelize.fn("COUNT", Sequelize.col("vehicle_id")), "vehicleCount"],
       ],
 
       where: whereCondition,
@@ -303,14 +275,14 @@ exports.findbyyear = async (req, res) => {
       ],
     });
 
-    const totalMachineCount = chkplans.reduce(
-      (total, chkplan) => total + Number(chkplan.get("machineCount") || 0),
+    const totalVehicleCount = chkplans.reduce(
+      (total, chkplan) => total + Number(chkplan.get("vehicleCount") || 0),
       0,
     );
 
     return res.status(200).json({
       data: chkplans,
-      totalMachineCount,
+      totalVehicleCount,
     });
   } catch (error) {
     console.error("findbyyear error:", error);
@@ -328,7 +300,6 @@ exports.findmachine = async (req, res) => {
     if (process.env.NODE_ENV === "development") {
       console.log("USER:", user);
       console.log("YEAR:", year);
-      console.log("isAuth:", req.isAuthenticated());
     }
     const whereCondition = {};
 
@@ -336,11 +307,9 @@ exports.findmachine = async (req, res) => {
       whereCondition.year = year;
     }
 
-    if (user.role !== "admin") {
-      whereCondition.orgid = user.orgid;
-    }
+    // ทั้ง superadmin และ admin เห็นทุกฝ่าย จึงไม่กรองตามหน่วยงานของผู้ใช้
 
-    const machines = await Chkplan.findAll({
+    const vehicles = await Chkplan.findAll({
       where: whereCondition,
       include: [
         {
@@ -365,14 +334,15 @@ exports.findmachine = async (req, res) => {
           ],
         },
         {
-          model: ChkMachine,
+          model: ChkVehicle,
           as: "detail",
-          attributes: ["budgetdesc", "newdept"],
+          attributes: ["plate_no", "brand", "model", "orgid"],
           include: [
             {
               model: ChkForm,
               as: "form",
-              attributes: ["id", "form_type", "form_title"],
+              // chk_forms ใหม่ไม่มีคอลัมน์ form_type แล้ว (ใช้ id/form_title แทน)
+              attributes: ["id", "form_title"],
             },
           ],
         },
@@ -381,15 +351,15 @@ exports.findmachine = async (req, res) => {
         "id",
         "year",
         "orgid",
-        "machineid",
+        "vehicle_id",
         "create",
         "update",
         "statusid",
       ],
-      order: [["machineid", "ASC"]],
+      order: [["vehicle_id", "ASC"]],
     });
 
-    res.status(200).json(machines);
+    res.status(200).json(vehicles);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -399,7 +369,7 @@ exports.findmachineorg = async (req, res) => {
   try {
     const { orgid } = req.params;
 
-    const machines = await Chkplan.findAll({
+    const vehicles = await Chkplan.findAll({
       include: [
         {
           model: ChkStatus,
@@ -417,25 +387,25 @@ exports.findmachineorg = async (req, res) => {
           attributes: ["inspection_id", "plan_id", "inspection_date"],
         },
         {
-          model: ChkMachine,
+          model: ChkVehicle,
           as: "detail",
-          attributes: ["budgetdesc"],
+          attributes: ["plate_no", "brand", "model"],
         },
       ],
       attributes: [
         "id",
         "year",
         "orgid",
-        "machineid",
+        "vehicle_id",
         "create",
         "update",
         "statusid",
       ],
       where: orgid ? { orgid } : {},
-      order: [["machineid", "ASC"]],
+      order: [["vehicle_id", "ASC"]],
     });
 
-    res.status(200).json(machines);
+    res.status(200).json(vehicles);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -530,18 +500,10 @@ exports.findbystatus = async (req, res) => {
       whereCondition.year = year;
     }
 
-    if (user.role === "admin") {
-      if (requestedOrgid) {
-        whereCondition.orgid = requestedOrgid;
-      }
-    } else {
-      if (!user.orgid) {
-        return res.status(400).json({
-          error: "User organization was not found",
-        });
-      }
-
-      whereCondition.orgid = user.orgid;
+    // superadmin และ admin เห็นข้อมูลทุกฝ่ายเหมือนกัน
+    // กรองเฉพาะตอนผู้ใช้เลือกฝ่ายเองจาก dropdown
+    if (requestedOrgid) {
+      whereCondition.orgid = requestedOrgid;
     }
 
     const machines = await Chkplan.findAll({
@@ -567,7 +529,7 @@ exports.findbystatus = async (req, res) => {
         "id",
         "year",
         "orgid",
-        "machineid",
+        "vehicle_id",
         "create",
         "update",
         "statusid",
@@ -575,7 +537,7 @@ exports.findbystatus = async (req, res) => {
 
       where: whereCondition,
 
-      order: [["machineid", "ASC"]],
+      order: [["vehicle_id", "ASC"]],
     });
 
     return res.status(200).json({
@@ -588,5 +550,69 @@ exports.findbystatus = async (req, res) => {
     return res.status(500).json({
       error: error.message,
     });
+  }
+};
+
+// POST /plan/addplan — เพิ่มยานพาหนะเข้าแผนตรวจสภาพ
+exports.addPlan = async (req, res) => {
+  try {
+    const { vehicleIds, year, org } = req.body;
+
+    if (
+      !Array.isArray(vehicleIds) ||
+      vehicleIds.length === 0 ||
+      !year ||
+      !org
+    ) {
+      return res.status(400).json({
+        message: "vehicleIds, year and org are required",
+      });
+    }
+
+    // หายานพาหนะที่อยู่ในแผนของปีนี้แล้ว
+    const existingPlans = await Chkplan.findAll({
+      attributes: ["vehicle_id"],
+      where: {
+        year,
+        vehicle_id: {
+          [Op.in]: vehicleIds,
+        },
+      },
+      raw: true,
+    });
+
+    const existingVehicleIds = existingPlans.map((item) => item.vehicle_id);
+
+    const currentTimestamp = new Date();
+
+    // กรองยานพาหนะที่ยังไม่ได้สร้างแผน
+    const newPlanData = vehicleIds
+      .filter((id) => !existingVehicleIds.includes(id))
+      .map((id) => ({
+        year,
+        orgid: org,
+        vehicle_id: id,
+        statusid: 1,
+        create: currentTimestamp,
+        update: currentTimestamp,
+      }));
+
+    if (newPlanData.length === 0) {
+      return res.status(409).json({
+        message: "ยานพาหนะที่เลือกถูกสร้างแผนแล้วทั้งหมด",
+        added: 0,
+      });
+    }
+
+    await Chkplan.bulkCreate(newPlanData);
+
+    res.status(201).json({
+      message: "เพิ่มยานพาหนะเข้าแผนเรียบร้อยแล้ว",
+      added: newPlanData.length,
+      skipped: existingVehicleIds,
+    });
+  } catch (error) {
+    console.error("addPlan error:", error);
+    res.status(500).json({ error: error.message });
   }
 };

@@ -6,22 +6,24 @@ const bodyParser = require("body-parser");
 const session = require("express-session");
 const cors = require("cors");
 
-const passport = require("./config/passport");
-
 const sequelize = require("./config/database");
 
-const { BASE, PORT, useOneLogin, frontendBaseUrl } = require("./config/env");
+require("./models"); // โหลด model ทั้งหมดและความสัมพันธ์
+
+const { BASE, PORT, frontendBaseUrl } = require("./config/env");
 
 // Import routes
+const authRoutes = require("./routes/authRoutes");
 const chkOrganizeRoutes = require("./routes/organizeRoutes");
 const machineRoutes = require("./routes/machineRoutes");
 const planRoutes = require("./routes/planRoutes");
 const inspectionRoute = require("./routes/inspectionRoutes");
-const authRoutes = require("./routes/authRoutes");
-const hrRoutes = require("./routes/personRoutes");
 const inspectionFileRoutes = require("./routes/inspectionFileRoutes");
+const vehicleCheckupRoutes = require("./routes/vehicleCheckupRoutes");
+const userManageRoutes = require("./routes/userManageRoutes");
+const reportRoutes = require("./routes/reportRoutes");
 
-const { authMiddleware } = require("./middlewares/authMiddleware");
+const { requireAuth, blockIfMustChangePassword } = require("./middlewares/authMiddleware");
 
 const app = express();
 
@@ -49,31 +51,32 @@ app.use(
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: true,
+      // development ใช้ HTTP → secure=false, production ใช้ HTTPS → secure=true
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
     },
   }),
 );
 
-// Passport
-if (useOneLogin) {
-  app.use(passport.initialize());
-  app.use(passport.session());
-}
-
-// API routes
-// express จะทำงานจากบน-ล่าง route ไหนที่อยู่ต่ำกว่า authMiddleware ต้องผ่านการ login ก่อนถึงจะเข้าถึงได้
+// ── Routes ที่ไม่ต้อง login (auth) ──────────────────────
 app.use(BASE, authRoutes);
-app.use(BASE, authMiddleware);
+
+// ── Middleware: ต้อง login + ถ้ายังไม่เปลี่ยนรหัสจะบล็อก ──
+app.use(BASE, requireAuth);
+app.use(BASE, blockIfMustChangePassword);
+
+// ── Routes ที่ต้อง login แล้ว ────────────────────────────
+app.use(BASE, vehicleCheckupRoutes);
+app.use(BASE, userManageRoutes);
+app.use(BASE, reportRoutes);
 app.use(BASE, chkOrganizeRoutes);
 app.use(BASE, machineRoutes);
 app.use(BASE, planRoutes);
 app.use(BASE, inspectionRoute);
-app.use(BASE, hrRoutes);
 app.use(BASE, inspectionFileRoutes);
 
-//  Uploads
+// Uploads
 app.use(`${BASE}/uploads`, express.static(path.join(__dirname, "uploads")));
 
 // Frontend

@@ -1,0 +1,405 @@
+<!--หน้าลงนามผลการตรวจสภาพ 1 รายการ-->
+<!--ส่วนบน = ผลการตรวจ (อ่านอย่างเดียว)  ส่วนล่าง = ตารางผู้ลงนาม 3 คน + ปุ่มลงนาม/ตีกลับ-->
+<script>
+import Swal from "sweetalert2";
+import api from "@/services/api";
+
+export default {
+    name: "VehicleSign",
+    data() {
+        return {
+            inspectionId: "",
+            detail: null, // ข้อมูลรอบตรวจ + คะแนน จาก /vehicle-inspection/:id
+            signInfo: null, // สถานะผู้ลงนาม จาก /vehicle-inspection/:id/signers
+            torScore: "",
+            returnReason: "",
+            showReturn: false,
+            loading: true,
+            saving: false,
+            error: "",
+            message: "",
+        };
+    },
+    computed: {
+        currentUser() {
+            return this.$store.state.user;
+        },
+        isSuperadmin() {
+            return !!this.currentUser && this.currentUser.role === "superadmin";
+        },
+        vehicle() {
+            return this.detail ? this.detail.vehicle : null;
+        },
+        result() {
+            return this.detail ? this.detail.result : null;
+        },
+        // คนที่ 3 ต้องกรอกคะแนน ตรอ. ก่อนลงนามปิดงาน
+        needTorScore() {
+            return !!this.signInfo && this.signInfo.tor_pending && this.signInfo.next_order === 3;
+        },
+        anyChangedAfterSign() {
+            return !!this.signInfo && this.signInfo.signers.some((s) => s.changed_after_sign);
+        },
+        canReturn() {
+            return (
+                this.isSuperadmin &&
+                !!this.signInfo &&
+                this.signInfo.statusid !== 6 &&
+                this.signInfo.statusid !== 7
+            );
+        },
+    },
+    created() {
+        this.inspectionId = this.$route.query.inspectionid || "";
+        if (!this.inspectionId) {
+            this.error = "ไม่พบรอบการตรวจที่ต้องลงนาม";
+            this.loading = false;
+            return;
+        }
+        this.load();
+    },
+    methods: {
+        async load() {
+            this.loading = true;
+            try {
+                const [detailRes, signRes] = await Promise.all([
+                    api.get(`/vehicle-inspection/${this.inspectionId}`),
+                    api.get(`/vehicle-inspection/${this.inspectionId}/signers`),
+                ]);
+                this.detail = detailRes.data;
+                this.signInfo = signRes.data;
+                this.error = "";
+            } catch (e) {
+                this.error = e.response?.data?.message || "โหลดข้อมูลไม่สำเร็จ";
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        async sign() {
+            // คนที่ 3 ต้องกรอกคะแนน ตรอ. ก่อน ถึงจะถามยืนยันได้
+            if (this.needTorScore && String(this.torScore).trim() === "") {
+                await Swal.fire({
+                    title: "ยังไม่ได้กรอกคะแนน ตรอ.",
+                    text: `กรุณากรอกคะแนน 0-${this.signInfo.tor_max} ก่อนลงนามปิดงาน`,
+                    icon: "warning",
+                    confirmButtonText: "ตกลง",
+                });
+                return;
+            }
+
+            const isLast = this.signInfo.next_order === 3;
+            const plate = `${this.vehicle.plate_no} ${this.vehicle.plate_province || ""}`.trim();
+
+            // สรุปสิ่งที่กำลังจะรับรอง ให้เห็นก่อนกดยืนยัน
+            const lines = [
+                `ทะเบียน <b>${plate}</b>`,
+                `ลงนามในฐานะ <b>ผู้ลงนามคนที่ ${this.signInfo.next_order}</b>`,
+            ];
+
+            if (this.needTorScore) {
+                lines.push(`คะแนน ตรอ. ที่กรอก <b>${this.torScore}</b> / ${this.signInfo.tor_max}`);
+            } else {
+                lines.push(`คะแนนรวมขณะนี้ <b>${this.fmt(this.signInfo.current_score)}</b>`);
+            }
+
+            if (isLast) {
+                lines.push(
+                    '<span style="color:#b45309">เมื่อลงนามแล้วผลการตรวจจะถูกปิดงาน ' +
+                    "และแก้ไขได้เฉพาะผู้ดูแลระบบ</span>",
+                );
+            }
+
+            if (this.anyChangedAfterSign) {
+                lines.push(
+                    '<span style="color:#b91c1c">ผลการตรวจถูกแก้ไขหลังผู้ลงนามก่อนหน้าลงนามไปแล้ว</span>',
+                );
+            }
+
+            const confirm = await Swal.fire({
+                title: isLast ? "ยืนยันการลงนามปิดงาน?" : "ยืนยันการลงนาม?",
+                html: lines.join("<br>"),
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonColor: "#3085d6",
+                cancelButtonColor: "#d33",
+                confirmButtonText: "ยืนยันลงนาม",
+                cancelButtonText: "ยกเลิก",
+            });
+
+            if (!confirm.isConfirmed) return;
+
+            this.saving = true;
+            this.message = "";
+            this.error = "";
+            try {
+                const body = {};
+                if (this.needTorScore) body.tor_manual_score = this.torScore;
+
+                const res = await api.post(`/vehicle-inspection/${this.inspectionId}/sign`, body);
+                this.message = res.data.message;
+                await this.load();
+                await Swal.fire({ title: res.data.message, icon: "success", confirmButtonText: "ตกลง" });
+            } catch (e) {
+                this.error = e.response?.data?.message || "ลงนามไม่สำเร็จ";
+                await Swal.fire({ title: "ลงนามไม่สำเร็จ", text: this.error, icon: "error", confirmButtonText: "ตกลง" });
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        async sendBack() {
+            this.saving = true;
+            this.message = "";
+            this.error = "";
+            try {
+                const res = await api.post(`/vehicle-inspection/${this.inspectionId}/return`, {
+                    reason: this.returnReason,
+                });
+                this.message = res.data.message;
+                this.returnReason = "";
+                this.showReturn = false;
+                await this.load();
+            } catch (e) {
+                this.error = e.response?.data?.message || "ตีกลับไม่สำเร็จ";
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        backToList() {
+            this.$router.push({ name: "Sign" });
+        },
+        openScoring() {
+            this.$router.push({
+                name: "VehicleScoring",
+                query: {
+                    vehicleId: this.vehicle.vehicle_id,
+                    inspectionid: this.inspectionId,
+                    year: this.$route.query.year,
+                },
+            });
+        },
+
+        orderLabel(order) {
+            if (order === 1) return "ผู้ตรวจ";
+            if (order === 2) return "หน่วยงานเดียวกับผู้ตรวจ";
+            return "ผู้ดูแลระบบ (กพน.-ห.)";
+        },
+        thaiDate(ymd) {
+            if (!ymd) return "-";
+            const [y, m, d] = String(ymd).slice(0, 10).split("-").map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString("th-TH", {
+                day: "2-digit",
+                month: "long",
+                year: "numeric",
+            });
+        },
+        thaiDateTime(value) {
+            if (!value) return "-";
+            return new Date(value).toLocaleString("th-TH", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+        },
+        fmt(n) {
+            return n === null || n === undefined ? "-" : Number(n).toFixed(2).replace(/\.00$/, "");
+        },
+    },
+};
+</script>
+
+<template>
+    <div class="min-h-screen bg-gray-100">
+        <div class="container mx-auto p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 my-4">
+                <h1 class="text-green-800 text-3xl font-bold">ลงนามผลการตรวจสภาพ</h1>
+                <button type="button" @click="backToList"
+                    class="bg-gray-200 hover:bg-gray-300 rounded px-3 py-2 text-sm">
+                    กลับหน้ารายการลงนาม
+                </button>
+            </div>
+
+            <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+            <p v-if="message" class="mb-4 p-3 rounded bg-green-100 text-green-800 text-sm">{{ message }}</p>
+            <p v-if="loading" class="text-gray-500">กำลังโหลดข้อมูล...</p>
+
+            <template v-if="!loading && detail && signInfo">
+                <!-- ============ ผลการตรวจ (อ่านอย่างเดียว) ============ -->
+                <div class="bg-white shadow-md rounded p-4 mb-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h2 class="font-bold text-lg">ผลการตรวจสภาพ</h2>
+                        <button type="button" @click="openScoring" class="text-sm text-blue-700 hover:underline">
+                            ดูรายละเอียดการให้คะแนน
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm mb-4">
+                        <div>ทะเบียน: <b>{{ vehicle.plate_no }} {{ vehicle.plate_province }}</b></div>
+                        <div>ยี่ห้อ/รุ่น: <b>{{ vehicle.brand }} {{ vehicle.model }}</b></div>
+                        <div>หน่วยงาน: <b>{{ vehicle.organization ? vehicle.organization.name : "-" }}</b></div>
+                        <div>แบบตรวจ: <b>{{ vehicle.form ? vehicle.form.form_title : "-" }}</b></div>
+                        <div>วันที่ตรวจ: <b>{{ thaiDate(detail.inspection.inspection_date) }}</b></div>
+                        <div>เลขไมล์: <b>{{ detail.inspection.mile !== null ? detail.inspection.mile : "-" }}</b></div>
+                    </div>
+
+                    <table class="min-w-full text-sm mb-3">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-left py-2 px-2">หมวดการตรวจ</th>
+                                <th class="text-right py-2 px-2">คะแนน</th>
+                                <th class="text-right py-2 px-2">เต็ม</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="s in result.sections" :key="s.item_id" class="border-t">
+                                <td class="py-2 px-2">
+                                    {{ s.item_name }}
+                                    <span v-if="s.pending_message" class="text-xs text-orange-600 block">
+                                        {{ s.pending_message }}
+                                    </span>
+                                </td>
+                                <td class="text-right py-2 px-2 font-medium">{{ fmt(s.score) }}</td>
+                                <td class="text-right py-2 px-2 text-gray-500">{{ s.max }}</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-t-2 font-bold">
+                                <td class="py-2 px-2">รวม</td>
+                                <td class="text-right py-2 px-2">{{ fmt(result.total) }}</td>
+                                <td class="text-right py-2 px-2">{{ result.total_max }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-3 py-1 rounded text-sm font-medium" :class="result.verdict === 'incomplete'
+                            ? 'bg-gray-200 text-gray-700'
+                            : result.verdict === 'unfit'
+                                ? 'bg-red-600 text-white'
+                                : 'bg-green-600 text-white'">
+                            {{ result.verdict === "incomplete"
+                                ? "ยังให้คะแนนไม่ครบ"
+                                : result.verdict === "unfit"
+                                    ? "คะแนนต่ำกว่าเกณฑ์ " + fmt(result.unfit_threshold)
+                                    : "คะแนนไม่ต่ำกว่าเกณฑ์" }}
+                        </span>
+                        <span class="text-sm text-gray-500">สถานะ: {{ signInfo.statusid === 7 ? "ส่งกลับแก้ไข" : "" }}</span>
+                    </div>
+
+                    <p v-if="signInfo.tor_pending" class="mt-3 text-sm text-orange-700">
+                        คะแนนหมวด ตรอ. ยังว่าง รอผู้ดูแลระบบกรอกตอนลงนามคนที่ 3
+                        (คะแนนที่แสดงยังไม่รวมส่วนนี้)
+                    </p>
+                </div>
+
+                <!-- ============ ผู้ลงนาม ============ -->
+                <div class="bg-white shadow-md rounded p-4">
+                    <h2 class="font-bold text-lg mb-3">ผู้ลงนาม</h2>
+
+                    <div v-if="anyChangedAfterSign"
+                        class="mb-3 p-3 rounded bg-orange-100 border border-orange-300 text-orange-900 text-sm">
+                        <b>ผลการตรวจถูกแก้ไขหลังการลงนาม</b>
+                        <p class="mt-1">
+                            คะแนนปัจจุบัน {{ fmt(signInfo.current_score) }}
+                            ไม่ตรงกับคะแนนที่ผู้ลงนามก่อนหน้ารับรองไว้
+                            ตรวจสอบก่อนลงนาม หรือตีกลับให้ผู้ตรวจยืนยันใหม่
+                        </p>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-orange-300 text-white">
+                                <tr>
+                                    <th class="text-center py-2 px-2">ลำดับ</th>
+                                    <th class="text-center py-2 px-2">รหัสพนักงาน</th>
+                                    <th class="text-left py-2 px-2">ชื่อ - สกุล</th>
+                                    <th class="text-left py-2 px-2">ตำแหน่ง</th>
+                                    <th class="text-center py-2 px-2">โทรศัพท์</th>
+                                    <th class="text-left py-2 px-2">หน่วยงาน</th>
+                                    <th class="text-center py-2 px-2">สถานะ</th>
+                                    <th class="text-center py-2 px-2">วันเวลาที่ลงนาม</th>
+                                    <th class="text-right py-2 px-2">คะแนนตอนลงนาม</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="s in signInfo.signers" :key="s.order_approve" class="border-t"
+                                    :class="s.signed ? 'bg-green-50' : ''">
+                                    <td class="text-center py-2 px-2">
+                                        {{ s.order_approve }}
+                                        <span class="block text-xs text-gray-500">{{ orderLabel(s.order_approve) }}</span>
+                                    </td>
+                                    <td class="text-center py-2 px-2 font-medium">{{ s.usercode || "-" }}</td>
+                                    <td class="py-2 px-2">{{ s.name || "-" }}</td>
+                                    <td class="py-2 px-2">{{ s.position || "-" }}</td>
+                                    <td class="text-center py-2 px-2">{{ s.tel || "-" }}</td>
+                                    <td class="py-2 px-2">{{ s.orgname || "-" }}</td>
+                                    <td class="text-center py-2 px-2">
+                                        <span class="px-2 py-1 rounded text-xs whitespace-nowrap"
+                                            :class="s.signed ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700'">
+                                            {{ s.signed ? "ลงนามแล้ว" : "รอลงนาม" }}
+                                        </span>
+                                    </td>
+                                    <td class="text-center py-2 px-2">{{ thaiDateTime(s.approve_date) }}</td>
+                                    <td class="text-right py-2 px-2">{{ fmt(s.score_at_sign) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- ถึงคิวของคนที่เปิดดูอยู่ -->
+                    <div v-if="signInfo.my_turn" class="mt-4 pt-3 border-t max-w-md space-y-2">
+                        <label v-if="needTorScore" class="block">
+                            <span class="text-sm text-gray-600">
+                                คะแนน ตรอ. (0-{{ signInfo.tor_max }}) · ต้องกรอกก่อนลงนามปิดงาน
+                            </span>
+                            <input v-model="torScore" type="number" min="0" :max="signInfo.tor_max" step="0.01"
+                                class="mt-1 w-full border rounded px-3 py-2" placeholder="0 - 20" />
+                        </label>
+
+                        <button type="button" :disabled="saving" @click="sign"
+                            class="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded px-4 py-2 font-medium">
+                            {{ signInfo.next_order === 3 ? "ลงนามปิดงาน" : "ลงนาม" }}
+                        </button>
+                    </div>
+
+                    <p v-else-if="signInfo.next_order" class="mt-4 text-sm text-gray-500">
+                        ขณะนี้รอผู้ลงนามคนที่ {{ signInfo.next_order }}
+                    </p>
+                    <p v-else class="mt-4 text-sm text-green-700 font-medium">ลงนามครบทุกคนแล้ว</p>
+
+                    <!-- ตีกลับ: เฉพาะผู้ดูแลระบบ -->
+                    <div v-if="canReturn" class="mt-4 pt-3 border-t max-w-md">
+                        <button type="button" @click="showReturn = !showReturn"
+                            class="text-sm text-red-700 hover:underline">
+                            ตีกลับให้ผู้ตรวจแก้ไข
+                        </button>
+
+                        <div v-if="showReturn" class="mt-2 space-y-2">
+                            <textarea v-model="returnReason" rows="2" class="w-full border rounded px-3 py-2 text-sm"
+                                placeholder="เหตุผลที่ตีกลับ (จำเป็น)"></textarea>
+                            <button type="button" :disabled="saving" @click="sendBack"
+                                class="w-full bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
+                                ยืนยันการตีกลับ
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ประวัติการตีกลับ -->
+                    <div v-if="signInfo.returns.length" class="mt-4 pt-3 border-t">
+                        <p class="text-sm font-medium text-gray-700 mb-1">ประวัติการตีกลับ</p>
+                        <ul class="text-xs text-gray-600 space-y-1">
+                            <li v-for="r in signInfo.returns" :key="r.round_no">
+                                ครั้งที่ {{ r.round_no }} · {{ thaiDateTime(r.returned_at) }} ·
+                                {{ r.returned_by }} — {{ r.reason }}
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+</template>

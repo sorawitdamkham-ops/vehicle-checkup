@@ -13,32 +13,21 @@ const getAuthenticatedUsername = (req) => {
   return req.user ? req.user.username : "Unknown Inspector";
 };
 
+// GET /inspection/item/:form_id - ดึงหมวดการตรวจ (items) ของแบบฟอร์มนั้น
+// สคีมาใหม่ chk_inspectionitems ผูกกับ form_id (คอลัมน์ machinetype_id เดิมถูกตัดออกแล้ว)
 exports.findBytype = async (req, res) => {
   try {
-    const { machinetype_id } = req.params;
-    const inspectionitem = await inspectionitems.findAll({
-      where: { machinetype_id },
-    });
-    if (inspectionitem.length > 0) {
-      res.status(200).json(inspectionitem);
-    } else {
-      res.status(404).json({ message: "No item found for this machinetype" });
-    }
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-};
+    const { form_id } = req.params;
 
-exports.findBytype = async (req, res) => {
-  try {
-    const { machinetype_id } = req.params;
     const inspectionitem = await inspectionitems.findAll({
-      where: { machinetype_id },
+      where: { form_id, status: 1 },
+      order: [["sort_order", "ASC"]],
     });
+
     if (inspectionitem.length > 0) {
       res.status(200).json(inspectionitem);
     } else {
-      res.status(404).json({ message: "No item found for this machinetype" });
+      res.status(404).json({ message: "No item found for this form_id" });
     }
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -167,27 +156,31 @@ exports.inspectionresult = async (req, res) => {
 exports.createInspection = async (req, res) => {
   const { plan_id } = req.body;
 
-  const currentDate = new Date();
-
-  const inspector_name = getAuthenticatedUsername(req);
-  const summary_score = 0;
+  if (!plan_id) {
+    return res.status(400).json({ message: "plan_id is required" });
+  }
 
   try {
     const existingInspection = await inspections.findOne({
       where: { plan_id },
     });
 
+    // ถ้ามีรอบตรวจของแผนนี้อยู่แล้ว ให้คืน inspection_id เดิมกลับไป (idempotent)
+    // เดิมตอบ 400 ทำให้ "เริ่มตรวจ" ค้างถาวร เมื่อรอบก่อนสร้าง inspection สำเร็จ
+    // แต่ไปพังตอนสร้างรายการตรวจ (details) ต่อ
     if (existingInspection) {
-      return res.status(400).json({
-        message: "Inspection with this plan_id already exists",
+      return res.status(200).json({
+        message: "Inspection already exists for this plan_id",
+        inspection_id: existingInspection.inspection_id,
+        reused: true,
       });
     }
 
     const inspection = await inspections.create({
       plan_id,
-      inspection_date: currentDate,
-      inspector_name,
-      summary_score,
+      inspection_date: new Date(),
+      summary_score: 0,
+      update_by: getAuthenticatedUsername(req),
     });
 
     res.status(201).json({
@@ -195,7 +188,8 @@ exports.createInspection = async (req, res) => {
       inspection_id: inspection.inspection_id,
     });
   } catch (error) {
-    res.status(500).json({ error: "Database error", details: error });
+    console.error("createInspection error:", error);
+    res.status(500).json({ error: "Database error", details: error.message });
   }
 };
 
@@ -204,13 +198,16 @@ exports.createForm = async (req, res) => {
   const { item_id } = req.body;
 
   try {
-    const detail = await inspectiondetail.create({
-      inspection_id,
-      item_id,
+    // uq_details_inspection_item กันแถวซ้ำอยู่แล้ว จึงใช้ findOrCreate เพื่อให้กดซ้ำได้
+    const [detail, created] = await inspectiondetail.findOrCreate({
+      where: { inspection_id, item_id },
+      defaults: { inspection_id, item_id },
     });
 
-    res.status(201).json({
-      message: "Inspection form created successfully",
+    res.status(created ? 201 : 200).json({
+      message: created
+        ? "Inspection form created successfully"
+        : "Inspection form already exists",
       detail_id: detail.detail_id,
     });
   } catch (error) {
@@ -241,31 +238,44 @@ exports.createSubInspection = async (req, res) => {
       attributes: ["subitem_id", "item_id"],
     });
 
+    // หมวด AGE_MILE / TOR ไม่มีข้อย่อย การไม่พบ subitem จึงไม่ใช่ error
     if (!subitems || subitems.length === 0) {
-      return res
-        .status(404)
-        .json({ message: "No subitems found for the related item_id" });
+      return res.status(200).json({
+        message: "No subitems for these items",
+        insertedCount: 0,
+      });
     }
+
+    // กันสร้างซ้ำเมื่อถูกเรียกรอบสอง
+    const existing = await inspectionsubdetail.findAll({
+      where: { detail_id: details.map((detail) => detail.detail_id) },
+      attributes: ["detail_id", "subitem_id"],
+      raw: true,
+    });
+
+    const existingKeys = new Set(
+      existing.map((row) => `${row.detail_id}-${row.subitem_id}`),
+    );
 
     const bulkInsertData = [];
 
     for (const detail of details) {
       for (const subitem of subitems) {
-        if (Number(detail.item_id) === Number(subitem.item_id)) {
-          bulkInsertData.push({
-            detail_id: detail.detail_id,
-            subitem_id: subitem.subitem_id,
-            level_score: 0,
-          });
-        }
+        if (Number(detail.item_id) !== Number(subitem.item_id)) continue;
+        if (existingKeys.has(`${detail.detail_id}-${subitem.subitem_id}`)) continue;
+
+        bulkInsertData.push({
+          detail_id: detail.detail_id,
+          subitem_id: subitem.subitem_id,
+          // null = ยังไม่ตอบ (สคีมาใหม่ 0 = ไม่ปกติ จึงใส่ 0 ไว้ล่วงหน้าไม่ได้)
+          level_score: null,
+        });
       }
     }
 
-    if (bulkInsertData.length === 0) {
-      return res.status(400).json({ message: "No data to insert." });
+    if (bulkInsertData.length > 0) {
+      await inspectionsubdetail.bulkCreate(bulkInsertData);
     }
-
-    await inspectionsubdetail.bulkCreate(bulkInsertData);
 
     res.status(201).json({
       message: "Sub-inspection details created successfully",

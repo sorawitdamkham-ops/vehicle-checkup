@@ -46,7 +46,7 @@ export default {
           },
           title: {
             display: true,
-            text: `สรุปผลตรวจสภาพเครื่องจักร ประจำปี ${this.year} จำแนกฝ่าย`,
+            text: `สรุปผลตรวจสภาพยานพาหนะ ประจำปี ${this.year} จำแนกฝ่าย`,
             font: {
               size: 18,
             },
@@ -69,7 +69,7 @@ export default {
 
   watch: {
     year(newYear) {
-      this.chartOptions.plugins.title.text = `สรุปผลตรวจสภาพเครื่องจักร ประจำปี ${newYear} จำแนกตามฝ่าย`;
+      this.chartOptions.plugins.title.text = `สรุปผลตรวจสภาพยานพาหนะ ประจำปี ${newYear} จำแนกตามฝ่าย`;
       this.fetchData();
     },
   },
@@ -86,10 +86,10 @@ export default {
         );
         const actualData = actualResponse.data.machines;
 
-        // "item.organization.name" และ "item.machineCount"
-        // ตัวแปร organization และ machineCount ถูกกำหนดที่ planController
+        // "item.organization.name" และ "item.vehicleCount"
+        // ตัวแปร organization และ vehicleCount ถูกกำหนดที่ planController
         const plannedLabels = plannedData.map((item) => item.organization.name);
-        const plannedCounts = plannedData.map((item) => item.machineCount);
+        const plannedCounts = plannedData.map((item) => item.vehicleCount);
 
         const actualCountsByOrg = {};
         actualData.forEach((item) => {

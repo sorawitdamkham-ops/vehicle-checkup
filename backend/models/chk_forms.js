@@ -1,29 +1,19 @@
 const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
+const { decimalColumn } = require("./_decimal");
 
+// แบบตรวจ: id 1-3 = รถยนต์ (01, 02, 03)  id 4 = รถจักรยานยนต์
 const Forms = sequelize.define(
   "chk_forms",
   {
-    id: {
-      type: DataTypes.INTEGER,
-      primaryKey: true,
-    },
-    form_type: {
-      type: DataTypes.STRING,
-    },
-    form_title: {
-      type: DataTypes.STRING,
-    },
-    version: {
-      type: DataTypes.INTEGER,
-    },
-    status: {
-      type: DataTypes.INTEGER,
-    },
+    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    form_title: { type: DataTypes.STRING(100), allowNull: false },
+    version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+    status: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 1 },
+    tor_min_age_months: { type: DataTypes.INTEGER, allowNull: false },
+    unfit_threshold: decimalColumn("unfit_threshold", 5, 2, { allowNull: false, defaultValue: 45 }),
   },
-  {
-    timestamps: false,
-  }
+  { tableName: "chk_forms", timestamps: false }
 );
 
 module.exports = Forms;

@@ -22,7 +22,7 @@ const upload = multer({ storage });
 
 // Get
 router.get("/inspection/item", inspectionController.findAll);
-router.get("/inspection/item/:machinetype_id", inspectionController.findBytype);
+router.get("/inspection/item/:form_id", inspectionController.findBytype);
 router.get("/inspection/subitem/:item_id", inspectionController.findsubitem);
 router.get("/inspection/cond/:cond_code", inspectionController.findcond);
 router.get("/inspection/score/:inspection_id", inspectionController.findscore);

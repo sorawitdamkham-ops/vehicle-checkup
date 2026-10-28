@@ -1,0 +1,175 @@
+<!--หน้า "ลงนาม" -->
+<!--แสดงเฉพาะรายการที่ผู้ใช้คนนี้ถูกระบุให้เป็นผู้ลงนาม แบ่งเป็น ถึงคิวฉัน / รอคนอื่นก่อน / ลงนามแล้ว-->
+<script>
+import api from "@/services/api";
+
+export default {
+    name: "VehicleSignList",
+    data() {
+        return {
+            activeTab: "my_turn",
+            items: [],
+            counts: { my_turn: 0, waiting: 0, signed: 0 },
+            searchKeyword: "",
+            loading: true,
+            error: "",
+        };
+    },
+    computed: {
+        tabs() {
+            return [
+                { key: "my_turn", label: "ถึงคิวฉัน", count: this.counts.my_turn },
+                { key: "waiting", label: "รอคนอื่นก่อน", count: this.counts.waiting },
+                { key: "signed", label: "ลงนามแล้ว", count: this.counts.signed },
+            ];
+        },
+        filteredItems() {
+            let rows = this.items.filter((i) => i.bucket === this.activeTab);
+
+            const keyword = this.searchKeyword.trim().toLowerCase();
+            if (keyword) {
+                rows = rows.filter((i) => {
+                    const v = i.vehicle || {};
+                    const org = i.organization || {};
+                    return [v.plate_no, v.brand, v.model, org.name]
+                        .map((x) => String(x || "").toLowerCase())
+                        .some((x) => x.includes(keyword));
+                });
+            }
+
+            return rows;
+        },
+    },
+    created() {
+        this.load();
+    },
+    methods: {
+        async load() {
+            this.loading = true;
+            try {
+                const res = await api.get("/vehicle-inspection/pending-signatures");
+                this.items = res.data.items || [];
+                this.counts = res.data.counts;
+                this.error = "";
+
+                // เปิดหน้ามาแล้วไม่มีงานที่ถึงคิว ให้เด้งไปแท็บที่มีของ
+                if (this.counts.my_turn === 0 && this.counts.waiting > 0) {
+                    this.activeTab = "waiting";
+                }
+            } catch (e) {
+                this.error = e.response?.data?.message || "โหลดรายการลงนามไม่สำเร็จ";
+                this.items = [];
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        openSign(item) {
+            this.$router.push({
+                name: "VehicleSign",
+                query: { inspectionid: item.inspection_id, year: item.year },
+            });
+        },
+
+        thaiDate(ymd) {
+            if (!ymd) return "-";
+            const [y, m, d] = ymd.split("-").map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString("th-TH", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "2-digit",
+            });
+        },
+        fmt(n) {
+            return n === null || n === undefined ? "-" : Number(n).toFixed(2).replace(/\.00$/, "");
+        },
+        orderLabel(order) {
+            if (order === 1) return "คนที่ 1 (ผู้ตรวจ)";
+            if (order === 2) return "คนที่ 2 (หน่วยงาน)";
+            return "คนที่ 3 (กพน.-ห.)";
+        },
+    },
+};
+</script>
+
+<template>
+    <div class="min-h-screen bg-gray-100">
+        <div class="container mx-auto p-4">
+            <div class="bg-white shadow-md rounded my-6 p-4">
+                <h1 class="text-green-800 text-3xl font-bold mb-4">ลงนามผลการตรวจสภาพยานพาหนะ</h1>
+
+                <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+
+                <input v-model="searchKeyword" placeholder="ค้นหา (ทะเบียน, ยี่ห้อ, หน่วยงาน)"
+                    class="border text-center rounded py-2 px-4 mb-4" />
+
+                <div class="flex flex-wrap gap-2 mb-4">
+                    <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key"
+                        class="bg-orange-300 text-white px-3 py-2 rounded text-sm md:text-base"
+                        :class="{ 'bg-orange-500': activeTab === tab.key }">
+                        {{ tab.label }}
+                        <span v-if="tab.count" class="ml-1 bg-white text-orange-700 rounded-full px-2 text-xs">
+                            {{ tab.count }}
+                        </span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white">
+                        <thead class="bg-orange-300 text-white">
+                            <tr>
+                                <th class="text-center py-2">ลำดับ</th>
+                                <th class="text-center py-2">ทะเบียน</th>
+                                <th class="text-center py-2">ยี่ห้อ / รุ่น</th>
+                                <th class="text-center py-2">หน่วยงาน</th>
+                                <th class="text-center py-2">วันที่ตรวจ</th>
+                                <th class="text-center py-2">คะแนน</th>
+                                <th class="text-center py-2">สถานะ</th>
+                                <th class="text-center py-2">ลงนามลำดับที่</th>
+                                <th class="text-center py-2">การดำเนินการ</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr v-if="loading">
+                                <td colspan="9" class="text-center py-4 text-gray-500">กำลังโหลดข้อมูล...</td>
+                            </tr>
+
+                            <tr v-else-if="filteredItems.length === 0">
+                                <td colspan="9" class="text-center py-4 text-gray-500">ไม่มีรายการในกลุ่มนี้</td>
+                            </tr>
+
+                            <tr v-else v-for="(item, index) in filteredItems" :key="item.inspection_id"
+                                class="even:bg-gray-100">
+                                <td class="text-center py-2">{{ index + 1 }}</td>
+                                <td class="text-center py-2">
+                                    {{ item.vehicle?.plate_no || "-" }}
+                                    <span class="text-gray-500 text-sm">{{ item.vehicle?.plate_province }}</span>
+                                </td>
+                                <td class="text-center py-2">
+                                    {{ [item.vehicle?.brand, item.vehicle?.model].filter(Boolean).join(" ") || "-" }}
+                                </td>
+                                <td class="text-center py-2">{{ item.organization?.name || "-" }}</td>
+                                <td class="text-center py-2">{{ thaiDate(item.inspection_date) }}</td>
+                                <td class="text-center py-2">
+                                    {{ fmt(item.summary_score) }}
+                                    <span v-if="item.is_unfit === 1" class="text-red-600 text-xs block">
+                                        ต่ำกว่าเกณฑ์
+                                    </span>
+                                </td>
+                                <td class="text-center py-2">{{ item.status_name || "-" }}</td>
+                                <td class="text-center py-2 text-sm">{{ orderLabel(item.my_order) }}</td>
+                                <td class="text-center py-2">
+                                    <button @click="openSign(item)" class="px-4 py-2 rounded-lg text-white"
+                                        :class="item.is_my_turn ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-400 hover:bg-gray-500'">
+                                        {{ item.is_my_turn ? "ลงนาม" : "ดูรายละเอียด" }}
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>

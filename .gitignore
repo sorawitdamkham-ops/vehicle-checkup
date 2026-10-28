@@ -6,6 +6,9 @@ _unused/
 # Ignore the uploads folder
 uploads/
 
+# Ignore vehicles data
+import/
+
 # ignore env
 .env
 .env.*

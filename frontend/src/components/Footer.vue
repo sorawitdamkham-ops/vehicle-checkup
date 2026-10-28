@@ -16,7 +16,7 @@ export default {
   <footer class="bg-gray-800 text-white py-4">
     <div class="container mx-auto text-center">
       <p>
-        &copy; 2024 ฝ่ายบริหารการขนส่ง All rights reserved. (Version
+        &copy; 2026 ฝ่ายบริหารและจัดการทรัพยากร All rights reserved. (Version
         {{ version }})
       </p>
     </div>

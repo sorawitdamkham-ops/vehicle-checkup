@@ -31,7 +31,7 @@ exports.findByCostctr = async (req, res) => {
       where: {
         costctr,
       },
-      attributes: ["costctr", "name", "longtext"],
+      attributes: ["costctr", "name", "abbr"],
     });
 
     if (!organization) {

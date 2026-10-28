@@ -15,12 +15,20 @@ export default {
       searchmachines: "",
       years: [],
       loading: true,
+
+      // ส่วนออกรายงาน Excel (ปีใช้ตัวเลือกปีด้านบนร่วมกัน ไม่ทำซ้ำอีกช่อง)
+      orgs: [],
+      exportOrgid: "",
+      exportVerdict: "",
+      exporting: false,
+      exportMessage: "",
     };
   },
 
   // ถูกเรียกใช้ครั้งเดียวตอนหน้าเว็บ render ครั้งแรก
   async created() {
     await this.fetchYears();
+    await this.fetchOrgs();
 
     if (this.selectedYear) {
       await this.fetchMachine();
@@ -114,6 +122,72 @@ export default {
       }
     },
 
+    async fetchOrgs() {
+      try {
+        const response = await api.get("/org");
+        this.orgs = Array.isArray(response.data) ? response.data : [];
+      } catch (error) {
+        console.error("Error fetching organization data:", error);
+        this.orgs = [];
+      }
+    },
+
+    // ออกรายงาน Excel จาก backend แล้วบันทึกลงเครื่อง
+    // ปีมาจากตัวเลือกปีด้านบน ส่วนฝ่ายกับผลเลือกได้ (ว่าง = ทั้งหมด)
+    async exportExcel() {
+      if (!this.selectedYear) {
+        this.exportMessage = "กรุณาเลือกปีก่อนออกรายงาน";
+        return;
+      }
+
+      this.exporting = true;
+      this.exportMessage = "";
+
+      try {
+        const params = { year: this.selectedYear };
+        if (this.exportOrgid) params.orgid = this.exportOrgid;
+        if (this.exportVerdict) params.verdict = this.exportVerdict;
+
+        const response = await api.get("/reports/inspections/excel", {
+          params,
+          responseType: "blob",
+        });
+
+        // ชื่อไฟล์เอาจาก header ที่ backend ตั้งมา ถ้าไม่มีก็ประกอบเอง
+        const disposition = response.headers["content-disposition"] || "";
+        const matched = disposition.match(/filename="?([^"]+)"?/);
+        const fileName = matched
+          ? matched[1]
+          : `vehicle_inspection_report_${this.selectedYear}.xlsx`;
+
+        const url = URL.createObjectURL(response.data);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      } catch (error) {
+        console.error("Error exporting excel:", error);
+        // ขอแบบ blob ไว้ ตอน error ตัว body จึงเป็น blob ต้องอ่านเป็นข้อความก่อน
+        let message = "ออกรายงานไม่สำเร็จ";
+        const body = error.response?.data;
+        if (body instanceof Blob) {
+          try {
+            message = JSON.parse(await body.text()).message || message;
+          } catch {
+            // ไม่ใช่ json ก็ใช้ข้อความตั้งต้น
+          }
+        } else if (body?.message) {
+          message = body.message;
+        }
+        this.exportMessage = message;
+      } finally {
+        this.exporting = false;
+      }
+    },
+
     async fetchMachine() {
       try {
         if (!this.selectedYear) {
@@ -170,21 +244,23 @@ export default {
 
     // เงื่อนไขการสร้าง(เปิด)แบบฟอร์ม pdf
     canGeneratePdf(item) {
-      return Boolean(
-        item.inspections?.length > 0 &&
-          item.inspections[0]?.inspection_id &&
-          item.detail?.form?.form_type,
-      );
+      return Boolean(item.inspections?.[0]?.inspection_id);
     },
 
     // ฟังก์ชันเพื่อเรียกใช้ helper ในการสร้างแบบฟอร์ม pdf
-    async handleGeneratePdf(machineId, inspectionId, formType) {
+    async handleGeneratePdf(inspectionId) {
       try {
-        // ส่งพารามิเตอร์ไปในการสร้างแบบฟอร์ม pdf
-        await generatePdf(machineId, inspectionId, formType);
+        const { previewed } = await generatePdf(inspectionId);
+        // เบราว์เซอร์บล็อกป๊อปอัป -> โค้ดจะถอยไปโหลดลงเครื่อง ต้องบอกให้รู้
+        if (!previewed) {
+          alert(
+            "เบราว์เซอร์บล็อกการเปิดแท็บใหม่ จึงบันทึกไฟล์ลงเครื่องให้แทน\n" +
+              "ถ้าต้องการดูพรีวิว ให้อนุญาตป๊อปอัปของเว็บนี้",
+          );
+        }
       } catch (error) {
         console.error("Error generating PDF:", error);
-        alert("เกิดข้อผิดพลาดในการสร้าง PDF");
+        alert(error.message || "เกิดข้อผิดพลาดในการสร้าง PDF");
       }
     },
   },
@@ -206,14 +282,74 @@ export default {
         </div>
 
         <h1 class="text-green-800 text-3xl font-bold mb-4">
-          รายงานผลการตรวจสภาพเครื่องจักรกล ปี {{ selectedYear }}
+          รายงานผลการตรวจสภาพยานพาหนะ ปี {{ selectedYear }}
         </h1>
+
+        <!-- ออกรายงานรวมเป็นไฟล์ Excel ปุ่มเดียวสำหรับทั้งปี ไม่ใช่ปุ่มรายแถว -->
+        <div class="border border-gray-300 rounded-lg p-4 mb-6 bg-gray-50">
+          <div class="flex items-center gap-2 mb-1">
+            <h2 class="font-semibold text-lg">ออกรายงานผลตรวจสภาพ (Excel)</h2>
+          </div>
+          <p class="text-sm text-gray-500 mb-4">
+            นับเฉพาะรอบตรวจที่ลงนามครบและปิดงานแล้ว ปีที่ออกใช้ปีที่เลือกไว้ด้านบน
+          </p>
+
+          <div class="flex flex-wrap items-end justify-center gap-4">
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">ปี</label>
+              <input
+                :value="selectedYear || '-'"
+                type="text"
+                readonly
+                class="border border-gray-300 rounded px-3 py-2 w-24 bg-gray-100 text-center"
+              />
+            </div>
+
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">ฝ่าย</label>
+              <select
+                v-model="exportOrgid"
+                class="border border-gray-300 rounded px-3 py-2 min-w-[240px]"
+              >
+                <option value="">ทุกฝ่าย</option>
+                <option v-for="org in orgs" :key="org.costctr" :value="org.costctr">
+                  {{ org.name }}
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">ผลการตรวจ</label>
+              <select
+                v-model="exportVerdict"
+                class="border border-gray-300 rounded px-3 py-2 min-w-[150px]"
+              >
+                <option value="">ทั้งหมด</option>
+                <option value="pass">ผ่านเกณฑ์</option>
+                <option value="unfit">ไม่ผ่านเกณฑ์</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              :disabled="exporting || !selectedYear"
+              class="bg-green-700 hover:bg-green-800 disabled:bg-gray-400 text-white font-semibold px-5 py-2 rounded"
+              @click="exportExcel"
+            >
+              {{ exporting ? "กำลังสร้างไฟล์..." : "ดาวน์โหลดรายงาน Excel" }}
+            </button>
+          </div>
+
+          <p v-if="exportMessage" class="text-sm text-red-600 mt-3 text-center">
+            {{ exportMessage }}
+          </p>
+        </div>
 
         <div class="flex justify-center items-center">
           <input
             v-model="searchmachines"
             type="text"
-            placeholder="ค้นหาเครื่องจักรกล"
+            placeholder="ค้นหายานพาหนะ"
             class="border rounded text-center py-2 px-4 mb-4"
           />
         </div>
@@ -223,7 +359,7 @@ export default {
             <thead class="bg-orange-300 text-white">
               <tr>
                 <th class="text-center py-2">ลำดับ</th>
-                <th class="text-center py-2">หมายเลขเครื่องจักรกล</th>
+                <th class="text-center py-2">หมายเลขยานพาหนะ</th>
                 <th class="text-center py-2">หน่วยงาน</th>
                 <th class="text-center py-2">ผลการตรวจสภาพ</th>
                 <th class="text-center py-2">สรุปผลการตรวจสภาพ</th>
@@ -273,13 +409,8 @@ export default {
                   <button
                     v-if="canGeneratePdf(item)"
                     type="button"
-                    @click="
-                      handleGeneratePdf(
-                        item.machineid,
-                        item.inspections[0].inspection_id,
-                        item.detail.form.form_type,
-                      )
-                    "
+                    title="ออกใบรายงานผล (PDF)"
+                    @click="handleGeneratePdf(item.inspections[0].inspection_id)"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"

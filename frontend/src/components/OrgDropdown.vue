@@ -1,4 +1,4 @@
-<!--อยู่ในเมนูสร้างแบบฟอร์ม เอาไว่เลือกหน่วยงานที่จะตรวจสภาพเครื่องจัก-->
+<!--อยู่ในเมนูสร้างแบบฟอร์ม เอาไว่เลือกหน่วยงานที่จะตรวจสภาพยานพาหนะ-->
 <script>
 // มีการฝัง baseUrl ในการยิง api ฝังไว้อยู่แล้วใน "api"(จริงๆคือ axios instance แต่ export มาในชื่อ "api")
 import api from "@/services/api";
@@ -20,8 +20,8 @@ export default {
   methods: {
     async fetchOrgs() {
       try {
-        // ยิง api ตรงๆผ่าน route เลย(machineRoute.js)
-        const response = await api.get(`/org/machine`);
+        // ดึงรายชื่อหน่วยงานจาก chk_organize โดยตรง (organizeRoute.js)
+        const response = await api.get(`/org`);
         // ยัดข้อมูลเข้าอาร์เรย์ orgs
         this.orgs = response.data;
       } catch (error) {
@@ -30,7 +30,7 @@ export default {
     },
     emitSelectedOrg() {
       const selectedOrg = this.orgs.find(
-        (org) => org.newdept === this.selectedOrg,
+        (org) => org.costctr === this.selectedOrg,
       );
       if (selectedOrg) {
         this.$emit("org-selected", selectedOrg);
@@ -51,8 +51,8 @@ export default {
       required
     >
       <option value="">--เลือกหน่วยงาน--</option>
-      <option v-for="org in orgs" :key="org.costctr" :value="org.newdept">
-        {{ org.newdept }} ({{ org.costctr }})
+      <option v-for="org in orgs" :key="org.costctr" :value="org.costctr">
+        {{ org.name }} ({{ org.costctr }})
       </option>
     </select>
   </div>

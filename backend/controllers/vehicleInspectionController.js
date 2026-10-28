@@ -1,0 +1,376 @@
+// บันทึกผลการตรวจสภาพยานพาหนะ (สคีมาใหม่)
+// ใช้ตัวคำนวณตัวเดียวกับ /scoring/preview (services/scoring.js)
+// หน้าเว็บจึงเห็นคะแนนเท่ากับที่บันทึกลงฐานข้อมูลเสมอ
+
+const sequelize = require("../config/database");
+const {
+  ChkCheckupplan,
+  ChkVehicle,
+  ChkInspection,
+  inspectiondetails,
+  inspecsubdetails,
+  ChkOrganize,
+  ChkOrgUnit,
+  ChkForm,
+} = require("../models");
+const { loadTemplate } = require("../services/templateService");
+const { scoreInspection, sanitizeAnswers } = require("../services/scoring");
+const { notifyNextSigner } = require("../services/signerNotify");
+
+const STATUS_SAVED = 3; // บันทึกผล
+const STATUS_RETURNED = 7; // ส่งกลับแก้ไข
+const STATUS_DONE = 6; // เสร็จสิ้น (คนที่ 3 ลงนามแล้ว = ปิดงาน)
+
+// รวมข้อมูลรอบตรวจ + รถ + แผน ไว้ใช้ทั้ง GET และ PUT
+async function loadContext(inspectionId) {
+  const inspection = await ChkInspection.findByPk(inspectionId);
+  if (!inspection) return { error: { code: 404, message: "ไม่พบรอบการตรวจนี้" } };
+
+  const plan = await ChkCheckupplan.findByPk(inspection.plan_id);
+  if (!plan) return { error: { code: 404, message: "ไม่พบแผนการตรวจของรอบนี้" } };
+
+  const vehicle = await ChkVehicle.findByPk(plan.vehicle_id, {
+    include: [
+      { model: ChkOrganize, as: "organization", attributes: ["costctr", "name"] },
+      { model: ChkForm, as: "form", attributes: ["id", "form_title"] },
+      {
+        model: ChkOrgUnit,
+        as: "unit",
+        attributes: ["unit_id", "unit_type", "name"],
+        include: [{ model: ChkOrgUnit, as: "parent", attributes: ["unit_id", "name"] }],
+      },
+    ],
+  });
+  if (!vehicle) return { error: { code: 404, message: "ไม่พบยานพาหนะของรอบนี้" } };
+
+  const template = await loadTemplate(vehicle.form_id);
+  if (!template) return { error: { code: 404, message: "ไม่พบแบบตรวจของยานพาหนะนี้" } };
+
+  return { inspection, plan, vehicle, template };
+}
+
+// แปลงแถวคำตอบในฐานข้อมูลให้เป็นรูปแบบเดียวกับที่ scoring.js รับ
+// { [subitem_id]: { result: 1|0|null, remark: "" } }
+async function loadAnswers(inspectionId) {
+  const rows = await inspecsubdetails.findAll({
+    include: [
+      {
+        model: inspectiondetails,
+        as: "detail",
+        attributes: [],
+        where: { inspection_id: inspectionId },
+        required: true,
+      },
+    ],
+    attributes: ["subitem_id", "level_score", "remark"],
+    raw: true,
+  });
+
+  const answers = {};
+  for (const row of rows) {
+    answers[row.subitem_id] = {
+      result: row.level_score === null ? null : Number(row.level_score),
+      remark: row.remark || "",
+    };
+  }
+  return answers;
+}
+
+// ───────────────────────────────────────────────────────────
+// GET /vehicle-inspection/:inspection_id
+// ส่งทุกอย่างที่หน้าบันทึกผลต้องใช้: รถ แบบตรวจ ค่าที่กรอกไว้ คำตอบเดิม และคะแนนล่าสุด
+exports.getOne = async (req, res) => {
+  try {
+    const inspectionId = Number(req.params.inspection_id);
+    if (!Number.isInteger(inspectionId)) {
+      return res.status(400).json({ message: "inspection_id ไม่ถูกต้อง" });
+    }
+
+    const ctx = await loadContext(inspectionId);
+    if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
+
+    const { inspection, plan, vehicle, template } = ctx;
+    const answers = await loadAnswers(inspectionId);
+
+    // คะแนน ตรอ. ที่กรอกด้วยมือ (กรณีรถยังไม่ถึงเกณฑ์ต้องตรวจ ตรอ.)
+    // เก็บอยู่ใน chk_inspectiondetails ของหมวด TOR ไม่ได้มีคอลัมน์แยกใน chk_inspections
+    const torItem = template.items.find((i) => i.item_type === "TOR");
+    let torManualScore = null;
+
+    if (torItem) {
+      const torDetail = await inspectiondetails.findOne({
+        where: { inspection_id: inspectionId, item_id: torItem.item_id },
+        attributes: ["score_received", "score_source"],
+      });
+
+      if (torDetail && torDetail.score_source === "manual") {
+        torManualScore = torDetail.score_received;
+      }
+    }
+
+    // คะแนนจากค่าที่บันทึกไว้ (ถ้ายังไม่กรอกอะไร จะได้สถานะ pending ตามปกติ)
+    const result = scoreInspection(template, {
+      inspectionDate: inspection.inspection_date
+        ? String(inspection.inspection_date).slice(0, 10)
+        : undefined,
+      firstUseDate: vehicle.first_use_date,
+      ageManual:
+        inspection.age_source === "manual"
+          ? { years: inspection.age_years, months: inspection.age_months }
+          : null,
+      mileage: inspection.mile,
+      torResult: inspection.tor_result,
+      torManualScore,
+      answers,
+    });
+
+    return res.json({
+      inspection: {
+        inspection_id: inspection.inspection_id,
+        plan_id: inspection.plan_id,
+        inspection_date: inspection.inspection_date
+          ? String(inspection.inspection_date).slice(0, 10)
+          : null,
+        mile: inspection.mile,
+        age_source: inspection.age_source,
+        age_years: inspection.age_years,
+        age_months: inspection.age_months,
+        tor_required: inspection.tor_required,
+        tor_result: inspection.tor_result,
+        tor_manual_score: torManualScore,
+        summary_score: inspection.summary_score,
+        summary_result: inspection.summary_result,
+        is_unfit: inspection.is_unfit,
+        locked_at: inspection.locked_at,
+      },
+      plan: { id: plan.id, year: plan.year, orgid: plan.orgid, statusid: plan.statusid },
+      vehicle: {
+        vehicle_id: vehicle.vehicle_id,
+        // ฟิลด์ชุดนี้ใบรายงาน PDF ต้องใช้
+        asset_no: vehicle.asset_no,
+        chassis_no: vehicle.chassis_no,
+        engine_no: vehicle.engine_no,
+        vehicle_type: vehicle.vehicle_type,
+        plate_no: vehicle.plate_no,
+        plate_province: vehicle.plate_province,
+        brand: vehicle.brand,
+        model: vehicle.model,
+        first_use_date: vehicle.first_use_date,
+        form_id: vehicle.form_id,
+        orgid: vehicle.orgid,
+        organization: vehicle.organization,
+        unit: vehicle.unit,
+        form: vehicle.form,
+      },
+      template,
+      answers,
+      result,
+      // admin แก้ผลได้จนกว่าผู้ลงนามคนที่ 3 จะปิดงาน (สถานะ 6)
+      // ลายเซ็นที่ลงไปแล้วไม่หาย แต่จะถูกทำเครื่องหมายว่า "ผลถูกแก้หลังลงนาม"
+      // ให้ผู้ลงนามคนที่ 3 เห็นก่อนตัดสินใจ (ดู vehicleSignController)
+      // เทียบเท่ากับ 6 เป๊ะ ไม่ใช่ >= เพราะสถานะ 7 (ส่งกลับแก้ไข) เลขมากกว่า 6
+      // แต่เป็นสถานะที่ "ต้องแก้ได้"
+      editable: plan.statusid !== STATUS_DONE || req.user.role === "superadmin",
+    });
+  } catch (error) {
+    console.error("getOne vehicle-inspection error:", error);
+    return res.status(500).json({ message: "โหลดข้อมูลผลการตรวจไม่สำเร็จ" });
+  }
+};
+
+// ───────────────────────────────────────────────────────────
+// PUT /vehicle-inspection/:inspection_id
+// body: { inspection_date, mileage, age_manual:{years,months}, tor_result,
+//         tor_manual_score, answers, submit }
+//   submit = false -> บันทึกฉบับร่าง (กรอกไม่ครบก็บันทึกได้ สถานะไม่เปลี่ยน)
+//   submit = true  -> ส่งผลการตรวจ (ต้องกรอกครบ) แล้วเลื่อนสถานะเป็น 3 บันทึกผล
+exports.save = async (req, res) => {
+  try {
+    const inspectionId = Number(req.params.inspection_id);
+    if (!Number.isInteger(inspectionId)) {
+      return res.status(400).json({ message: "inspection_id ไม่ถูกต้อง" });
+    }
+
+    const ctx = await loadContext(inspectionId);
+    if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
+
+    const { inspection, plan, vehicle, template } = ctx;
+    const body = req.body || {};
+    const submit = body.submit === true;
+    // ต้องจำไว้ก่อนเข้า transaction เพราะ statusid จะถูกเปลี่ยนเป็น 3 ระหว่างทาง
+    // ใช้ตัดสินว่ารอบนี้เป็นการส่งใหม่หลังถูกตีกลับหรือไม่
+    const wasReturned = plan.statusid === STATUS_RETURNED;
+    const isSuperadmin = req.user.role === "superadmin";
+
+    // ปิดงานแล้ว (ลงนามครบ 3 คน) ห้ามแก้ ยกเว้น superadmin
+    if (plan.statusid === STATUS_DONE && !isSuperadmin) {
+      return res.status(403).json({
+        message: "ผลการตรวจนี้ลงนามครบและปิดงานแล้ว ต้องให้ผู้ดูแลระบบเป็นผู้แก้ไข",
+        code: "LOCKED_AFTER_DONE",
+      });
+    }
+
+    // คะแนน ตรอ. ของรถที่ยังไม่ถึงเกณฑ์ เป็นหน้าที่ของ กพน.-ห. (superadmin) เท่านั้น
+    // ถ้าคนอื่นส่งค่ามา ให้ใช้ค่าที่บันทึกไว้เดิมแทน ไม่เชื่อค่าจากหน้าเว็บ
+    const torItem = template.items.find((i) => i.item_type === "TOR");
+    let storedTorScore = null;
+
+    if (torItem) {
+      const storedDetail = await inspectiondetails.findOne({
+        where: { inspection_id: inspectionId, item_id: torItem.item_id },
+        attributes: ["score_received", "score_source"],
+      });
+
+      if (storedDetail && storedDetail.score_source === "manual") {
+        storedTorScore = storedDetail.score_received;
+      }
+    }
+
+    const torScoreProvided = isSuperadmin && body.tor_manual_score !== undefined;
+    const torManualScore = torScoreProvided ? body.tor_manual_score : storedTorScore;
+
+    // ข้อย่อย "อื่นๆ" ติ๊กได้แค่ "ไม่ปกติ" ถ้ามีคนยิง "ปกติ" เข้ามาให้ล้างทิ้งก่อน
+    // ต้องกรองก่อนคิดคะแนน ไม่ใช่ก่อนเขียนลงฐานข้อมูล ไม่งั้นคะแนนที่คำนวณและเก็บ
+    // จะเป็นคะแนนที่ปั่นมาแล้ว
+    const cleanAnswers = sanitizeAnswers(template, body.answers);
+
+    // คำนวณด้วยตัวเดียวกับ preview — แบบตรวจและวันเริ่มใช้งานเอาจากฐานข้อมูล ไม่เชื่อ client
+    const result = scoreInspection(template, {
+      inspectionDate: body.inspection_date,
+      firstUseDate: vehicle.first_use_date,
+      ageManual: body.age_manual,
+      mileage: body.mileage,
+      torResult: body.tor_result,
+      torManualScore,
+      answers: cleanAnswers,
+    });
+
+    // ความครบมี 2 ระดับตามที่ตกลงกับผู้ใช้งานจริง
+    //   ครบพอให้ admin ส่ง = ตอบครบทุกอย่าง "ยกเว้น" คะแนน ตรอ. ที่ต้องรอ
+    //                        superadmin กรอกตอนลงนามคนที่ 3
+    //   ครบพอปิดงาน        = ต้องมีคะแนน ตรอ. ด้วย (บังคับใน vehicleSignController)
+    const pendingSections = result.sections.filter((x) => x.status !== "scored");
+    const waitingTorOnly =
+      pendingSections.length > 0 &&
+      pendingSections.every((x) => x.pending_reason === "TOR_MANUAL_MISSING");
+
+    const canSubmit = result.complete || (waitingTorOnly && result.issues.length === 0);
+
+    if (submit && !canSubmit) {
+      return res.status(400).json({
+        message: "ยังกรอกข้อมูลไม่ครบ ยังส่งผลการตรวจไม่ได้",
+        code: "INCOMPLETE",
+        issues: result.issues,
+        sections: pendingSections.filter((x) => x.pending_reason !== "TOR_MANUAL_MISSING"),
+      });
+    }
+
+    const answersInput = cleanAnswers;
+    const flag01 = (v) => (v === 1 || v === "1" ? 1 : v === 0 || v === "0" ? 0 : null);
+    const sectionOf = (itemId) => result.sections.find((s) => s.item_id === itemId);
+
+    await sequelize.transaction(async (t) => {
+      // ── 1) หัวรอบตรวจ ──
+      await inspection.update(
+        {
+          inspection_date: result.inspection_date,
+          mile: result.mileage.value,
+          age_source: result.age.source,
+          age_years: result.age.years,
+          age_months: result.age.months,
+          age_score: result.age.score,
+          mile_score: result.mileage.score,
+          tor_required: result.tor.required === null ? null : result.tor.required ? 1 : 0,
+          tor_result: result.tor.result,
+          summary_score: result.total,
+          summary_result: result.complete
+            ? result.is_unfit
+              ? "ไม่ควรใช้งานต่อ"
+              : "คะแนนไม่ต่ำกว่าเกณฑ์"
+            : null,
+          is_unfit: result.is_unfit === null ? null : result.is_unfit ? 1 : 0,
+          plate_snapshot: vehicle.plate_no,
+          update_by: req.user.usercode || req.user.name || null,
+        },
+        { transaction: t },
+      );
+
+      // ── 2) คะแนนรายหมวด ──
+      for (const item of template.items) {
+        const section = sectionOf(item.item_id);
+        const manualTor = item.item_type === "TOR" && result.tor.required === false;
+
+        const [detail] = await inspectiondetails.findOrCreate({
+          where: { inspection_id: inspectionId, item_id: item.item_id },
+          defaults: { inspection_id: inspectionId, item_id: item.item_id },
+          transaction: t,
+        });
+
+        await detail.update(
+          {
+            score_received: section && section.score !== null ? section.score : null,
+            score_source: manualTor ? "manual" : "auto",
+            // คงชื่อผู้ให้คะแนนเดิมไว้ ถ้ารอบนี้ไม่ใช่ superadmin เป็นคนกรอก
+            scored_by: manualTor
+              ? torScoreProvided && section && section.score !== null
+                ? req.user.user_id
+                : detail.scored_by
+              : null,
+          },
+          { transaction: t },
+        );
+
+        // ── 3) คำตอบรายข้อย่อย ──
+        for (const sub of item.subitems) {
+          const answer = answersInput[sub.subitem_id] || {};
+          const level = flag01(answer.result);
+
+          const [subdetail] = await inspecsubdetails.findOrCreate({
+            where: { detail_id: detail.detail_id, subitem_id: sub.subitem_id },
+            defaults: { detail_id: detail.detail_id, subitem_id: sub.subitem_id },
+            transaction: t,
+          });
+
+          await subdetail.update(
+            {
+              level_score: level,
+              // หมายเหตุเก็บเฉพาะข้อที่ตอบว่าไม่ปกติ
+              remark: level === 0 ? String(answer.remark || "").trim() || null : null,
+            },
+            { transaction: t },
+          );
+        }
+      }
+
+      // ── 4) เลื่อนสถานะเมื่อส่งผล ──
+      // ยังไม่ถึงขั้นบันทึกผล -> เลื่อนขึ้นมาเป็น 3
+      // ถูกตีกลับมา (7) -> ส่งใหม่แล้วกลับมาเป็น 3 เพื่อให้ลงนามรอบใหม่ได้
+      // ส่วนสถานะ 4-5 (ลงนามไปแล้วบางส่วน) ไม่แตะ ตามที่ตกลงว่าแก้ผลไม่ยุ่งกับสถานะ
+      if (submit && (plan.statusid < STATUS_SAVED || plan.statusid === STATUS_RETURNED)) {
+        await plan.update({ statusid: STATUS_SAVED, update: new Date() }, { transaction: t });
+      }
+    });
+
+    // ส่งผลใหม่หลังถูกตีกลับ -> ลายเซ็นถูกล้างไปแล้วตอนตีกลับ จึงวนกลับไปที่คนที่ 1
+    // ต้องแจ้งซ้ำ ไม่งั้นโซ่การแจ้งเตือนขาดตรงนี้ งานจะค้างเงียบ ๆ
+    const mail = submit && wasReturned
+      ? await notifyNextSigner(inspectionId, { isReturned: true })
+      : { sent: 0, failed: 0, skipped: "ไม่ใช่การส่งผลใหม่หลังถูกตีกลับ" };
+
+    return res.json({
+      message: submit
+        ? waitingTorOnly
+          ? "ส่งผลการตรวจเรียบร้อย (รอ กพน.-ห. ให้คะแนน ตรอ. ตอนลงนาม)"
+          : "ส่งผลการตรวจเรียบร้อย"
+        : "บันทึกฉบับร่างเรียบร้อย",
+      submitted: submit,
+      waiting_tor_score: waitingTorOnly,
+      statusid: plan.statusid,
+      result,
+      mail,
+    });
+  } catch (error) {
+    console.error("save vehicle-inspection error:", error);
+    return res.status(500).json({ message: "บันทึกผลการตรวจไม่สำเร็จ" });
+  }
+};

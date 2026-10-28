@@ -11,21 +11,15 @@ const ChkOrganize = sequelize.define('ChkOrganize', {
     type: DataTypes.STRING(128),
     allowNull: false,
   },
-  longtext: {
-    type: DataTypes.STRING(255),
-    allowNull: false,
-  },
-  validfrom: {
-    type: DataTypes.STRING(10),
-    allowNull: false,
-  },
-  validto: {
-    type: DataTypes.STRING(10),
-    allowNull: false,
+  // ตัวย่อ เช่น อปภ. ใช้จับคู่ตอนนำเข้าข้อมูลรถ
+  abbr: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
   },
   status: {
     type: DataTypes.TINYINT(1),
     allowNull: false,
+    defaultValue: 1,
   },
 }, {
   tableName: 'chk_organize',

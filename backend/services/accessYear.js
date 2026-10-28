@@ -1,0 +1,47 @@
+// สิทธิ์ใช้งานรายปี
+// กฎ: superadmin ใช้งานได้ทุกปี ส่วนคนอื่นต้องมีแถวใน chk_user_year ของ "ปีปัจจุบัน"
+//     เทียบตรงปีเท่านั้น (=) ปีไหนก็ปีนั้น ไม่มีการผ่อนผันหรือใช้สิทธิ์ข้ามปี
+//
+// ตั้งค่าได้ที่ .env (ไม่ตั้งก็ใช้ calendar)
+//   ACCESS_YEAR_MODE = calendar (ใช้อยู่ตอนนี้) | fiscal
+//       calendar = ปีปฏิทิน ค.ศ. + 543
+//       fiscal   = ปีงบประมาณ เริ่ม 1 ต.ค. เรียกชื่อตามปีที่สิ้นสุด
+//                  (1 ต.ค. 2569 - 30 ก.ย. 2570 คือปีงบ 2570)
+//                  เขียนรองรับไว้เผื่อเปลี่ยนไปใช้ภายหลัง ยังไม่เปิดใช้
+
+const ChkUserYear = require("../models/chk_user_year");
+
+const MODE = (process.env.ACCESS_YEAR_MODE || "calendar").toLowerCase();
+
+const FISCAL_START_MONTH = 10; // ตุลาคม
+
+// ปีปัจจุบันที่ใช้ตัดสินสิทธิ์ คำนวณล้วน ไม่แตะฐานข้อมูล
+function currentAccessYear(date = new Date()) {
+  const thaiYear = date.getFullYear() + 543;
+
+  if (MODE !== "fiscal") return thaiYear;
+
+  return date.getMonth() + 1 >= FISCAL_START_MONTH ? thaiYear + 1 : thaiYear;
+}
+
+// ตรวจว่าผู้ใช้คนนี้ใช้งานระบบได้ในปีนี้หรือไม่
+// คืน { allowed, year, bypass }   bypass = true เมื่อเป็น superadmin
+async function checkAccess(user, date = new Date()) {
+  const year = currentAccessYear(date);
+
+  if (user.role === "superadmin") {
+    return { allowed: true, year, bypass: true };
+  }
+
+  const granted = await ChkUserYear.findOne({
+    where: { user_id: user.user_id, year },
+  });
+
+  return { allowed: !!granted, year, bypass: false };
+}
+
+module.exports = {
+  currentAccessYear,
+  checkAccess,
+  ACCESS_YEAR_MODE: MODE,
+};

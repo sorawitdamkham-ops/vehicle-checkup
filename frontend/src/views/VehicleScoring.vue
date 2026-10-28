@@ -1,0 +1,634 @@
+<!-- หน้าเดโม: ให้คะแนนการตรวจสภาพยานพาหนะ (ยังไม่บันทึกลงฐานข้อมูล) -->
+<script>
+import api from "@/services/api";
+import InspectionSigners from "@/components/InspectionSigners.vue";
+import InspectionPhotos from "@/components/InspectionPhotos.vue";
+
+function todayYmd() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export default {
+    name: "VehicleScoring",
+    components: { InspectionSigners, InspectionPhotos },
+    data() {
+        return {
+            vehicles: [],
+            orgFilter: "",
+            selectedVehicleId: "",
+            template: null,
+            inspectionDate: todayYmd(),
+            mileage: "",
+            ageYears: "",
+            ageMonths: "",
+            torResult: null,
+            torManualScore: "",
+            answers: {}, // { [subitem_id]: { result: 1 | 0 | null, remark: "" } }
+            result: null, // ผลคำนวณจาก server
+            error: "",
+            loading: false,
+            timer: null,
+            seq: 0, // กันคำตอบเก่าที่ตอบกลับช้ามาทับคำตอบใหม่
+            // context เมื่อถูกเรียกจากหน้าบันทึกข้อมูล (SaveData) ผ่าน query string
+            planInspectionId: "",
+            planStatusId: null,
+            signersKey: 0,
+            editable: true,
+            saving: false,
+            saveMessage: "",
+            submitIssues: [],
+        };
+    },
+    computed: {
+        orgOptions() {
+            const map = {};
+            this.vehicles.forEach((v) => {
+                if (v.organization) map[v.organization.costctr] = v.organization;
+            });
+            return Object.values(map).sort((a, b) => a.costctr.localeCompare(b.costctr));
+        },
+        filteredVehicles() {
+            return this.orgFilter ? this.vehicles.filter((v) => v.orgid === this.orgFilter) : this.vehicles;
+        },
+        selectedVehicle() {
+            return this.vehicles.find((v) => v.vehicle_id === this.selectedVehicleId) || null;
+        },
+        hasFirstUseDate() {
+            return !!(this.selectedVehicle && this.selectedVehicle.first_use_date);
+        },
+        checklistItems() {
+            return this.template ? this.template.items.filter((i) => i.item_type === "CHECKLIST") : [];
+        },
+        torYears() {
+            return this.template ? this.template.form.tor_min_age_months / 12 : null;
+        },
+        // โหมดบันทึกผลจริง (มาจากปุ่มเริ่มตรวจ/บันทึกผลในหน้าบันทึกข้อมูล)
+        isRealMode() {
+            return !!this.planInspectionId;
+        },
+        currentUser() {
+            return this.$store.state.user;
+        },
+        // คะแนน ตรอ. ของรถที่ยังไม่ถึงเกณฑ์ กรอกได้เฉพาะ กพน.-ห. (superadmin)
+        // โหมดเดโมกรอกได้อิสระเพราะไม่ได้บันทึกลงฐานข้อมูล
+        canScoreTor() {
+            return !this.isRealMode || (!!this.currentUser && this.currentUser.role === "superadmin");
+        },
+        verdictText() {
+            if (!this.result) return "";
+            if (this.result.verdict === "incomplete") return "ยังกรอกไม่ครบ";
+            return this.result.verdict === "unfit" ? "ไม่ควรใช้ต่อ" : "คะแนนไม่ต่ำกว่าเกณฑ์";
+        },
+        verdictClass() {
+            if (!this.result || this.result.verdict === "incomplete") return "bg-gray-200 text-gray-700";
+            return this.result.verdict === "unfit" ? "bg-red-600 text-white" : "bg-green-600 text-white";
+        },
+        progressPercent() {
+            const p = this.result && this.result.progress;
+            return p && p.required ? Math.round((p.answered / p.required) * 100) : 0;
+        },
+    },
+    watch: {
+        inspectionDate: "schedulePreview",
+        mileage: "schedulePreview",
+        ageYears: "schedulePreview",
+        ageMonths: "schedulePreview",
+        torResult: "schedulePreview",
+        torManualScore: "schedulePreview",
+        answers: { handler: "schedulePreview", deep: true },
+    },
+    created() {
+        this.planInspectionId = this.$route.query.inspectionid || "";
+
+        // มี inspectionid = เข้ามาบันทึกผลของรอบตรวจจริง ไม่ต้องโหลดรายการรถทั้งหมด
+        if (this.planInspectionId) {
+            this.loadInspection();
+        } else {
+            this.loadVehicles();
+        }
+    },
+    beforeUnmount() {
+        clearTimeout(this.timer);
+    },
+    methods: {
+        async loadVehicles() {
+            try {
+                const res = await api.get("/vehicles", { params: { status: 1 } });
+                this.vehicles = res.data;
+                await this.applyVehicleFromQuery();
+            } catch (e) {
+                this.error = "โหลดรายการรถไม่สำเร็จ (ตรวจว่า backend ทำงานอยู่ และ VUE_APP_API_BASE_URL ถูกต้อง)";
+            }
+        },
+        // ───── โหมดบันทึกผลจริง ─────
+        // โหลดรอบตรวจ + แบบตรวจ + คำตอบที่เคยบันทึกไว้ มาจาก endpoint เดียว
+        async loadInspection() {
+            try {
+                const res = await api.get(`/vehicle-inspection/${this.planInspectionId}`);
+                const data = res.data;
+
+                this.vehicles = [data.vehicle];
+                this.selectedVehicleId = data.vehicle.vehicle_id;
+                this.template = data.template;
+                this.planStatusId = data.plan.statusid;
+                this.editable = data.editable;
+
+                const ins = data.inspection;
+                if (ins.inspection_date) this.inspectionDate = ins.inspection_date;
+                this.mileage = ins.mile === null ? "" : ins.mile;
+                this.torResult = ins.tor_result === null ? null : Number(ins.tor_result);
+                this.torManualScore = ins.tor_manual_score === null ? "" : Number(ins.tor_manual_score);
+
+                if (ins.age_source === "manual") {
+                    this.ageYears = ins.age_years === null ? "" : ins.age_years;
+                    this.ageMonths = ins.age_months === null ? "" : ins.age_months;
+                }
+
+                // คำตอบเดิม: เก็บเฉพาะข้อที่ตอบไว้แล้ว (null = ยังไม่ตอบ)
+                const answers = {};
+                Object.entries(data.answers || {}).forEach(([subitemId, a]) => {
+                    if (a.result !== null) answers[subitemId] = { result: a.result, remark: a.remark || "" };
+                });
+                this.answers = answers;
+
+                this.result = data.result;
+                this.error = "";
+            } catch (e) {
+                this.error = e.response?.data?.message || "โหลดข้อมูลผลการตรวจไม่สำเร็จ";
+            }
+        },
+
+        // บันทึกฉบับร่าง (submit=false) หรือส่งผลการตรวจ (submit=true)
+        async saveInspection(submit) {
+            if (!this.editable) return;
+
+            this.saving = true;
+            this.saveMessage = "";
+            this.submitIssues = [];
+
+            try {
+                // buildPayload() ใส่ค่าที่กรอกทั้งหมดมาแล้ว ใช้ชุดเดียวกับการคำนวณพรีวิว
+                const res = await api.put(`/vehicle-inspection/${this.planInspectionId}`, {
+                    ...this.buildPayload(),
+                    submit,
+                });
+
+                this.result = res.data.result;
+                this.planStatusId = res.data.statusid;
+                this.saveMessage = res.data.message;
+
+                // ส่งผลแล้วอยู่หน้าเดิมต่อ เพราะขั้นถัดไปคือกรอกรหัสพนักงานผู้ลงนาม 3 คน
+                // (กดปุ่ม "กลับหน้าบันทึกข้อมูล" ด้านบนเองเมื่อต้องการออก)
+                if (submit) {
+                    this.planStatusId = res.data.statusid;
+                    this.signersKey += 1; // บังคับให้แผงลงนามโหลดใหม่
+                }
+            } catch (e) {
+                const data = e.response?.data || {};
+                this.submitIssues = data.issues || [];
+                this.error = data.message || "บันทึกผลการตรวจไม่สำเร็จ";
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        // ถ้าเข้ามาจากหน้าบันทึกข้อมูล (?vehicleId=..) ให้เลือกรถคันนั้นและโหลดแบบตรวจให้เลย
+        async applyVehicleFromQuery() {
+            const vehicleId = Number(this.$route.query.vehicleId);
+            if (!vehicleId) return;
+
+            const found = this.vehicles.find((v) => v.vehicle_id === vehicleId);
+            if (!found) {
+                this.error = "ไม่พบยานพาหนะคันที่ส่งมาจากหน้าบันทึกข้อมูล";
+                return;
+            }
+
+            this.selectedVehicleId = vehicleId;
+            await this.onVehicleChange();
+        },
+
+        // ลงนาม/ตีกลับแล้ว สถานะกับสิทธิ์แก้ไขเปลี่ยน ต้องโหลดรอบตรวจใหม่
+        async onSignersChanged() {
+            await this.loadInspection();
+        },
+
+        backToSaveData() {
+            this.$router.push({
+                name: "SaveData",
+                query: { year: this.$route.query.year },
+            });
+        },
+
+        vehicleLabel(v) {
+            let text = `${v.plate_no} ${v.plate_province || ""} · ${v.brand || ""} ${v.model || ""}`;
+            if (v.form_id === 4) text += " · จักรยานยนต์";
+            if (!v.first_use_date) text += " · ไม่ทราบวันเริ่มใช้งาน";
+            return text;
+        },
+        thaiDate(ymd) {
+            if (!ymd) return "";
+            const [y, m, d] = ymd.split("-").map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString("th-TH", { year: "numeric", month: "long", day: "numeric" });
+        },
+        async onVehicleChange() {
+            // เปลี่ยนรถ = ล้างสิ่งที่กรอกไว้ แล้วโหลดแบบตรวจของรถคันนั้น
+            this.mileage = "";
+            this.ageYears = "";
+            this.ageMonths = "";
+            this.torResult = null;
+            this.torManualScore = "";
+            this.answers = {};
+            this.result = null;
+            this.template = null;
+            this.error = "";
+            const v = this.selectedVehicle;
+            if (!v) return;
+            try {
+                const res = await api.get(`/templates/${v.form_id}`);
+                this.template = res.data;
+                this.runPreview();
+            } catch (e) {
+                this.error = "โหลดแบบตรวจไม่สำเร็จ";
+            }
+        },
+        schedulePreview() {
+            if (!this.selectedVehicle) return;
+            clearTimeout(this.timer);
+            this.timer = setTimeout(this.runPreview, 250);
+        },
+        buildPayload() {
+            const blank = (v) => (v === "" ? null : v);
+            return {
+                vehicle_id: this.selectedVehicleId,
+                inspection_date: this.inspectionDate,
+                mileage: blank(this.mileage),
+                age_manual: this.hasFirstUseDate ? null : { years: blank(this.ageYears), months: blank(this.ageMonths) },
+                tor_result: this.torResult,
+                tor_manual_score: blank(this.torManualScore),
+                answers: this.answers,
+            };
+        },
+        async runPreview() {
+            if (!this.selectedVehicle) return;
+            const mySeq = ++this.seq;
+            this.loading = true;
+            try {
+                const res = await api.post("/scoring/preview", this.buildPayload());
+                if (mySeq === this.seq) {
+                    this.result = res.data;
+                    this.error = "";
+                }
+            } catch (e) {
+                if (mySeq === this.seq) this.error = "คำนวณคะแนนไม่สำเร็จ";
+            } finally {
+                if (mySeq === this.seq) this.loading = false;
+            }
+        },
+        // ----- คำตอบรายข้อ -----
+        answerOf(id) {
+            return this.answers[id] || { result: null, remark: "" };
+        },
+        setAnswer(id, value) {
+            this.answers[id] = { ...this.answerOf(id), result: value };
+        },
+        clearAnswer(id) {
+            delete this.answers[id];
+        },
+        remarkMissing(id) {
+            const a = this.answerOf(id);
+            return a.result === 0 && !String(a.remark || "").trim();
+        },
+        btnClass(id, value) {
+            const base = "px-4 py-1.5 rounded border text-sm font-medium ";
+            if (this.answerOf(id).result === value) {
+                return base + (value === 1 ? "bg-green-600 border-green-600 text-white" : "bg-red-600 border-red-600 text-white");
+            }
+            return base + "bg-white border-gray-300 text-gray-700 hover:bg-gray-100";
+        },
+        // ----- แสดงผลคะแนน -----
+        sectionOf(itemId) {
+            return this.result ? this.result.sections.find((s) => s.item_id === itemId) : null;
+        },
+        sectionScoreText(itemId) {
+            const s = this.sectionOf(itemId);
+            return s && s.score !== null ? this.fmt(s.score) : "—";
+        },
+        sectionProgress(itemId) {
+            const s = this.sectionOf(itemId);
+            return s && s.required !== null ? `ตอบแล้ว ${s.answered}/${s.required} ข้อ` : "";
+        },
+        fmt(n) {
+            if (n === null || n === undefined) return "—";
+            return Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        },
+    },
+};
+</script>
+
+<template>
+    <div class="min-h-screen bg-gray-100 text-left">
+        <div v-if="!isRealMode"
+            class="bg-yellow-100 border-b border-yellow-300 text-yellow-900 text-sm px-4 py-2 text-center">
+            หน้าเดโม: ข้อมูลที่กรอกยังไม่ถูกบันทึกลงฐานข้อมูล · ข้อมูลรถและหน่วยงานเป็นข้อมูลสมมติ
+        </div>
+
+        <div v-else-if="!editable"
+            class="bg-orange-100 border-b border-orange-300 text-orange-900 text-sm px-4 py-2 text-center">
+            ผลการตรวจนี้เริ่มลงนามแล้ว ดูได้แต่แก้ไขไม่ได้ (ต้องให้ผู้ดูแลระบบแก้)
+        </div>
+
+        <div class="container mx-auto p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h1 class="text-2xl font-bold">ให้คะแนนการตรวจสภาพยานพาหนะ</h1>
+                <div v-if="planInspectionId" class="flex items-center gap-3 text-sm">
+                    <span class="text-gray-600">รอบตรวจเลขที่ <b>{{ planInspectionId }}</b></span>
+                    <button type="button" @click="backToSaveData"
+                        class="bg-gray-200 hover:bg-gray-300 rounded px-3 py-1.5">
+                        กลับหน้าบันทึกข้อมูล
+                    </button>
+                </div>
+            </div>
+            <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <!-- ============ ฝั่งซ้าย: กรอกข้อมูล ============ -->
+                <div class="lg:col-span-2 space-y-4">
+                    <!-- 1. เลือกรถ -->
+                    <section class="bg-white rounded-lg shadow p-4">
+                        <h2 class="font-bold text-lg mb-3">
+                            1. {{ isRealMode ? "ยานพาหนะที่ตรวจ" : "เลือกยานพาหนะ" }}
+                        </h2>
+                        <div v-if="!isRealMode" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <label class="block">
+                                <span class="text-sm text-gray-600">หน่วยงาน</span>
+                                <select v-model="orgFilter" class="mt-1 w-full border rounded px-3 py-2">
+                                    <option value="">ทุกหน่วยงาน</option>
+                                    <option v-for="o in orgOptions" :key="o.costctr" :value="o.costctr">{{ o.name }}
+                                    </option>
+                                </select>
+                            </label>
+                            <label class="block">
+                                <span class="text-sm text-gray-600">รถ</span>
+                                <select v-model="selectedVehicleId" @change="onVehicleChange"
+                                    class="mt-1 w-full border rounded px-3 py-2">
+                                    <option value="" disabled>-- เลือกรถ --</option>
+                                    <option v-for="v in filteredVehicles" :key="v.vehicle_id" :value="v.vehicle_id">
+                                        {{ vehicleLabel(v) }}
+                                    </option>
+                                </select>
+                            </label>
+                        </div>
+                        <div v-if="selectedVehicle"
+                            class="mt-3 p-3 rounded bg-gray-50 border text-sm grid grid-cols-1 md:grid-cols-2 gap-1">
+                            <div>ทะเบียน: <b>{{ selectedVehicle.plate_no }} {{ selectedVehicle.plate_province }}</b>
+                            </div>
+                            <div>ยี่ห้อ/รุ่น: <b>{{ selectedVehicle.brand }} {{ selectedVehicle.model }}</b></div>
+                            <div>หน่วยงาน: <b>{{ selectedVehicle.organization ? selectedVehicle.organization.name : ""
+                            }}</b></div>
+                            <div>แบบตรวจ: <b>{{ selectedVehicle.form ? selectedVehicle.form.form_title : "" }}</b></div>
+                            <div>
+                                วันเริ่มใช้งาน:
+                                <b v-if="hasFirstUseDate">{{ thaiDate(selectedVehicle.first_use_date) }}</b>
+                                <b v-else class="text-orange-700">ไม่ทราบ</b>
+                            </div>
+                        </div>
+                    </section>
+
+                    <template v-if="selectedVehicle && template">
+                        <!-- 2. อายุ / ระยะทาง -->
+                        <section class="bg-white rounded-lg shadow p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <h2 class="font-bold text-lg">2. อายุรถและระยะทาง (40 คะแนน)</h2>
+                                <span class="text-xl font-bold">{{ result ? sectionScoreText(result.sections[0].item_id)
+                                    : "—" }} / 40</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <label class="block">
+                                    <span class="text-sm text-gray-600">วันที่ตรวจ</span>
+                                    <input v-model="inspectionDate" type="date"
+                                        class="mt-1 w-full border rounded px-3 py-2" />
+                                </label>
+                                <label class="block">
+                                    <span class="text-sm text-gray-600">เลขไมล์ (กม.)</span>
+                                    <input v-model="mileage" type="number" min="0" placeholder="เช่น 96500"
+                                        class="mt-1 w-full border rounded px-3 py-2" />
+                                </label>
+                            </div>
+
+                            <div class="mt-3 p-3 rounded bg-gray-50 border">
+                                <!-- รถที่ทราบวันเริ่มใช้งาน: คำนวณให้ ไม่ต้องกรอก -->
+                                <p v-if="hasFirstUseDate" class="text-sm">
+                                    อายุรถ (คำนวณจากวันเริ่มใช้งาน {{ thaiDate(selectedVehicle.first_use_date) }}):
+                                    <b v-if="result && result.age.total_months !== null">{{ result.age.years }} ปี {{
+                                        result.age.months }} เดือน</b>
+                                    <span v-else class="text-gray-500">—</span>
+                                </p>
+                                <!-- รถที่ไม่ทราบวันเริ่มใช้งาน: ผู้ตรวจกรอกอายุเอง -->
+                                <div v-else>
+                                    <p class="text-sm text-orange-700 mb-2">ไม่ทราบวันเริ่มใช้งานของรถคันนี้
+                                        กรุณากรอกอายุรถเอง</p>
+                                    <div class="flex items-center gap-2 text-sm">
+                                        <input v-model="ageYears" type="number" min="0" max="100" placeholder="ปี"
+                                            class="w-24 border rounded px-3 py-2" />
+                                        <span>ปี</span>
+                                        <input v-model="ageMonths" type="number" min="0" max="11" placeholder="เดือน"
+                                            class="w-24 border rounded px-3 py-2" />
+                                        <span>เดือน (0-11)</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p v-if="result" class="mt-3 text-sm text-gray-700">
+                                คะแนนตามอายุ: <b>{{ fmt(result.age.score) }}</b> · คะแนนตามระยะทาง: <b>{{
+                                    fmt(result.mileage.score) }}</b>
+                                <span class="text-gray-500"> → ใช้ค่าที่น้อยกว่า</span>
+                            </p>
+                        </section>
+
+                        <!-- 3. ตรอ. -->
+                        <section class="bg-white rounded-lg shadow p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <h2 class="font-bold text-lg">3. ตรอ./กรมขนส่งทางบก (20 คะแนน)</h2>
+                                <span class="text-xl font-bold">{{ result ? sectionScoreText(result.sections[1].item_id)
+                                    : "—" }} / 20</span>
+                            </div>
+                            <p v-if="!result || result.tor.required === null" class="text-sm text-gray-500">
+                                ต้องทราบอายุรถก่อน จึงจะรู้ว่ารถคันนี้ต้องตรวจ ตรอ. หรือไม่
+                            </p>
+                            <div v-else-if="result.tor.required">
+                                <p class="text-sm mb-2">รถอายุเกิน {{ torYears }} ปี จึงต้องตรวจ ตรอ./กรมขนส่งทางบก
+                                    เลือกผลการตรวจ:</p>
+                                <div class="flex gap-2">
+                                    <button type="button" @click="torResult = 1"
+                                        :class="torResult === 1 ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-100'"
+                                        class="px-5 py-1.5 rounded border text-sm font-medium">ผ่าน (20)</button>
+                                    <button type="button" @click="torResult = 0"
+                                        :class="torResult === 0 ? 'bg-red-600 border-red-600 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-100'"
+                                        class="px-5 py-1.5 rounded border text-sm font-medium">ไม่ผ่าน (0)</button>
+                                </div>
+                            </div>
+                            <div v-else>
+                                <p class="text-sm mb-2">
+                                    รถยังไม่ถึงเกณฑ์ตรวจ ({{ torYears }} ปี) หน่วยงาน กพน.-ห. เป็นผู้ให้คะแนน 0-20
+                                </p>
+
+                                <!-- ผู้ตรวจส่งผลได้เลยโดยไม่ต้องกรอกช่องนี้
+                                     ผู้ดูแลระบบจะกรอกตอนลงนามคนที่ 3 ที่แผงการลงนาม -->
+                                <div v-if="isRealMode && !canScoreTor"
+                                    class="p-3 rounded bg-orange-50 border border-orange-200 text-sm text-orange-900">
+                                    <b>{{ torManualScore === "" ? "รอ กพน.-ห. ให้คะแนน" : "คะแนนที่ กพน.-ห. ให้ไว้: " +
+                                        torManualScore }}</b>
+                                    <p class="text-xs mt-1">
+                                        ช่องนี้เฉพาะผู้ดูแลระบบกรอกได้ · ส่งผลการตรวจได้เลยโดยไม่ต้องรอ
+                                    </p>
+                                </div>
+
+                                <input v-else v-model="torManualScore" type="number" min="0" max="20" step="0.5"
+                                    placeholder="0 - 20" class="w-40 border rounded px-3 py-2" />
+                            </div>
+                        </section>
+
+                        <!-- 4-7. หมวดตรวจหน้างาน -->
+                        <section v-for="(item, idx) in checklistItems" :key="item.item_id"
+                            class="bg-white rounded-lg shadow p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <h2 class="font-bold text-lg">
+                                    {{ idx + 4 }}. {{ item.item_name }}
+                                    <span class="text-sm font-normal text-gray-500">({{ item.total_score }}
+                                        คะแนน)</span>
+                                </h2>
+                                <div class="text-right">
+                                    <div class="text-xl font-bold">{{ sectionScoreText(item.item_id) }} / {{
+                                        item.total_score }}</div>
+                                    <div class="text-xs text-gray-500">{{ sectionProgress(item.item_id) }}</div>
+                                </div>
+                            </div>
+
+                            <div v-for="sub in item.subitems" :key="sub.subitem_id" class="border-t py-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <span>{{ sub.subitem_name }}</span>
+                                        <span v-if="sub.is_other" class="ml-2 text-xs text-gray-500">(กรอกเฉพาะเมื่อพบสิ่งผิดปกติ
+                                            ที่ไม่มีในรายการข้างบน)</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <!-- ข้อ "อื่นๆ" ไม่มีปุ่ม "ปกติ" ให้เลือก
+                                             เพราะการติ๊กปกติจะเพิ่มทั้งตัวตั้งและตัวหารของสูตรคะแนนหมวด
+                                             ทำให้คะแนนสูงขึ้นฟรีๆ โดยไม่ได้ตรวจอะไรเพิ่ม
+                                             (backend กรองซ้ำอีกชั้นใน sanitizeAnswers) -->
+                                        <button v-if="!sub.is_other" type="button"
+                                            @click="setAnswer(sub.subitem_id, 1)"
+                                            :class="btnClass(sub.subitem_id, 1)">ปกติ</button>
+                                        <button type="button" @click="setAnswer(sub.subitem_id, 0)"
+                                            :class="btnClass(sub.subitem_id, 0)">ไม่ปกติ</button>
+                                        <button v-if="sub.is_other && answerOf(sub.subitem_id).result !== null"
+                                            type="button" @click="clearAnswer(sub.subitem_id)"
+                                            class="text-xs text-gray-500 underline">ล้าง</button>
+                                    </div>
+                                </div>
+                                <div v-if="answerOf(sub.subitem_id).result === 0" class="mt-2">
+                                    <textarea v-model="answers[sub.subitem_id].remark" rows="2"
+                                        placeholder="ระบุว่าไม่ปกติอย่างไร (จำเป็นต้องกรอก)"
+                                        class="w-full border rounded px-3 py-2 text-sm"
+                                        :class="remarkMissing(sub.subitem_id) ? 'border-red-500' : 'border-gray-300'"></textarea>
+                                    <p v-if="remarkMissing(sub.subitem_id)" class="text-xs text-red-600 mt-1">
+                                        กรุณาระบุหมายเหตุ</p>
+                                </div>
+                            </div>
+                        </section>
+                    </template>
+                </div>
+
+                <!-- ============ ฝั่งขวา: สรุปคะแนน ============ -->
+                <div class="lg:col-span-1">
+                    <div class="bg-white rounded-lg shadow p-4 lg:sticky lg:top-4">
+                        <h2 class="font-bold text-lg mb-3 text-center">สรุปคะแนน</h2>
+
+                        <p v-if="!result" class="text-sm text-gray-500 text-center">เลือกรถเพื่อเริ่มให้คะแนน</p>
+
+                        <div v-else>
+                            <div class="text-center">
+                                <div class="text-sm text-gray-500">{{ result.complete ? "คะแนนรวม" :
+                                    "คะแนนรวม(ยังไม่ครบ)" }}</div>
+                                <div class="text-5xl font-bold">
+                                    {{ fmt(result.total) }}<span class="text-xl text-gray-500"> / {{ result.total_max
+                                    }}</span>
+                                </div>
+                                <span :class="verdictClass"
+                                    class="inline-block mt-2 px-3 py-1 rounded-full text-sm font-semibold">{{
+                                        verdictText }}</span>
+                            </div>
+
+                            <div class="mt-4">
+                                <div class="flex justify-between text-xs text-gray-500 mb-1">
+                                    <span>ตอบข้อตรวจหน้างานแล้ว</span>
+                                    <span>{{ result.progress.answered }}/{{ result.progress.required }}</span>
+                                </div>
+                                <div class="w-full h-2 bg-gray-200 rounded">
+                                    <div class="h-2 bg-blue-500 rounded" :style="{ width: progressPercent + '%' }">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <ul class="mt-4 text-sm divide-y">
+                                <li v-for="s in result.sections" :key="s.item_id" class="py-2">
+                                    <div class="flex justify-between">
+                                        <span>{{ s.item_name }}</span>
+                                        <b>{{ fmt(s.score) }} / {{ s.max }}</b>
+                                    </div>
+                                    <p v-if="s.pending_message" class="text-xs text-orange-600">{{ s.pending_message }}
+                                    </p>
+                                </li>
+                            </ul>
+
+                            <ul v-if="result.issues.length" class="mt-3 text-xs text-red-600 list-disc pl-4 space-y-1">
+                                <li v-for="(i, k) in result.issues" :key="k">{{ i.message }}</li>
+                            </ul>
+
+                            <p class="mt-3 text-xs text-gray-500">
+                                คะแนนรวมต่ำกว่า {{ fmt(result.unfit_threshold) }} = ไม่ควรใช้ต่อ
+                                (ป้ายแสดงเมื่อกรอกครบแล้วเท่านั้น)
+                            </p>
+                            <p v-if="loading" class="mt-2 text-xs text-gray-400 text-center">กำลังคำนวณ...</p>
+
+                            <!-- ปุ่มบันทึก: มีเฉพาะโหมดบันทึกผลจริง -->
+                            <div v-if="isRealMode && editable" class="mt-4 pt-4 border-t space-y-2">
+                                <button type="button" :disabled="saving" @click="saveInspection(false)"
+                                    class="w-full bg-gray-200 hover:bg-gray-300 disabled:opacity-50 rounded px-4 py-2 text-sm font-medium">
+                                    บันทึกฉบับร่าง
+                                </button>
+
+                                <button type="button" :disabled="saving" @click="saveInspection(true)"
+                                    class="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
+                                    ส่งผลการตรวจ
+                                </button>
+
+                                <p class="text-xs text-gray-500">
+                                    บันทึกฉบับร่าง = เก็บไว้ก่อน กรอกไม่ครบก็ได้ สถานะยังไม่เปลี่ยน ·
+                                    ส่งผลการตรวจ = ต้องกรอกครบ แล้วสถานะจะเป็น "บันทึกผล"
+                                </p>
+
+                                <p v-if="saveMessage" class="text-sm text-green-700 font-medium">{{ saveMessage }}</p>
+
+                                <ul v-if="submitIssues.length" class="text-xs text-red-600 list-disc pl-4 space-y-1">
+                                    <li v-for="(i, k) in submitIssues" :key="k">{{ i.message }}</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- แผงผู้ลงนาม (เฉพาะโหมดบันทึกผลจริง) -->
+                        <InspectionSigners v-if="isRealMode" :key="signersKey" :inspection-id="planInspectionId"
+                            :current-user="currentUser" @changed="onSignersChanged" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- ภาพถ่ายประกอบการตรวจ: อยู่นอก grid จึงกว้างเต็มหน้า
+                 (ถ้าวางไว้ในนี้จะกลายเป็นช่องเดียวของ grid แล้วแคบ) -->
+            <InspectionPhotos v-if="isRealMode" :key="`photos-${signersKey}`" class="block mt-4"
+                :inspection-id="planInspectionId" />
+        </div>
+    </div>
+</template>
