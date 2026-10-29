@@ -8,7 +8,8 @@
     "migrate": "node database/migrate.js",
     "seed": "node database/seed/seed.js",
     "check:models": "node scripts/check-models.js",
-    "test:scoring": "node --test scripts/scoring.test.js"
+    "test:scoring": "node --test scripts/scoring.test.js",
+    "import:orgs": "node scripts/importOrgs.js"
   },
   "keywords": [],
   "author": "",
