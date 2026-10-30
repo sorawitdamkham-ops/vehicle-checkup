@@ -3,6 +3,7 @@
 import api from "@/services/api";
 import InspectionSigners from "@/components/InspectionSigners.vue";
 import InspectionPhotos from "@/components/InspectionPhotos.vue";
+import InspectionAttachments from "@/components/InspectionAttachments.vue";
 
 function todayYmd() {
     const d = new Date();
@@ -12,7 +13,7 @@ function todayYmd() {
 
 export default {
     name: "VehicleScoring",
-    components: { InspectionSigners, InspectionPhotos },
+    components: { InspectionSigners, InspectionPhotos, InspectionAttachments },
     data() {
         return {
             vehicles: [],
@@ -39,6 +40,17 @@ export default {
             saving: false,
             saveMessage: "",
             submitIssues: [],
+            // การดัดแปลงรถ ไม่มีผลต่อคะแนน จึงไม่อยู่ใน buildPayload() ที่ใช้คำนวณ
+            // null = ยังไม่ตอบ ซึ่งต่างจาก 0 ที่ตอบแล้วว่าไม่มี
+            isModified: null,
+            modifyNote: "",
+            modifyPhotoCount: 0,
+            // คำรับรอง เริ่มที่ไม่ติ๊กทุกครั้งที่เปิดหน้า เพราะต้องรับรองข้อมูลชุดที่ส่งจริง
+            // ไม่ใช่สืบทอดการติ๊กครั้งก่อนมา
+            certified: false,
+            certificationText: "",
+            certifiedAt: null,
+            certifiedName: "",
         };
     },
     computed: {
@@ -75,6 +87,14 @@ export default {
         // โหมดเดโมกรอกได้อิสระเพราะไม่ได้บันทึกลงฐานข้อมูล
         canScoreTor() {
             return !this.isRealMode || (!!this.currentUser && this.currentUser.role === "superadmin");
+        },
+        // ตอบว่า "ไม่มี" แต่ยังมีข้อมูลการดัดแปลงค้างอยู่
+        //
+        // ระบบไม่ลบไฟล์หรือล้างคำอธิบายให้เอง เพราะไม่ควรทำลายสิ่งที่ผู้ใช้กรอกไว้
+        // เพราะกดผิดครั้งเดียว สลับกลับมาตอบ "มี" ก็ได้ของเดิมคืน
+        // แต่ต้องบอกให้ผู้ใช้รู้ว่าข้อมูลที่ค้างอยู่จะไม่ถูกนำไปใช้
+        hasUnusedModifyData() {
+            return this.isModified === 0 && (this.modifyPhotoCount > 0 || !!this.modifyNote.trim());
         },
         verdictText() {
             if (!this.result) return "";
@@ -146,6 +166,16 @@ export default {
                     this.ageMonths = ins.age_months === null ? "" : ins.age_months;
                 }
 
+                this.isModified = ins.is_modified === null ? null : Number(ins.is_modified);
+                this.modifyNote = ins.modify_note || "";
+
+                // ข้อความคำรับรองมาจากเซิร์ฟเวอร์ ไม่เขียนไว้ที่หน้าเว็บ
+                // เพื่อให้ข้อความที่ผู้ใช้เห็นเป็นข้อความเดียวกับที่จะถูกบันทึกเป็นหลักฐาน
+                this.certificationText = data.certification_text || "";
+                this.certifiedAt = ins.certified_at || null;
+                this.certifiedName = ins.certified_name || "";
+                this.certified = false;
+
                 // คำตอบเดิม: เก็บเฉพาะข้อที่ตอบไว้แล้ว (null = ยังไม่ตอบ)
                 const answers = {};
                 Object.entries(data.answers || {}).forEach(([subitemId, a]) => {
@@ -169,9 +199,16 @@ export default {
             this.submitIssues = [];
 
             try {
-                // buildPayload() ใส่ค่าที่กรอกทั้งหมดมาแล้ว ใช้ชุดเดียวกับการคำนวณพรีวิว
+                // buildPayload() ใส่ค่าที่ใช้คำนวณคะแนนมาแล้ว ใช้ชุดเดียวกับการคำนวณพรีวิว
+                //
+                // ฟิลด์ 3 ตัวล่างนี้ใส่ตรงนี้ ไม่ใส่ใน buildPayload() โดยตั้งใจ
+                // เพราะมันไม่มีผลต่อคะแนน จึงไม่ควรถูกส่งไปที่ /scoring/preview
+                // เป็นเส้นแบ่งเดียวกับที่ฝั่ง backend แยกระหว่าง scoring.js กับ save()
                 const res = await api.put(`/vehicle-inspection/${this.planInspectionId}`, {
                     ...this.buildPayload(),
+                    is_modified: this.isModified,
+                    modify_note: this.modifyNote,
+                    certified: this.certified,
                     submit,
                 });
 
@@ -184,6 +221,9 @@ export default {
                 if (submit) {
                     this.planStatusId = res.data.statusid;
                     this.signersKey += 1; // บังคับให้แผงลงนามโหลดใหม่
+                    // โหลดใหม่เพื่อแสดงคำรับรองที่เพิ่งถูกบันทึก (ใคร เมื่อไหร่)
+                    // และเพื่อให้ช่องติ๊กกลับไปเป็นไม่ติ๊ก เพราะการส่งครั้งถัดไปต้องรับรองใหม่
+                    await this.loadInspection();
                 }
             } catch (e) {
                 const data = e.response?.data || {};
@@ -258,6 +298,12 @@ export default {
             clearTimeout(this.timer);
             this.timer = setTimeout(this.runPreview, 250);
         },
+        // คอมโพเนนต์ไฟล์แนบรายงานจำนวนกลับมา เพื่อให้หน้านี้เตือนได้ก่อนกดส่ง
+        // ตัวบังคับจริงอยู่ที่ backend หน้าเว็บแค่ช่วยให้ผู้ใช้รู้ตัวก่อน
+        onModifyPhotoCount(count) {
+            this.modifyPhotoCount = count;
+        },
+
         buildPayload() {
             const blank = (v) => (v === "" ? null : v);
             return {
@@ -595,6 +641,19 @@ export default {
 
                             <!-- ปุ่มบันทึก: มีเฉพาะโหมดบันทึกผลจริง -->
                             <div v-if="isRealMode && editable" class="mt-4 pt-4 border-t space-y-2">
+                                <!-- คำรับรอง วางติดปุ่มส่งผล เพราะเป็นการรับรองข้อมูลชุดที่กำลังจะส่ง
+                                     ข้อความมาจากเซิร์ฟเวอร์ จึงเป็นข้อความเดียวกับที่ถูกบันทึกเป็นหลักฐาน -->
+                                <label class="flex gap-2 items-start bg-amber-50 border border-amber-200 rounded p-3 cursor-pointer">
+                                    <input type="checkbox" v-model="certified" class="mt-0.5 shrink-0" />
+                                    <span class="text-sm">{{ certificationText }}</span>
+                                </label>
+
+                                <p v-if="certifiedAt" class="text-xs text-gray-500">
+                                    รับรองครั้งล่าสุดโดย {{ certifiedName || "-" }}
+                                    เมื่อ {{ String(certifiedAt).replace("T", " ").slice(0, 16) }}
+                                    · ส่งผลใหม่ต้องติ๊กรับรองอีกครั้ง
+                                </p>
+
                                 <button type="button" :disabled="saving" @click="saveInspection(false)"
                                     class="w-full bg-gray-200 hover:bg-gray-300 disabled:opacity-50 rounded px-4 py-2 text-sm font-medium">
                                     บันทึกฉบับร่าง
@@ -624,6 +683,60 @@ export default {
                     </div>
                 </div>
             </div>
+
+            <!-- การดัดแปลงรถ: ไม่มีผลต่อคะแนน เป็นข้อมูลบันทึกไว้
+                 อยู่นอก grid เพราะมีกล่องแนบไฟล์ที่ต้องการความกว้าง -->
+            <section v-if="isRealMode" class="bg-white rounded-lg shadow p-4 mt-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 class="font-bold text-lg">
+                        การดัดแปลงรถ <span class="text-red-600">*</span>
+                    </h2>
+                    <span class="text-sm text-gray-500">ไม่มีผลต่อคะแนนการตรวจสภาพ</span>
+                </div>
+
+                <div class="flex flex-wrap gap-4 mb-3">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" :value="0" v-model="isModified" :disabled="!editable" />
+                        <span>ไม่มีการดัดแปลง</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" :value="1" v-model="isModified" :disabled="!editable" />
+                        <span>มีการดัดแปลง</span>
+                    </label>
+                </div>
+
+                <p v-if="isModified === null" class="text-sm text-orange-700">
+                    ต้องเลือกก่อนส่งผลการตรวจ
+                </p>
+
+                <p v-if="hasUnusedModifyData"
+                    class="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded p-2">
+                    ตอบว่าไม่มีการดัดแปลง แต่ยังมีคำอธิบายหรือไฟล์แนบค้างอยู่
+                    ข้อมูลเหล่านั้นจะไม่ถูกนำไปใช้ · ถ้ากดผิด เลือก "มีการดัดแปลง" เพื่อดูของเดิม
+                </p>
+
+                <!-- เปิดส่วนนี้เมื่อตอบว่ามีการดัดแปลงเท่านั้น -->
+                <div v-if="isModified === 1" class="mt-3 space-y-3">
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">
+                            ดัดแปลงอะไรไป <span class="text-red-600">*</span>
+                        </label>
+                        <textarea v-model="modifyNote" :disabled="!editable" rows="2" maxlength="512"
+                            placeholder="อธิบายการดัดแปลงโดยสรุป"
+                            class="border rounded px-2 py-1 w-full text-sm disabled:bg-gray-100"></textarea>
+                        <p class="text-xs text-gray-500 mt-1">
+                            บังคับกรอก เพราะการดัดแปลงบางอย่างถ่ายรูปไม่ได้
+                            และคนที่ทำเอกสารหายต้องมีคำอธิบายไว้เสมอ
+                        </p>
+                    </div>
+
+                    <InspectionAttachments :key="`mp-${signersKey}`" :inspection-id="planInspectionId"
+                        kind="modify_photo" @count-changed="onModifyPhotoCount" />
+
+                    <InspectionAttachments :key="`md-${signersKey}`" :inspection-id="planInspectionId"
+                        kind="modify_doc" />
+                </div>
+            </section>
 
             <!-- ภาพถ่ายประกอบการตรวจ: อยู่นอก grid จึงกว้างเต็มหน้า
                  (ถ้าวางไว้ในนี้จะกลายเป็นช่องเดียวของ grid แล้วแคบ) -->

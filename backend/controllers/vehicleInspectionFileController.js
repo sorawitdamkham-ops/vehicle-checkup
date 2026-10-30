@@ -1,16 +1,67 @@
-// ภาพถ่ายประกอบการตรวจสภาพ (สคีมาใหม่)
-// 1 รอบตรวจมีได้ 6 ช่อง (file_index 1-6) ผู้ตรวจตั้งชื่อช่องเอง
-// ไม่บังคับว่าต้องแนบ เพราะบางสถานการณ์ผู้ตรวจอาจไม่มีรูป
+// ไฟล์แนบของรอบตรวจสภาพ มี 3 ชนิด เก็บในตาราง chk_inspectionfiles ตารางเดียว
+//
+//   condition     รูปสภาพรถ        6 ช่องตายตัว อ้างแถวด้วย file_index 1-6
+//   modify_photo  รูปจุดที่ดัดแปลง  โหมดรายการ อ้างแถวด้วย id
+//   modify_doc    เอกสารแนบ        โหมดรายการ อ้างแถวด้วย id
+//
+// ความต่างของสองโหมด
+//   ช่องตายตัว  กล่องเกิดก่อนรูป  -> list คืน 6 ช่องเสมอ ช่องว่างก็ส่งไป
+//   รายการ      รูปเกิดก่อนกล่อง  -> list คืนเฉพาะแถวที่มีจริง หน้าเว็บมีปุ่มเพิ่ม
+//
+// โหมดรายการไม่ใช้ file_index (ปล่อยเป็น null) เพราะ id ที่ฐานข้อมูลรันให้
+// ทำหน้าที่ทั้งตัวระบุแถวและลำดับการเรียงได้อยู่แล้ว ไม่ต้องคิวรีหาเลขถัดไป
+// และไม่มีโอกาสเลขชนกันถ้าอัปโหลดพร้อมกัน
+//
+// ** กฎเหล็กของไฟล์นี้ **
+// ทุกคิวรีที่หาแถวในตารางนี้ต้องมี file_kind อยู่ใน where
+// ถ้าลืม การอัปโหลดรูปดัดแปลงจะไปทับรูปสภาพรถช่องเดียวกันแล้วลบไฟล์เก่าทิ้ง
+// เสียหายโดยไม่มี error ขึ้นเลย
+//
+// ด้วยเหตุนี้ ค่าปริยายของ kind จึงเป็น condition
+// endpoint เดิมที่ไม่ส่ง kind มา (รวมถึง pdfGenerator.js) จึงยังทำงานเหมือนเดิมเป๊ะ
+// คือเห็นแต่รูปสภาพรถ รูปดัดแปลงจะไปโผล่ในรายงานไม่ได้เลยโดยโครงสร้าง
+// ไม่ใช่เพราะเราจำได้ว่าต้องกรอง
 
 const fs = require("fs");
 const path = require("path");
 const { ChkCheckupplan, ChkInspection, InspectionFile } = require("../models");
+const { convertHeicToJpeg } = require("../services/imageConvert");
 
-const MAX_SLOTS = 6;
 const STATUS_DONE = 6; // เสร็จสิ้น (ปิดงานแล้ว)
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads");
 
-// แก้ไขรูปได้ตามกฎเดียวกับการแก้ผลตรวจ: แก้ได้จนกว่าคนที่ 3 จะปิดงาน
+const MAX_SLOTS = 6; // จำนวนช่องรูปสภาพรถ คงเดิมไม่เปลี่ยน
+
+// เพดานกันดิสก์เต็ม ไม่ใช่ข้อจำกัดเชิงธุรกิจ
+// รถที่ดัดแปลง 30 จุดไม่มีจริง ถ้าถึงเพดานนี้แปลว่ามีอะไรผิดปกติ
+const LIST_HARD_CAP = 30;
+
+const KINDS = {
+  condition: { mode: "slots", maxSlots: MAX_SLOTS, noun: "รูป", label: "รูปสภาพรถ" },
+  modify_photo: { mode: "list", noun: "รูป", label: "รูปจุดที่ดัดแปลง" },
+  modify_doc: { mode: "list", noun: "เอกสาร", label: "เอกสารแนบ" },
+};
+
+const DEFAULT_KIND = "condition";
+
+// ไม่ส่ง kind มา = condition ซึ่งเป็นพฤติกรรมเดิมก่อนมีฟีเจอร์นี้
+function parseKind(value) {
+  if (value === undefined || value === null || value === "") return DEFAULT_KIND;
+  const kind = String(value);
+  return KINDS[kind] ? kind : null;
+}
+
+function parseSlot(value) {
+  const slot = Number(value);
+  return Number.isInteger(slot) && slot >= 1 && slot <= MAX_SLOTS ? slot : null;
+}
+
+function parseId(value) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+// แก้ไขไฟล์แนบได้ตามกฎเดียวกับการแก้ผลตรวจ: แก้ได้จนกว่าคนที่ 3 จะปิดงาน
 // หลังปิดงานเหลือเฉพาะผู้ดูแลระบบ
 async function loadEditableContext(inspectionId, user) {
   const inspection = await ChkInspection.findByPk(inspectionId);
@@ -22,11 +73,6 @@ async function loadEditableContext(inspectionId, user) {
   const editable = plan.statusid !== STATUS_DONE || user.role === "superadmin";
 
   return { inspection, plan, editable };
-}
-
-function parseSlot(value) {
-  const slot = Number(value);
-  return Number.isInteger(slot) && slot >= 1 && slot <= MAX_SLOTS ? slot : null;
 }
 
 // ลบไฟล์จริงออกจากดิสก์ ไม่ให้ไฟล์ขยะค้าง
@@ -44,24 +90,66 @@ async function removeFileFromDisk(filePath) {
   }
 }
 
+const rowJson = (row) => ({
+  id: row.id,
+  file_kind: row.file_kind,
+  file_index: row.file_index,
+  file_title: row.file_title || "",
+  file_path: row.file_path || null,
+  uploaded_at: row.uploaded_at,
+});
+
+// รวมขั้นตอนเปิดหัวเรื่องที่ทุก endpoint ต้องทำเหมือนกัน
+// คืน { error } ถ้าไม่ผ่าน เพื่อให้ผู้เรียกตัดสินใจเองว่าจะเก็บกวาดไฟล์ด้วยไหม
+async function prepare(req, { requireEditable }) {
+  const inspectionId = Number(req.params.inspection_id);
+  if (!Number.isInteger(inspectionId)) {
+    return { error: { code: 400, message: "inspection_id ไม่ถูกต้อง" } };
+  }
+
+  const kind = parseKind(req.params.kind !== undefined ? req.params.kind : req.query.kind);
+  if (!kind) return { error: { code: 400, message: "ชนิดไฟล์แนบไม่ถูกต้อง" } };
+
+  const ctx = await loadEditableContext(inspectionId, req.user);
+  if (ctx.error) return { error: ctx.error };
+
+  if (requireEditable && !ctx.editable) {
+    return {
+      error: {
+        code: 403,
+        message: `ผลการตรวจนี้ปิดงานแล้ว แก้ไข${KINDS[kind].label}ได้เฉพาะผู้ดูแลระบบ`,
+      },
+    };
+  }
+
+  return { inspectionId, kind, config: KINDS[kind], editable: ctx.editable };
+}
+
 // ───────────────────────────────────────────────────────────
-// GET /vehicle-inspection/:inspection_id/files
-// คืน 6 ช่องเสมอ ช่องที่ยังไม่มีรูปจะเป็นค่าว่าง หน้าเว็บจะได้วาดตารางได้ตรง ๆ
+// GET /vehicle-inspection/:inspection_id/files            (condition)
+// GET /vehicle-inspection/:inspection_id/files/kind/:kind  (ชนิดอื่น)
 exports.list = async (req, res) => {
   try {
-    const inspectionId = Number(req.params.inspection_id);
-    if (!Number.isInteger(inspectionId)) {
-      return res.status(400).json({ message: "inspection_id ไม่ถูกต้อง" });
-    }
-
-    const ctx = await loadEditableContext(inspectionId, req.user);
-    if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
+    const p = await prepare(req, { requireEditable: false });
+    if (p.error) return res.status(p.error.code).json({ message: p.error.message });
 
     const rows = await InspectionFile.findAll({
-      where: { inspection_id: inspectionId },
-      order: [["file_index", "ASC"]],
+      where: { inspection_id: p.inspectionId, file_kind: p.kind },
+      order: p.config.mode === "slots" ? [["file_index", "ASC"]] : [["id", "ASC"]],
     });
 
+    if (p.config.mode === "list") {
+      return res.json({
+        mode: "list",
+        kind: p.kind,
+        items: rows.map(rowJson),
+        editable: p.editable,
+        hard_cap: LIST_HARD_CAP,
+      });
+    }
+
+    // โหมดช่องตายตัว: คืน 6 ช่องเสมอ ช่องที่ยังไม่มีรูปจะเป็นค่าว่าง
+    // หน้าเว็บจะได้วาดตารางได้ตรง ๆ (รูปแบบคำตอบเดิม ห้ามเปลี่ยน)
     const byIndex = {};
     rows.forEach((row) => {
       byIndex[row.file_index] = row;
@@ -78,52 +166,88 @@ exports.list = async (req, res) => {
       });
     }
 
-    return res.json({ slots, editable: ctx.editable, max_slots: MAX_SLOTS });
+    return res.json({
+      mode: "slots",
+      kind: p.kind,
+      slots,
+      editable: p.editable,
+      max_slots: MAX_SLOTS,
+    });
   } catch (error) {
     console.error("list inspection files error:", error);
-    return res.status(500).json({ message: "โหลดรายการภาพถ่ายไม่สำเร็จ" });
+    return res.status(500).json({ message: "โหลดรายการไฟล์แนบไม่สำเร็จ" });
   }
 };
 
 // ───────────────────────────────────────────────────────────
-// POST /vehicle-inspection/:inspection_id/files
-// form-data: file (รูป), file_index (1-6), file_title (ไม่บังคับ)
+// POST /vehicle-inspection/:inspection_id/files            (condition, ต้องมี file_index)
+// POST /vehicle-inspection/:inspection_id/files/kind/:kind  (ชนิดอื่น, สร้างแถวใหม่)
+//
+// ไฟล์ HEIC จะถูกแปลงเป็น JPEG ก่อนบันทึกลงฐานข้อมูล
+// สิ่งที่เก็บจึงเป็น JPEG เสมอ โค้ดปลายน้ำไม่ต้องรู้เรื่อง HEIC เลย
 exports.upload = async (req, res) => {
+  // ตรวจความถูกต้องก่อน ถ้าไม่ผ่านต้องลบไฟล์ที่ multer รับไว้แล้วทิ้ง
+  const reject = async (code, message) => {
+    if (req.file) await removeFileFromDisk(req.file.filename);
+    return res.status(code).json({ message });
+  };
+
   try {
-    const inspectionId = Number(req.params.inspection_id);
-    const slot = parseSlot(req.body.file_index);
-
-    // ตรวจความถูกต้องก่อน ถ้าไม่ผ่านต้องลบไฟล์ที่ multer รับไว้แล้วทิ้ง
-    const reject = async (code, message) => {
-      if (req.file) await removeFileFromDisk(req.file.filename);
-      return res.status(code).json({ message });
-    };
-
-    if (!Number.isInteger(inspectionId)) return await reject(400, "inspection_id ไม่ถูกต้อง");
-    if (!slot) return await reject(400, `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}`);
+    const p = await prepare(req, { requireEditable: true });
+    if (p.error) return await reject(p.error.code, p.error.message);
     if (!req.file) return await reject(400, "ไม่พบไฟล์ที่อัปโหลด");
 
-    const ctx = await loadEditableContext(inspectionId, req.user);
-    if (ctx.error) return await reject(ctx.error.code, ctx.error.message);
-
-    if (!ctx.editable) {
-      return await reject(403, "ผลการตรวจนี้ปิดงานแล้ว แก้ไขภาพถ่ายได้เฉพาะผู้ดูแลระบบ");
+    const slot = p.config.mode === "slots" ? parseSlot(req.body.file_index) : null;
+    if (p.config.mode === "slots" && !slot) {
+      return await reject(400, `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}`);
     }
 
-    const filePath = `uploads/${req.file.filename}`;
+    if (p.config.mode === "list") {
+      const used = await InspectionFile.count({
+        where: { inspection_id: p.inspectionId, file_kind: p.kind },
+      });
+      if (used >= LIST_HARD_CAP) {
+        return await reject(400, `แนบ${p.config.noun}ได้ไม่เกิน ${LIST_HARD_CAP} รายการ`);
+      }
+    }
 
+    // แปลง HEIC เป็น JPEG ทำหลังตรวจผ่านแล้ว เพื่อไม่เสียแรงแปลงของที่จะถูกปฏิเสธ
+    let storedName = req.file.filename;
+    try {
+      storedName = await convertHeicToJpeg(UPLOAD_DIR, req.file.filename, req.file.mimetype);
+    } catch (err) {
+      console.error("แปลงไฟล์ HEIC ไม่สำเร็จ:", req.file.filename, err.message);
+      return await reject(400, "อ่านไฟล์รูปนี้ไม่ได้ กรุณาบันทึกเป็น JPG แล้วลองอีกครั้ง");
+    }
+
+    const filePath = `uploads/${storedName}`;
+    const title = req.body.file_title !== undefined ? String(req.body.file_title).slice(0, 255) : "";
+
+    // โหมดรายการ: แนบใหม่ = แถวใหม่เสมอ ไม่มีการทับของเดิม
+    if (p.config.mode === "list") {
+      const created = await InspectionFile.create({
+        inspection_id: p.inspectionId,
+        file_kind: p.kind,
+        file_index: null,
+        file_title: title,
+        file_path: filePath,
+        uploaded_at: new Date(),
+      });
+
+      return res.status(201).json({ message: `แนบ${p.config.noun}เรียบร้อย`, item: rowJson(created) });
+    }
+
+    // โหมดช่องตายตัว: ช่องเดิมมีรูปอยู่แล้วให้ทับ และลบไฟล์เก่าออกจากดิสก์
     const existing = await InspectionFile.findOne({
-      where: { inspection_id: inspectionId, file_index: slot },
+      where: { inspection_id: p.inspectionId, file_kind: p.kind, file_index: slot },
     });
 
     if (existing) {
-      // เปลี่ยนรูปในช่องเดิม ลบไฟล์เก่าออกจากดิสก์ด้วย
       const oldPath = existing.file_path;
 
       await existing.update({
         file_path: filePath,
-        file_title:
-          req.body.file_title !== undefined ? req.body.file_title : existing.file_title,
+        file_title: req.body.file_title !== undefined ? title : existing.file_title,
         uploaded_at: new Date(),
       });
 
@@ -133,9 +257,10 @@ exports.upload = async (req, res) => {
     }
 
     const created = await InspectionFile.create({
-      inspection_id: inspectionId,
+      inspection_id: p.inspectionId,
+      file_kind: p.kind,
       file_index: slot,
-      file_title: req.body.file_title || "",
+      file_title: title,
       file_path: filePath,
       uploaded_at: new Date(),
     });
@@ -143,39 +268,46 @@ exports.upload = async (req, res) => {
     return res.status(201).json({ message: "อัปโหลดรูปเรียบร้อย", slot: created });
   } catch (error) {
     console.error("upload inspection file error:", error);
-    if (req.file) await removeFileFromDisk(req.file.filename);
-    return res.status(500).json({ message: "อัปโหลดรูปไม่สำเร็จ" });
+    return await reject(500, "อัปโหลดไฟล์ไม่สำเร็จ");
   }
 };
 
 // ───────────────────────────────────────────────────────────
-// PUT /vehicle-inspection/:inspection_id/files/:file_index
-// body: { file_title }  เปลี่ยนชื่อช่อง (ตั้งชื่อก่อนมีรูปก็ได้)
+// PUT /vehicle-inspection/:inspection_id/files/:file_index           (condition)
+// PUT /vehicle-inspection/:inspection_id/files/kind/:kind/:file_id   (ชนิดอื่น)
+// body: { file_title }
+//
+// โหมดช่องตายตัวตั้งชื่อช่องก่อนมีรูปได้ (findOrCreate) ซึ่งเป็นพฤติกรรมเดิม
+// โหมดรายการทำไม่ได้ เพราะไม่มีแถวว่างให้ตั้งชื่อ ต้องมีไฟล์ก่อนจึงมีคำกำกับ
 exports.updateTitle = async (req, res) => {
   try {
-    const inspectionId = Number(req.params.inspection_id);
-    const slot = parseSlot(req.params.file_index);
-
-    if (!Number.isInteger(inspectionId)) {
-      return res.status(400).json({ message: "inspection_id ไม่ถูกต้อง" });
-    }
-    if (!slot) return res.status(400).json({ message: `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}` });
-
-    const ctx = await loadEditableContext(inspectionId, req.user);
-    if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
-
-    if (!ctx.editable) {
-      return res.status(403).json({
-        message: "ผลการตรวจนี้ปิดงานแล้ว แก้ไขภาพถ่ายได้เฉพาะผู้ดูแลระบบ",
-      });
-    }
+    const p = await prepare(req, { requireEditable: true });
+    if (p.error) return res.status(p.error.code).json({ message: p.error.message });
 
     const title = String((req.body && req.body.file_title) || "").slice(0, 255);
 
+    if (p.config.mode === "list") {
+      const fileId = parseId(req.params.file_id);
+      if (!fileId) return res.status(400).json({ message: "รหัสไฟล์ไม่ถูกต้อง" });
+
+      const row = await InspectionFile.findOne({
+        where: { id: fileId, inspection_id: p.inspectionId, file_kind: p.kind },
+      });
+      if (!row) return res.status(404).json({ message: `ไม่พบ${p.config.noun}รายการนี้` });
+
+      if (row.file_title !== title) await row.update({ file_title: title });
+
+      return res.json({ message: "บันทึกคำกำกับเรียบร้อย", item: rowJson(row) });
+    }
+
+    const slot = parseSlot(req.params.file_index);
+    if (!slot) return res.status(400).json({ message: `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}` });
+
     const [row] = await InspectionFile.findOrCreate({
-      where: { inspection_id: inspectionId, file_index: slot },
+      where: { inspection_id: p.inspectionId, file_kind: p.kind, file_index: slot },
       defaults: {
-        inspection_id: inspectionId,
+        inspection_id: p.inspectionId,
+        file_kind: p.kind,
         file_index: slot,
         file_title: title,
         file_path: "",
@@ -188,44 +320,44 @@ exports.updateTitle = async (req, res) => {
     return res.json({ message: "บันทึกชื่อรูปเรียบร้อย", slot: row });
   } catch (error) {
     console.error("update inspection file title error:", error);
-    return res.status(500).json({ message: "บันทึกชื่อรูปไม่สำเร็จ" });
+    return res.status(500).json({ message: "บันทึกคำกำกับไม่สำเร็จ" });
   }
 };
 
 // ───────────────────────────────────────────────────────────
-// DELETE /vehicle-inspection/:inspection_id/files/:file_index
+// DELETE /vehicle-inspection/:inspection_id/files/:file_index          (condition)
+// DELETE /vehicle-inspection/:inspection_id/files/kind/:kind/:file_id  (ชนิดอื่น)
 exports.remove = async (req, res) => {
   try {
-    const inspectionId = Number(req.params.inspection_id);
-    const slot = parseSlot(req.params.file_index);
+    const p = await prepare(req, { requireEditable: true });
+    if (p.error) return res.status(p.error.code).json({ message: p.error.message });
 
-    if (!Number.isInteger(inspectionId)) {
-      return res.status(400).json({ message: "inspection_id ไม่ถูกต้อง" });
-    }
-    if (!slot) return res.status(400).json({ message: `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}` });
+    const where = { inspection_id: p.inspectionId, file_kind: p.kind };
 
-    const ctx = await loadEditableContext(inspectionId, req.user);
-    if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
-
-    if (!ctx.editable) {
-      return res.status(403).json({
-        message: "ผลการตรวจนี้ปิดงานแล้ว แก้ไขภาพถ่ายได้เฉพาะผู้ดูแลระบบ",
-      });
+    if (p.config.mode === "list") {
+      const fileId = parseId(req.params.file_id);
+      if (!fileId) return res.status(400).json({ message: "รหัสไฟล์ไม่ถูกต้อง" });
+      where.id = fileId;
+    } else {
+      const slot = parseSlot(req.params.file_index);
+      if (!slot) return res.status(400).json({ message: `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}` });
+      where.file_index = slot;
     }
 
-    const row = await InspectionFile.findOne({
-      where: { inspection_id: inspectionId, file_index: slot },
-    });
-
-    if (!row) return res.status(404).json({ message: "ไม่พบรูปในช่องนี้" });
+    const row = await InspectionFile.findOne({ where });
+    if (!row) return res.status(404).json({ message: `ไม่พบ${p.config.noun}รายการนี้` });
 
     const filePath = row.file_path;
     await row.destroy();
     await removeFileFromDisk(filePath);
 
-    return res.json({ message: "ลบรูปเรียบร้อย" });
+    return res.json({ message: `ลบ${p.config.noun}เรียบร้อย` });
   } catch (error) {
     console.error("delete inspection file error:", error);
-    return res.status(500).json({ message: "ลบรูปไม่สำเร็จ" });
+    return res.status(500).json({ message: "ลบไฟล์ไม่สำเร็จ" });
   }
 };
+
+// ให้ส่วนอื่นเรียกใช้ค่าคงที่ร่วมกันได้ ไม่ต้องเขียนเลขซ้ำหลายที่
+module.exports.KINDS = KINDS;
+module.exports.LIST_HARD_CAP = LIST_HARD_CAP;

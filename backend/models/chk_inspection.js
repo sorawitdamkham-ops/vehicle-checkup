@@ -23,6 +23,16 @@ const ChkInspection = sequelize.define(
     mile_score: decimalColumn("mile_score", 5, 2, { allowNull: true }),
     tor_required: { type: DataTypes.TINYINT, allowNull: true },
     tor_result: { type: DataTypes.TINYINT, allowNull: true },
+    // การดัดแปลงรถ ไม่มีผลต่อคะแนน เป็นข้อมูลบันทึกไว้เท่านั้น
+    // null = ยังไม่ตอบ ซึ่งต่างจาก 0 ที่ตอบแล้วว่าไม่มี
+    is_modified: { type: DataTypes.TINYINT, allowNull: true },
+    modify_note: { type: DataTypes.STRING(512), allowNull: true },
+    // คำรับรองของผู้บันทึก ตั้งค่าเฉพาะตอนส่งผล และต้องล้างเมื่อผลถูกตีกลับ
+    // เก็บสำเนาชื่อและสำเนาข้อความไว้ เพื่อให้หลักฐานยังอ่านได้ถ้าคนหรือถ้อยคำเปลี่ยน
+    certified_at: { type: DataTypes.DATE, allowNull: true },
+    certified_by: { type: DataTypes.INTEGER, allowNull: true },
+    certified_name: { type: DataTypes.STRING(255), allowNull: true },
+    certified_text: { type: DataTypes.STRING(512), allowNull: true },
     is_unfit: { type: DataTypes.TINYINT, allowNull: true },
     return_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     locked_at: { type: DataTypes.DATE, allowNull: true },

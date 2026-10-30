@@ -142,7 +142,11 @@ export default {
                 </div>
 
                 <div class="flex gap-2 mt-2">
-                    <input :ref="`fileInput${slot.file_index}`" type="file" accept="image/jpeg,image/png,image/webp"
+                    <!-- รับ HEIC/HEIF ด้วย เพราะคนที่ใช้ iPhone ไม่รู้ว่ารูปของตัวเองเป็นชนิดนี้
+                         เซิร์ฟเวอร์แปลงเป็น JPEG ให้ตอนบันทึก (services/imageConvert.js)
+                         ต้องใส่ทั้ง mimetype และนามสกุล เพราะบางเครื่องไม่รู้จัก mimetype ของ heic -->
+                    <input :ref="`fileInput${slot.file_index}`" type="file"
+                        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                         class="hidden" @change="onFileChange($event, slot)" />
 
                     <button type="button" :disabled="!editable || uploadingIndex === slot.file_index"
@@ -162,7 +166,8 @@ export default {
         </div>
 
         <p class="mt-3 text-xs text-gray-500">
-            รองรับไฟล์ JPG, PNG, WEBP ขนาดไม่เกิน 5 MB ต่อรูป
+            รองรับไฟล์ JPG, PNG, WEBP, HEIC ขนาดไม่เกิน 10 MB ต่อรูป
+            (ไฟล์ HEIC จาก iPhone ระบบแปลงให้เอง)
         </p>
     </section>
 </template>

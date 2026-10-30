@@ -13,6 +13,15 @@ const InspectionFile = sequelize.define(
       type: DataTypes.INTEGER,
       allowNull: false,
     },
+    // ชนิดไฟล์ ต้องระบุใน where ของทุกคิวรีที่หาแถวในตารางนี้
+    // ถ้าลืม การอัปโหลดรูปดัดแปลงจะไปทับรูปสภาพรถช่องเดียวกันแล้วลบไฟล์เก่าทิ้ง
+    file_kind: {
+      type: DataTypes.ENUM("condition", "modify_photo", "modify_doc"),
+      allowNull: false,
+      defaultValue: "condition",
+    },
+    // รูปสภาพรถใช้เลขช่อง 1-6 ส่วนชนิดที่เป็นโหมดรายการปล่อยเป็น null
+    // เพราะอ้างแถวด้วย id ที่ฐานข้อมูลรันให้อยู่แล้ว
     file_index: {
       type: DataTypes.INTEGER,
       allowNull: true,

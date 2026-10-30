@@ -12,6 +12,7 @@ const {
   ChkOrganize,
   ChkOrgUnit,
   ChkForm,
+  InspectionFile,
 } = require("../models");
 const { loadTemplate } = require("../services/templateService");
 const { scoreInspection, sanitizeAnswers } = require("../services/scoring");
@@ -20,6 +21,13 @@ const { notifyNextSigner } = require("../services/signerNotify");
 const STATUS_SAVED = 3; // บันทึกผล
 const STATUS_RETURNED = 7; // ส่งกลับแก้ไข
 const STATUS_DONE = 6; // เสร็จสิ้น (คนที่ 3 ลงนามแล้ว = ปิดงาน)
+
+// ข้อความคำรับรองเก็บไว้ที่ฝั่งเซิร์ฟเวอร์ ไม่รับจากหน้าเว็บ
+// เพราะถ้ารับมาจากหน้าเว็บ จะส่งข้อความอะไรมาเก็บเป็นหลักฐานก็ได้
+// หน้าเว็บอ่านค่านี้ไปแสดงผ่าน getOne จึงแสดงข้อความเดียวกับที่จะถูกบันทึกแน่นอน
+const CERTIFICATION_TEXT =
+  "ข้าพเจ้าขอรับรองว่าข้อมูลที่บันทึกไว้ในแบบฟอร์มนี้ถูกต้องและเป็นความจริง" +
+  "ตามผลการตรวจสอบสภาพรถ";
 
 // รวมข้อมูลรอบตรวจ + รถ + แผน ไว้ใช้ทั้ง GET และ PUT
 async function loadContext(inspectionId) {
@@ -142,7 +150,15 @@ exports.getOne = async (req, res) => {
         summary_result: inspection.summary_result,
         is_unfit: inspection.is_unfit,
         locked_at: inspection.locked_at,
+        // การดัดแปลงรถ ไม่มีผลต่อคะแนน เป็นข้อมูลบันทึกไว้เท่านั้น
+        is_modified: inspection.is_modified,
+        modify_note: inspection.modify_note || "",
+        // คำรับรองครั้งก่อน ถ้าว่างแปลว่ายังไม่เคยรับรอง หรือถูกล้างเพราะถูกตีกลับ
+        certified_at: inspection.certified_at,
+        certified_name: inspection.certified_name,
       },
+      // ข้อความที่หน้าเว็บต้องเอาไปแสดงข้างช่องติ๊ก ให้ตรงกับที่จะถูกบันทึกจริง
+      certification_text: CERTIFICATION_TEXT,
       plan: { id: plan.id, year: plan.year, orgid: plan.orgid, statusid: plan.statusid },
       vehicle: {
         vehicle_id: vehicle.vehicle_id,
@@ -269,6 +285,67 @@ exports.save = async (req, res) => {
     const flag01 = (v) => (v === 1 || v === "1" ? 1 : v === 0 || v === "0" ? 0 : null);
     const sectionOf = (itemId) => result.sections.find((s) => s.item_id === itemId);
 
+    // ── การดัดแปลงรถ และคำรับรองของผู้บันทึก ──────────────────
+    //
+    // ทั้งสองเรื่องไม่มีผลต่อคะแนน ด่านตรวจจึงอยู่ที่นี่ ไม่ได้อยู่ใน services/scoring.js
+    // เพื่อให้คำว่า "ไม่มีผลต่อคะแนน" เป็นจริงในเชิงโครงสร้าง ไม่ใช่แค่คำพูด
+    // เส้นแบ่งคือ scoring.js ตอบว่า "คะแนนเท่าไร" ส่วนที่นี่ตอบว่า "ส่งได้หรือยัง"
+    const isModified = flag01(body.is_modified);
+    const modifyNote = String(body.modify_note || "").trim().slice(0, 512);
+    const certified = body.certified === true || body.certified === "true";
+
+    // นับรูปจุดที่ดัดแปลง กรองแถวที่ยังไม่มีไฟล์จริงออก
+    const modifyPhotos = await InspectionFile.findAll({
+      where: { inspection_id: inspectionId, file_kind: "modify_photo" },
+      attributes: ["file_path"],
+    });
+    const modifyPhotoCount = modifyPhotos.filter((row) => row.file_path).length;
+
+    if (submit) {
+      const extraIssues = [];
+
+      // ต้องแยก "ตอบว่าไม่มี" กับ "ลืมตอบ" ให้ได้ จึงบังคับให้ตอบก่อนส่ง
+      if (isModified === null) {
+        extraIssues.push({ message: "กรุณาระบุว่ารถมีการดัดแปลงหรือไม่" });
+      }
+
+      if (isModified === 1) {
+        // บังคับคำอธิบายแทนการบังคับแนบเอกสาร เพราะบางคนทำเอกสารหายจริง
+        // แต่ต้องมีคำอธิบายเป็นลายลักษณ์อักษรไว้เสมอ
+        if (!modifyNote) {
+          extraIssues.push({ message: "กรุณากรอกคำอธิบายว่าดัดแปลงอะไรไป" });
+        }
+        if (modifyPhotoCount === 0) {
+          extraIssues.push({ message: "กรุณาแนบรูปจุดที่ดัดแปลงอย่างน้อย 1 รูป" });
+        }
+      }
+
+      if (!certified) {
+        extraIssues.push({ message: "กรุณาติ๊กรับรองว่าข้อมูลถูกต้องและเป็นความจริง" });
+      }
+
+      if (extraIssues.length) {
+        return res.status(400).json({
+          message: "ยังกรอกข้อมูลไม่ครบ ยังส่งผลการตรวจไม่ได้",
+          code: "INCOMPLETE",
+          issues: extraIssues,
+        });
+      }
+    }
+
+    // คำรับรองผูกกับ "ข้อมูลชุดที่ส่ง" ไม่ใช่ผูกกับตัวคน
+    // พอข้อมูลเปลี่ยน คำรับรองเดิมก็ใช้ไม่ได้ จึงล้างทิ้งทุกครั้งที่บันทึกฉบับร่าง
+    // (ถ้าไม่ล้าง คนที่ส่งผลแล้วกลับมาแก้แบบร่าง จะเหลือคำรับรองของข้อมูลชุดเก่าค้างอยู่
+    //  ซึ่งเป็นช่องเดียวกับกรณีถูกตีกลับที่ vehicleSignController ล้างให้)
+    const certification = submit
+      ? {
+          certified_at: new Date(),
+          certified_by: req.user.user_id || null,
+          certified_name: req.user.name || req.user.usercode || null,
+          certified_text: CERTIFICATION_TEXT,
+        }
+      : { certified_at: null, certified_by: null, certified_name: null, certified_text: null };
+
     await sequelize.transaction(async (t) => {
       // ── 1) หัวรอบตรวจ ──
       await inspection.update(
@@ -291,6 +368,14 @@ exports.save = async (req, res) => {
           is_unfit: result.is_unfit === null ? null : result.is_unfit ? 1 : 0,
           plate_snapshot: vehicle.plate_no,
           update_by: req.user.usercode || req.user.name || null,
+          // ไม่ล้าง modify_note และไม่ลบไฟล์แนบเมื่อสลับไปตอบว่า "ไม่มี"
+          // เพราะไม่ควรทำลายสิ่งที่ผู้ใช้กรอกไว้เพราะกดผิดครั้งเดียว สลับกลับมาก็ได้ของเดิม
+          //
+          // กฎที่ตามมา: ข้อมูล modify_* ทั้งหมดมีความหมายเฉพาะเมื่อ is_modified = 1
+          // ใครจะอ่านไปใช้ (รายงาน Excel, หน้า PDF) ต้องเช็ก is_modified ก่อนเสมอ
+          is_modified: isModified,
+          modify_note: modifyNote || null,
+          ...certification,
         },
         { transaction: t },
       );

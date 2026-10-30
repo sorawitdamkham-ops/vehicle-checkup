@@ -714,7 +714,21 @@ exports.returnToInspector = async (req, res) => {
         { where: { inspection_id: inspectionId }, transaction: t },
       );
 
-      await inspection.update({ return_count: roundNo, locked_at: null }, { transaction: t });
+      // ล้างคำรับรองด้วยเหตุผลเดียวกับที่ล้างลายเซ็น
+      // ผู้ตรวจรับรองข้อมูลชุดเก่า พอต้องแก้ข้อมูล คำรับรองเดิมก็ใช้ไม่ได้
+      // ถ้าปล่อยค้างไว้จะกลายเป็นหลักฐานเท็จที่ระบบสร้างขึ้นเอง
+      // ผู้ตรวจต้องติ๊กรับรองใหม่ตอนส่งผลรอบถัดไป
+      await inspection.update(
+        {
+          return_count: roundNo,
+          locked_at: null,
+          certified_at: null,
+          certified_by: null,
+          certified_name: null,
+          certified_text: null,
+        },
+        { transaction: t },
+      );
       await plan.update({ statusid: STATUS_RETURNED, update: new Date() }, { transaction: t });
     });
 
