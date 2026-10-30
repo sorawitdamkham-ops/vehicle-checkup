@@ -197,7 +197,9 @@ export default {
               <p>หน่วยงานเจ้าของยานพาหนะ :</p>
               <!-- แนบ emit ให้กับ component OrgDropdown -->
               <!-- กำหนดให้พารามิเตอร์ที่ส่งเข้า handleOrgSelected เป็นอันที่เลือกไปเลย -->
-              <OrgDropdown @org-selected="handleOrgSelected" />
+              <!-- ส่งปีเข้าไปด้วย เพราะจำนวนรถที่เหลือขึ้นอยู่กับปีที่เลือก
+                   (1 คันสร้างแผนได้ครั้งเดียวต่อปี) -->
+              <OrgDropdown :year="selectedYear" @org-selected="handleOrgSelected" />
             </div>
 
             <div class="flex justify-end gap-2">

@@ -15,6 +15,7 @@ import SaveDataHistory from "../views/SaveDataHistory.vue";
 import SaveDataImage from "../views/SaveDataImage.vue";
 import ManageHome from "../views/ManageHome.vue";
 import OrgManage from "../views/OrgManage.vue";
+import ImportData from "../views/ImportData.vue";
 import UserManage from "../views/UserManage.vue";
 import VehicleManage from "../views/VehicleManage.vue";
 import VehicleSignList from "../views/VehicleSignList.vue";
@@ -202,6 +203,17 @@ const router = createRouter({
       component: ManageHome,
       meta: {
         title: "จัดการข้อมูล - Checkup Online",
+        requiresAuth: true,
+        roles: ["superadmin"],
+      },
+    },
+    {
+      // นำเข้าข้อมูลจากไฟล์ Excel (รถ และต่อไปคือรายชื่อผู้ใช้งาน)
+      path: "/manage/import",
+      name: "ImportData",
+      component: ImportData,
+      meta: {
+        title: "นำเข้าข้อมูล - Checkup Online",
         requiresAuth: true,
         roles: ["superadmin"],
       },

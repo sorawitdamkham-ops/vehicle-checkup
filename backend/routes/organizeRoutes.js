@@ -6,6 +6,10 @@ const { requireRole } = require("../middlewares/authMiddleware");
 
 router.get("/org", organizeController.findAll);
 
+// หน่วยงานที่มีรถ สำหรับเลือกตอนสร้างแผนตรวจ (ไม่ใช่เมนูผู้ดูแลระบบ)
+// ประกาศก่อน /org/by-costctr/:costctr เพื่อไม่ให้ชนกัน
+router.get("/org/vehicle-owners", organizeController.vehicleOwners);
+
 // ── จัดการหน่วยงาน (เฉพาะผู้ดูแลระบบ) ─────────────────
 // ประกาศก่อน /org/by-costctr/:costctr เพื่อความชัดเจนของเส้นทาง
 router.get("/org/tree", requireRole("superadmin"), orgManageController.tree);

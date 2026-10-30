@@ -75,9 +75,14 @@ export default {
     async fetchVehicles() {
       try {
         // ดึงยานพาหนะที่ยังไม่อยู่ในแผนของปีนั้น จำแนกตามหน่วยงาน
+        // ส่ง unit_id ไปด้วย เพื่อให้ได้รถของหน่วยงานที่เลือกจริง ๆ
+        // ไม่ส่ง = รถในชื่อฝ่าย/ผช. นั้นโดยตรง (unit_id เป็น NULL)
+        // ถ้าไม่ส่งจะได้รถของทุกกอง/แผนกในฝ่ายปนกันมา ซึ่งไม่ตรงกับจำนวน
+        // ที่แสดงในวงเล็บตอนเลือกหน่วยงาน
         const response = await api.get("/vehicles/available", {
           params: {
             orgid: this.receivedOrg.costctr,
+            unit_id: this.receivedOrg.unit_id ?? "",
             year: this.receivedYear,
           },
         });
@@ -185,7 +190,9 @@ export default {
       <div v-if="vehicles.length > 0">
         <div class="bg-white shadow-md rounded my-6 p-4">
           <h1 class="text-green-800 text-3xl font-bold mb-2">
-            เพิ่มยานพาหนะ หน่วยงาน {{ receivedOrg?.name }}
+            <!-- หน่วยงานที่เลือกอาจเป็นฝ่าย ผช. กอง หรือแผนก จึงแสดงตัวย่อนำ
+                 เพราะเป็นสิ่งที่คนเรียกกันจริง แล้วตามด้วยชื่อเต็ม -->
+            เพิ่มยานพาหนะ หน่วยงาน {{ receivedOrg?.abbr || receivedOrg?.name }}
           </h1>
 
           <h1 class="text-green-800 text-3xl font-bold mb-2">
@@ -286,7 +293,7 @@ export default {
 
       <div v-else>
         <h1 class="text-green-800 text-3xl font-bold mb-2">
-          ยานพาหนะหน่วยงาน {{ receivedOrg?.name }} ถูกสร้างแผนครบแล้ว
+          ยานพาหนะหน่วยงาน {{ receivedOrg?.abbr || receivedOrg?.name }} ถูกสร้างแผนครบแล้ว
         </h1>
       </div>
     </div>

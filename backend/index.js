@@ -22,6 +22,7 @@ const inspectionFileRoutes = require("./routes/inspectionFileRoutes");
 const vehicleCheckupRoutes = require("./routes/vehicleCheckupRoutes");
 const userManageRoutes = require("./routes/userManageRoutes");
 const reportRoutes = require("./routes/reportRoutes");
+const importRoutes = require("./routes/importRoutes");
 
 const { requireAuth, blockIfMustChangePassword } = require("./middlewares/authMiddleware");
 
@@ -70,6 +71,7 @@ app.use(BASE, blockIfMustChangePassword);
 app.use(BASE, vehicleCheckupRoutes);
 app.use(BASE, userManageRoutes);
 app.use(BASE, reportRoutes);
+app.use(BASE, importRoutes);
 app.use(BASE, chkOrganizeRoutes);
 app.use(BASE, machineRoutes);
 app.use(BASE, planRoutes);

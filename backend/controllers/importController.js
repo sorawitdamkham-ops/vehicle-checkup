@@ -1,0 +1,107 @@
+// เมนู "นำเข้าข้อมูล" ในหน้าจัดการข้อมูล (ManageHome)
+//
+// ทำเป็นหน้าเว็บ ไม่ใช่คำสั่งใน cmd เพราะคนใช้จริงคือ superadmin ที่ไม่เขียนโค้ด
+// ตรรกะการนำเข้าอยู่ใน services/vehicleImport.js ไฟล์นี้มีแต่การรับ-ส่ง
+//
+// ── ดีไซน์ 2 เฟส: ตรวจก่อน แล้วค่อยเขียน ──
+//
+// HTTP ไม่จำสถานะ แต่ละ request เป็นคนละการสนทนากัน เซิร์ฟเวอร์จบงานแล้วลืมทันที
+// เฟสยืนยันจึงต้องมีไฟล์ติดมาด้วย มีทางเลือก 3 ทาง
+//   ก. เก็บไฟล์ไว้ในดิสก์แล้วให้ token  -> มีไฟล์ค้างถ้าผู้ใช้ปิดแท็บหนี ต้องเขียนตัวเก็บกวาด
+//   ข. ให้ส่งไฟล์มาใหม่พร้อมธง confirm  -> ไม่มีอะไรค้าง ไม่มี token หมดอายุ  <-- เลือกทางนี้
+//   ค. เก็บผลพรีวิวไว้ใน session        -> session เก็บในหน่วยความจำ ปิดเซิร์ฟเวอร์หายหมด
+//
+// ผู้ใช้ไม่รู้สึกว่าต่างกัน เพราะเบราว์เซอร์ถือ object ไฟล์ไว้ในหน้าเว็บอยู่แล้ว
+// เลือกไฟล์ครั้งเดียว กด 2 ครั้ง ส่วนที่ส่งไฟล์ซ้ำเกิดเบื้องหลัง
+//
+// ข้อแลกเปลี่ยนของทาง ข. คืออ่านและตรวจไฟล์ 2 รอบ แต่ได้ประโยชน์กลับมาคือ
+// ผลที่เขียนลงฐานข้อมูลคำนวณจากฐานข้อมูล ณ วินาทีที่เขียน
+// ไม่ใช่ผลที่คำนวณไว้ตอนพรีวิวซึ่งอาจล้าสมัยไปแล้ว
+const vehicleImport = require("../services/vehicleImport");
+
+// จำนวนตัวอย่างที่ส่งไปให้หน้าเว็บแสดง ไม่ส่งทั้งหมดเพื่อไม่ให้ JSON บวม
+// หน้าเว็บมีตัวเลขสรุปครบอยู่แล้ว ตัวอย่างมีไว้ให้ดูว่า map ถูกไหม
+const SAMPLE_LIMIT = 20;
+const NOTE_LIMIT = 50;
+
+const take = (list, n) => list.slice(0, n);
+
+// สรุปผลให้หน้าเว็บ ใช้รูปแบบเดียวกันทั้งเฟสพรีวิวและเฟสยืนยัน
+// หน้าเว็บจึงวาดผลลัพธ์ด้วยโค้ดชุดเดียว
+function toResponse({ source, plan, existingCount }) {
+  return {
+    file: {
+      sheet_name: source.sheetName,
+      total_rows: source.totalRows,
+      rows_read: plan.summary.rowsRead,
+    },
+    existing_count: existingCount,
+    summary: plan.summary,
+
+    // ตัวอย่างแถวที่จะเพิ่ม/อัปเดต ให้ผู้ใช้ตรวจตาว่าสังกัดและแบบตรวจถูกไหม
+    sample_inserts: take(plan.inserts, SAMPLE_LIMIT).map((i) => i.data),
+    sample_updates: take(plan.updates, SAMPLE_LIMIT).map((u) => ({
+      ...u.data,
+      moved_org: u.movedOrg,
+    })),
+
+    // รถที่ไม่อยู่ในไฟล์ ส่งรายชื่อไปให้ดูก่อนตัดสินใจติ๊ก
+    // ไม่ตัดให้สั้น เพราะถ้าเห็นว่ารายการยาวผิดปกติ ผู้ใช้ต้องรู้ว่าไฟล์ไม่ครบ
+    missing: take(plan.missing, 500),
+    missing_truncated: plan.missing.length > 500,
+
+    notes: {
+      no_asset_no: take(plan.notes.noAssetNo, NOTE_LIMIT),
+      duplicate_in_file: take(plan.notes.duplicateInFile, NOTE_LIMIT),
+      unknown_org: take(plan.notes.unknownOrg, NOTE_LIMIT),
+      invalid: take(plan.notes.invalid, NOTE_LIMIT),
+      plate_taken: take(plan.notes.plateTaken, NOTE_LIMIT),
+      reactivated: take(plan.notes.reactivated, NOTE_LIMIT),
+      disposed_but_in_file: take(plan.notes.disposedButInFile, NOTE_LIMIT),
+    },
+  };
+}
+
+// ───────────────────────────────────────────────────────────
+// POST /import/vehicles
+// multipart: file (.xlsx), confirm ("true" = เขียนจริง)
+exports.importVehicles = async (req, res) => {
+  try {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ message: "ไม่พบไฟล์ที่อัปโหลด" });
+    }
+
+    const confirm = req.body.confirm === "true" || req.body.confirm === true;
+    const retireMissing = req.body.retire_missing === "true" || req.body.retire_missing === true;
+
+    const analysis = await vehicleImport.analyze(req.file.buffer, { retireMissing });
+    const payload = toResponse(analysis);
+
+    if (!confirm) {
+      return res.json({
+        ...payload,
+        confirmed: false,
+        message: "ตรวจไฟล์เรียบร้อย ยังไม่มีการเขียนฐานข้อมูล",
+      });
+    }
+
+    const stats = await vehicleImport.writePlan(analysis.plan);
+
+    return res.json({
+      ...payload,
+      confirmed: true,
+      written: stats,
+      message: `นำเข้าเรียบร้อย เพิ่ม ${stats.inserted} คัน อัปเดต ${stats.updated} คัน`,
+    });
+  } catch (error) {
+    console.error("import vehicles error:", error);
+
+    // ไฟล์ที่ไม่ใช่ Excel จริง (เปลี่ยนนามสกุลมา) จะพังตอน exceljs อ่าน
+    // แปลงเป็นข้อความที่ผู้ใช้อ่านรู้เรื่อง ไม่โชว์ error ของไลบรารี
+    const message = /zip|xlsx|corrupt|end of central/i.test(String(error.message))
+      ? "อ่านไฟล์ไม่สำเร็จ ไฟล์อาจไม่ใช่ .xlsx จริงหรือเสียหาย"
+      : error.message || "นำเข้าข้อมูลไม่สำเร็จ";
+
+    return res.status(400).json({ message });
+  }
+};

@@ -16,6 +16,12 @@ const ChkInspection = sequelize.define(
     attach_doc: { type: DataTypes.TEXT, allowNull: true },
     update_by: { type: DataTypes.STRING(255), allowNull: true },
     plate_snapshot: { type: DataTypes.STRING(20), allowNull: true },
+    // สำเนาสังกัดระดับกอง/แผนก ณ ตอนส่งผล (migration 015)
+    // เก็บทั้ง id และชื่อ เพราะ id ตอบว่า "หน่วยไหน" ส่วนชื่อตอบว่า "ตอนนั้นเรียกว่าอะไร"
+    // ซึ่งต่างกันจริง เพราะ กฟผ. เปลี่ยนชื่อและควบหน่วยงานได้
+    unit_id_snapshot: { type: DataTypes.INTEGER, allowNull: true },
+    division_snapshot: { type: DataTypes.STRING(128), allowNull: true },
+    section_snapshot: { type: DataTypes.STRING(128), allowNull: true },
     age_years: { type: DataTypes.TINYINT.UNSIGNED, allowNull: true },
     age_months: { type: DataTypes.TINYINT.UNSIGNED, allowNull: true },
     age_source: { type: DataTypes.ENUM("calculated", "manual"), allowNull: true },

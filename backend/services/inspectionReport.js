@@ -33,16 +33,31 @@ const numOrNull = (v) => (v === null || v === undefined ? null : Number(v));
  * อ่านข้อมูลรายงานตามตัวกรอง
  * @param {object} filters
  * @param {number} filters.year    ปีของแผนตรวจ (บังคับ)
- * @param {string} [filters.orgid] ฝ่ายเจ้าของรถ (ว่าง = ทุกฝ่าย)
+ * @param {string} [filters.orgid] ฝ่ายที่แผนตรวจปีนั้นสังกัด (ว่าง = ทุกฝ่าย)
  * @param {string} [filters.verdict] "pass" | "unfit" (ว่าง = ทั้งสองอย่าง)
  */
 async function buildReport({ year, orgid, verdict }) {
-  // ฝ่ายใช้ของรถ ไม่ใช่ของแผน เพราะคนถามว่า "รถของฝ่ายไหน" ไม่ใช่ "ใครทำแผน"
+  // ── ฝ่ายใช้ของแผน (p.orgid) ไม่ใช่ของรถ (v.orgid) ──
+  //
+  // เดิมใช้ v.orgid ด้วยเหตุผลว่า "คนถามว่ารถของฝ่ายไหน ไม่ใช่ใครทำแผน"
+  // ซึ่งถูกสำหรับคำถามในปัจจุบัน แต่รายงานนี้เป็นรายงาน "ของปีที่ระบุ"
+  // และเอาเฉพาะรอบที่ปิดงานแล้ว คำถามจริงจึงเป็น
+  // "ฝ่ายไหนตรวจรถคันนี้ในปีนั้น" ซึ่งต้องตอบด้วยสังกัด ณ เวลานั้น
+  //
+  // ถ้าใช้ v.orgid รถที่ย้ายสังกัดจะทำให้รายงานปีเก่าเปลี่ยนค่าย้อนหลัง
+  // เพราะ v.orgid เป็นทั้งตัวกรองและตัวแสดง สมมติรถย้ายจาก อปภ. ไป อหท.
+  //   กรองฝ่าย อปภ. ปี 2569 -> ไม่เจอรถคันนี้ ทั้งที่ อปภ. เป็นคนตรวจ
+  //   กรองฝ่าย อหท. ปี 2569 -> เจอ ทั้งที่ปีนั้นยังไม่ได้เป็นของ อหท.
+  // แปลว่า "จำนวนรถที่ฝ่ายหนึ่งตรวจในปีหนึ่ง" เปลี่ยนค่าได้ภายหลัง
+  // ซึ่งรับไม่ได้สำหรับเอกสารที่เป็นบันทึก
+  //
+  // chk_checkupplan.orgid เป็นสำเนาที่บันทึกไว้ตอนสร้างแผน จึงไม่เปลี่ยนตามรถ
+  // แต่ละปีมีแผนของตัวเอง รายงานแต่ละปีจึงแสดงสังกัดที่ถูกต้องของปีนั้นถาวร
   const where = ["p.year = :year", "p.statusid = :done"];
   const params = { year, done: STATUS_DONE };
 
   if (orgid) {
-    where.push("v.orgid = :orgid");
+    where.push("p.orgid = :orgid");
     params.orgid = orgid;
   }
 
@@ -50,9 +65,10 @@ async function buildReport({ year, orgid, verdict }) {
     `SELECT
         i.inspection_id, i.inspection_date, i.mile, i.age_source, i.age_years, i.age_months,
         i.tor_required, i.tor_result, i.summary_score, i.is_unfit,
-        p.id AS plan_id, p.year,
+        i.unit_id_snapshot, i.division_snapshot, i.section_snapshot,
+        p.id AS plan_id, p.year, p.orgid AS plan_orgid,
         v.vehicle_id, v.asset_no, v.plate_no, v.plate_province, v.brand, v.model,
-        v.vehicle_type, v.first_use_date, v.form_id, v.orgid,
+        v.vehicle_type, v.first_use_date, v.form_id, v.orgid AS vehicle_orgid,
         o.name AS org_name, o.abbr AS org_abbr,
         f.form_title,
         unit.name AS unit_name, unit.unit_type AS unit_type,
@@ -60,12 +76,12 @@ async function buildReport({ year, orgid, verdict }) {
      FROM chk_inspections i
      JOIN chk_checkupplan p ON p.id = i.plan_id
      JOIN chk_vehicles v ON v.vehicle_id = p.vehicle_id
-     LEFT JOIN chk_organize o ON o.costctr = v.orgid
+     LEFT JOIN chk_organize o ON o.costctr = p.orgid
      LEFT JOIN chk_forms f ON f.id = v.form_id
      LEFT JOIN chk_orgunit unit ON unit.unit_id = v.unit_id
      LEFT JOIN chk_orgunit parent ON parent.unit_id = unit.parent_unit_id
      WHERE ${where.join(" AND ")}
-     ORDER BY o.costctr, v.asset_no, v.plate_no`,
+     ORDER BY p.orgid, v.asset_no, v.plate_no`,
     { replacements: params },
   );
 
@@ -166,7 +182,7 @@ async function buildReport({ year, orgid, verdict }) {
       defects.push({
         inspectionId: row.inspection_id,
         year: row.year,
-        org: row.org_abbr || row.org_name || row.orgid,
+        org: row.org_abbr || row.org_name || row.plan_orgid,
         assetNo: row.asset_no,
         plate: row.plate_no,
         section: a.item_name,
@@ -186,18 +202,42 @@ async function buildReport({ year, orgid, verdict }) {
       : null;
 
     seq += 1;
-    const unit = row.unit_name
-      ? { type: row.unit_type, name: row.unit_name, parent: row.parent_name }
-      : null;
+
+    // ── กอง/แผนก: ใช้สำเนาที่บันทึกตอนส่งผลเป็นหลัก ──
+    //
+    // รอบตรวจที่ส่งผลตั้งแต่ migration 015 เป็นต้นมา จะมีสำเนาสังกัดของตัวเอง
+    // (unit_id_snapshot / division_snapshot / section_snapshot) ซึ่งเป็นคำตอบที่
+    // ถูกต้องแน่นอน เพราะบันทึกไว้ตอนประกาศผล ไม่เปลี่ยนตามรถอีก
+    // และเก็บ "ชื่อ ณ เวลานั้น" ไว้ด้วย จึงถูกแม้ กฟผ. เปลี่ยนชื่อหน่วยงานทีหลัง
+    //
+    // รอบตรวจเก่าที่ปิดงานไปก่อนหน้านั้นจะไม่มีสำเนา ต้องอ่านจากตัวรถเหมือนเดิม
+    // ซึ่งเป็นสังกัดปัจจุบัน ไม่ใช่ของปีนั้น จึงทำได้แค่ประมาณ
+    // กรณีนั้นถ้าจับได้ว่ารถย้ายฝ่ายไปแล้ว ให้เว้นว่างไว้ เพราะการเอากอง
+    // ปัจจุบันมาคู่กับฝ่ายของปีนั้นจะได้คู่ที่เป็นไปไม่ได้ เช่น
+    // "ฝ่าย อปภ. / กอง กบท-ห." ซึ่ง กบท-ห. ไม่ได้อยู่ใต้ อปภ. เลย
+    // ยอมรับว่าไม่รู้ ดีกว่าแสดงของที่ผิด
+    const hasSnapshot =
+      row.unit_id_snapshot !== null || row.division_snapshot || row.section_snapshot;
+
+    let division = null;
+    let section = null;
+
+    if (hasSnapshot) {
+      division = row.division_snapshot || null;
+      section = row.section_snapshot || null;
+    } else if (row.unit_name && row.vehicle_orgid === row.plan_orgid) {
+      division = row.unit_type === "แผนก" ? row.parent_name : row.unit_name;
+      section = row.unit_type === "แผนก" ? row.unit_name : null;
+    }
 
     summary.push({
       inspectionId: row.inspection_id,
       seq,
       year: row.year,
-      orgName: row.org_name || row.orgid,
+      orgName: row.org_name || row.plan_orgid,
       // รถสังกัดได้ถึงระดับกองหรือแผนก ถ้าเป็นแผนกจะมีกองเป็นแม่
-      division: unit ? (unit.type === "แผนก" ? unit.parent : unit.name) : null,
-      section: unit && unit.type === "แผนก" ? unit.name : null,
+      division,
+      section,
       assetNo: row.asset_no,
       plateNo: row.plate_no,
       plateProvince: row.plate_province,

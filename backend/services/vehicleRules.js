@@ -6,7 +6,18 @@
 //   01-xxxx -> แบบ 1   02-xxxx -> แบบ 2   03-xxxx -> แบบ 3   04-xxxx -> แบบ 4 (จักรยานยนต์)
 const ASSET_PREFIX_TO_FORM = { "01": 1, "02": 2, "03": 3, "04": 4 };
 
+// สถานะรถ (ตรงกับ COMMENT ของคอลัมน์ chk_vehicles.status, migration 014)
+//   1 ใช้งาน       ตรวจตามปกติ และเป็นสถานะเดียวที่โผล่ในรายการสร้างแผนตรวจ
+//   2 จำหน่าย      ตัดบัญชีแล้ว คนบันทึก ตัวนำเข้าห้ามแก้ค่านี้
+//   3 พักการตรวจ   ไม่อยู่ในบัญชีรอบล่าสุด ยังไม่ตัดบัญชี กลับมาเป็น 1 ได้
+const VEHICLE_STATUS = { ACTIVE: 1, DISPOSED: 2, PAUSED: 3 };
+const VEHICLE_STATUS_LABEL = { 1: "ใช้งาน", 2: "จำหน่าย", 3: "พักการตรวจ" };
+const VALID_STATUSES = [VEHICLE_STATUS.ACTIVE, VEHICLE_STATUS.DISPOSED, VEHICLE_STATUS.PAUSED];
+
 const clean = (v) => String(v === undefined || v === null ? "" : v).trim();
+
+// แปลงค่าสถานะที่รับมาให้เป็นค่าที่ใช้ได้ ค่าที่ไม่รู้จักถือเป็น "ใช้งาน"
+const toStatus = (value) => (VALID_STATUSES.includes(Number(value)) ? Number(value) : VEHICLE_STATUS.ACTIVE);
 
 // เดาแบบตรวจจากเลข กฟผ. ใช้เป็นค่าเริ่มต้นเท่านั้น ผู้ใช้แก้ทับได้
 // คืน null ถ้ารูปแบบไม่ตรง จะได้ไม่เดามั่ว
@@ -70,8 +81,8 @@ function validateVehicle(input, { isNew = true } = {}) {
   }
 
   const status = Number(input.status);
-  if (input.status !== undefined && ![1, 2].includes(status)) {
-    errors.push("สถานะต้องเป็น ใช้งาน หรือ จำหน่าย");
+  if (input.status !== undefined && !VALID_STATUSES.includes(status)) {
+    errors.push("สถานะต้องเป็น ใช้งาน จำหน่าย หรือ พักการตรวจ");
   }
 
   if (!isNew && !input.vehicle_id) errors.push("ไม่พบรหัสรถที่จะแก้ไข");
@@ -95,7 +106,7 @@ function toVehicleRow(input) {
     form_id: Number(input.form_id),
     orgid: clean(input.orgid),
     unit_id: input.unit_id ? Number(input.unit_id) : null,
-    status: Number(input.status) === 2 ? 2 : 1,
+    status: toStatus(input.status),
     note: clean(input.note) || null,
   };
 }
@@ -125,8 +136,12 @@ const VEHICLE_TYPE_SUGGESTIONS = [
 module.exports = {
   guessFormId,
   toIsoDate,
+  toStatus,
   validateVehicle,
   toVehicleRow,
   VEHICLE_TYPE_SUGGESTIONS,
   ASSET_PREFIX_TO_FORM,
+  VEHICLE_STATUS,
+  VEHICLE_STATUS_LABEL,
+  VALID_STATUSES,
 };

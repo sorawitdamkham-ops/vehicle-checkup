@@ -34,8 +34,8 @@ exports.list = async (req, res) => {
   }
 };
 
-// GET /vehicles/available?orgid=O0002&year=2569
-// ดึงรถที่ status=1 ของหน่วยงาน (orgid) ที่ "ยังไม่อยู่ในแผน" ของปี (year) นั้น
+// GET /vehicles/available?orgid=O0002&year=2569&unit_id=500
+// ดึงรถที่ status=1 ของหน่วยงาน (orgid + unit_id) ที่ "ยังไม่อยู่ในแผน" ของปี (year) นั้น
 // พร้อมแนบ lastCheckYear (ปีล่าสุดที่ตรวจเสร็จ statusid=6)
 exports.listAvailable = async (req, res) => {
   try {
@@ -60,6 +60,23 @@ exports.listAvailable = async (req, res) => {
       orgid,
       status: 1,
     };
+
+    // กรองตามหน่วยย่อยด้วย เพื่อให้ตรงกับที่ /org/vehicle-owners นับไว้
+    //
+    // ตัวเลือกใน dropdown คือคู่ (orgid, unit_id) ซึ่งระบุ "เจ้าของรถ"
+    // ถ้าที่นี่กรองแต่ orgid จำนวนในวงเล็บจะไม่ตรงกับรถที่โผล่จริง
+    // ตัวอย่างที่เกิดจริง ผช. ชธธ. ถือรถในชื่อตัวเอง 1 คัน
+    // แต่ใต้สังกัดมี กบห-ธ. 2 คัน และ หบย-ธ. 3 คัน
+    //   ไม่กรอง unit_id -> ตัวเลือกบอก 1 คัน แต่กดเข้าไปเจอ 6 คัน
+    // ซึ่งเป็นการหลอกผู้ใช้ให้เห็นเลขหนึ่งแล้วได้อีกเลขหนึ่ง
+    //
+    // ไม่ส่ง unit_id มา = รถในชื่อฝ่าย/ผช. นั้นโดยตรง (unit_id เป็น NULL)
+    // ส่งมา              = รถของกอง/แผนกนั้นเท่านั้น
+    const unitId = req.query.unit_id;
+    whereCondition.unit_id =
+      unitId === undefined || unitId === "" || unitId === "null"
+        ? null
+        : Number(unitId);
 
     if (existingIds.length > 0) {
       whereCondition.vehicle_id = { [Op.notIn]: existingIds };

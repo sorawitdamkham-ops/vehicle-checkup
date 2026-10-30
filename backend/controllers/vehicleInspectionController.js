@@ -346,6 +346,34 @@ exports.save = async (req, res) => {
         }
       : { certified_at: null, certified_by: null, certified_name: null, certified_text: null };
 
+    // ── สำเนาสังกัดระดับกอง/แผนก (migration 015) ──
+    //
+    // รายงานผลตรวจต้องแสดงสังกัด ณ ปีที่ตรวจ ไม่ใช่สังกัดปัจจุบัน
+    // ระดับฝ่ายใช้ chk_checkupplan.orgid ที่เป็นสำเนาอยู่แล้ว
+    // แต่ระดับกอง/แผนกอ่านจาก chk_vehicles.unit_id ซึ่งเปลี่ยนตามรถ
+    // พอรถย้ายสังกัด รายงานปีเก่าจะแสดงกองใหม่ จึงต้องเก็บสำเนาไว้ที่นี่
+    //
+    // เก็บเฉพาะตอนส่งผล (submit) ไม่ใช่ตอนบันทึกฉบับร่าง เพราะเป็นการบันทึกว่า
+    // "ตอนประกาศผล รถสังกัดที่ไหน" ส่งผลใหม่หลังถูกตีกลับจะเขียนทับ
+    // ซึ่งถูกต้อง เพราะเป็นการประกาศผลครั้งใหม่
+    //
+    // บันทึกฉบับร่างไม่แตะ (ส่ง object ว่าง คอลัมน์จึงไม่เข้า SET)
+    // ต่างจากคำรับรองที่ต้องล้าง เพราะคำรับรองเป็นคำยืนยันของคน
+    // ส่วนสำเนาสังกัดเป็นข้อเท็จจริงของผลที่ประกาศไว้ล่าสุด
+    const unit = vehicle.unit;
+    const unitSnapshot = submit
+      ? {
+          unit_id_snapshot: unit ? unit.unit_id : null,
+          // แผนกจะเก็บชื่อกองแม่ไว้ในช่อง division ส่วนกองเก็บชื่อตัวเองที่ช่องนั้น
+          division_snapshot: unit
+            ? unit.unit_type === "แผนก"
+              ? (unit.parent ? unit.parent.name : null)
+              : unit.name
+            : null,
+          section_snapshot: unit && unit.unit_type === "แผนก" ? unit.name : null,
+        }
+      : {};
+
     await sequelize.transaction(async (t) => {
       // ── 1) หัวรอบตรวจ ──
       await inspection.update(
@@ -376,6 +404,7 @@ exports.save = async (req, res) => {
           is_modified: isModified,
           modify_note: modifyNote || null,
           ...certification,
+          ...unitSnapshot,
         },
         { transaction: t },
       );

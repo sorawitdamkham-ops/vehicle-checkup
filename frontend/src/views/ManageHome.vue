@@ -30,9 +30,9 @@ export default {
                 {
                     key: "import",
                     title: "นำเข้าข้อมูล",
-                    description: "นำเข้ารายการรถและรายชื่อผู้ใช้งานประจำปีจากไฟล์ Excel",
-                    route: null,
-                    ready: false,
+                    description: "นำเข้ารายการรถจากไฟล์ Excel (รายชื่อผู้ใช้งานประจำปีจะเพิ่มภายหลัง)",
+                    route: "ImportData",
+                    ready: true,
                 },
             ];
         },
