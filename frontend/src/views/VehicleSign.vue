@@ -33,6 +33,69 @@ export default {
         result() {
             return this.detail ? this.detail.result : null;
         },
+        // หมวดตรวจหน้างาน (CHECKLIST) ซึ่งในแบบตรวจมี 4 หมวด
+        checklistItems() {
+            return this.detail && this.detail.template
+                ? this.detail.template.items.filter((i) => i.item_type === "CHECKLIST")
+                : [];
+        },
+        // แถวในตารางคะแนน โดยยุบหมวดตรวจหน้างานทั้งหมดเป็นบรรทัดเดียว
+        // ให้ตรงกับหัวข้อในหน้าให้คะแนน ซึ่งรวม 4 หมวดไว้ใต้หัวข้อเดียวแล้ว
+        //
+        // ไม่อ้างตำแหน่งใน array แต่เทียบ item_id กับหมวดที่ได้จากเทมเพลต
+        // ถ้าวันหลังลำดับหมวดในฐานข้อมูลเปลี่ยน การยุบยังถูกอยู่
+        scoreRows() {
+            if (!this.result) return [];
+
+            const checklistIds = new Set(this.checklistItems.map((i) => i.item_id));
+            const rows = [];
+            let collapsed = null;
+
+            this.result.sections.forEach((s) => {
+                if (!checklistIds.has(s.item_id)) {
+                    rows.push({
+                        key: `item-${s.item_id}`,
+                        name: s.item_name,
+                        score: s.score,
+                        max: s.max,
+                        pending: s.pending_message,
+                    });
+                    return;
+                }
+
+                // ใส่แถวที่ยุบแล้วไว้ตำแหน่งของหมวดตรวจหมวดแรก ลำดับจึงไม่เพี้ยน
+                if (!collapsed) {
+                    collapsed = {
+                        key: "checklist",
+                        name: "ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ",
+                        score: 0,
+                        max: 0,
+                        answered: 0,
+                        required: 0,
+                        incomplete: false,
+                        pending: null,
+                    };
+                    rows.push(collapsed);
+                }
+
+                collapsed.max += Number(s.max || 0);
+                collapsed.answered += Number(s.answered || 0);
+                collapsed.required += Number(s.required || 0);
+                if (s.score === null) collapsed.incomplete = true;
+                else collapsed.score += Number(s.score);
+            });
+
+            if (collapsed && collapsed.incomplete) {
+                // ไม่แสดงผลรวมบางส่วน เพราะเลขที่มาจากการตอบไม่ครบ
+                // จะทำให้ผู้ลงนามเข้าใจผิดว่าคะแนนต่ำ ทั้งที่ยังตรวจไม่เสร็จ
+                collapsed.score = null;
+                // รวมความคืบหน้าของทุกหมวด ไม่หยิบข้อความของหมวดใดหมวดหนึ่งมา
+                // ซึ่งจะบอกความจริงแค่เศษเดียวของก้อนที่ยุบไว้
+                collapsed.pending = `ตอบแล้ว ${collapsed.answered}/${collapsed.required} ข้อ`;
+            }
+
+            return rows;
+        },
         // คนที่ 3 ต้องกรอกคะแนน ตรอ. ก่อนลงนามปิดงาน
         needTorScore() {
             return !!this.signInfo && this.signInfo.tor_pending && this.signInfo.next_order === 3;
@@ -182,9 +245,9 @@ export default {
         },
 
         orderLabel(order) {
-            if (order === 1) return "ผู้ตรวจ";
-            if (order === 2) return "หน่วยงานเดียวกับผู้ตรวจ";
-            return "ผู้ดูแลระบบ (กพน.-ห.)";
+            if (order === 1) return "ผู้ตรวจยานพาหนะ";
+            if (order === 2) return "ผู้แทนหน่วยงานเจ้าของยานพาหนะ";
+            return "ผู้แทนหน่วยงาน กพน.-ห.";
         },
         thaiDate(ymd) {
             if (!ymd) return "-";
@@ -238,39 +301,41 @@ export default {
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm mb-4">
-                        <div>ทะเบียน: <b>{{ vehicle.plate_no }} {{ vehicle.plate_province }}</b></div>
-                        <div>ยี่ห้อ/รุ่น: <b>{{ vehicle.brand }} {{ vehicle.model }}</b></div>
-                        <div>หน่วยงาน: <b>{{ vehicle.organization ? vehicle.organization.name : "-" }}</b></div>
-                        <div>แบบตรวจ: <b>{{ vehicle.form ? vehicle.form.form_title : "-" }}</b></div>
-                        <div>วันที่ตรวจ: <b>{{ thaiDate(detail.inspection.inspection_date) }}</b></div>
-                        <div>เลขไมล์: <b>{{ detail.inspection.mile !== null ? detail.inspection.mile : "-" }}</b></div>
+                        <div class="text-left">ทะเบียน: <b>{{ vehicle.plate_no }} {{ vehicle.plate_province }}</b></div>
+                        <div class="text-left">ยี่ห้อ/รุ่น: <b>{{ vehicle.brand }} {{ vehicle.model }}</b></div>
+                        <div class="text-left">หน่วยงาน: <b>{{ vehicle.organization ? vehicle.organization.name : "-" }}</b></div>
+                        <div class="text-left">แบบตรวจ: <b>{{ vehicle.form ? vehicle.form.form_title : "-" }}</b></div>
+                        <div class="text-left">วันที่ตรวจ: <b>{{ thaiDate(detail.inspection.inspection_date) }}</b></div>
+                        <div class="text-left">เลขไมล์: <b>{{ detail.inspection.mile !== null ? detail.inspection.mile : "-" }}</b></div>
                     </div>
 
                     <table class="min-w-full text-sm mb-3">
                         <thead class="bg-gray-100">
                             <tr>
-                                <th class="text-left py-2 px-2">หมวดการตรวจ</th>
-                                <th class="text-right py-2 px-2">คะแนน</th>
-                                <th class="text-right py-2 px-2">เต็ม</th>
+                                <th class="text-center py-2 px-2">หมวดการตรวจ</th>
+                                <th class="text-center py-2 px-2">คะแนน</th>
+                                <th class="text-center py-2 px-2">เต็ม</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="s in result.sections" :key="s.item_id" class="border-t">
-                                <td class="py-2 px-2">
-                                    {{ s.item_name }}
-                                    <span v-if="s.pending_message" class="text-xs text-orange-600 block">
-                                        {{ s.pending_message }}
+                            <!-- หมวดตรวจหน้างาน 4 หมวดถูกยุบเป็นบรรทัดเดียวใน scoreRows
+                                 ให้ตรงกับหัวข้อในหน้าให้คะแนน -->
+                            <tr v-for="row in scoreRows" :key="row.key" class="border-t">
+                                <td class="py-2 px-2 text-center">
+                                    {{ row.name }}
+                                    <span v-if="row.pending" class="text-xs text-orange-600 block">
+                                        {{ row.pending }}
                                     </span>
                                 </td>
-                                <td class="text-right py-2 px-2 font-medium">{{ fmt(s.score) }}</td>
-                                <td class="text-right py-2 px-2 text-gray-500">{{ s.max }}</td>
+                                <td class="text-center py-2 px-2 font-medium">{{ fmt(row.score) }}</td>
+                                <td class="text-center py-2 px-2 text-gray-500">{{ row.max }}</td>
                             </tr>
                         </tbody>
                         <tfoot>
                             <tr class="border-t-2 font-bold">
                                 <td class="py-2 px-2">รวม</td>
-                                <td class="text-right py-2 px-2">{{ fmt(result.total) }}</td>
-                                <td class="text-right py-2 px-2">{{ result.total_max }}</td>
+                                <td class="text-center py-2 px-2">{{ fmt(result.total) }}</td>
+                                <td class="text-center py-2 px-2">{{ result.total_max }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -316,13 +381,13 @@ export default {
                                 <tr>
                                     <th class="text-center py-2 px-2">ลำดับ</th>
                                     <th class="text-center py-2 px-2">รหัสพนักงาน</th>
-                                    <th class="text-left py-2 px-2">ชื่อ - สกุล</th>
-                                    <th class="text-left py-2 px-2">ตำแหน่ง</th>
+                                    <th class="text-center py-2 px-2">ชื่อ - สกุล</th>
+                                    <th class="text-center py-2 px-2">ตำแหน่ง</th>
                                     <th class="text-center py-2 px-2">โทรศัพท์</th>
-                                    <th class="text-left py-2 px-2">หน่วยงาน</th>
+                                    <th class="text-center py-2 px-2">หน่วยงาน</th>
                                     <th class="text-center py-2 px-2">สถานะ</th>
                                     <th class="text-center py-2 px-2">วันเวลาที่ลงนาม</th>
-                                    <th class="text-right py-2 px-2">คะแนนตอนลงนาม</th>
+                                    <th class="text-center py-2 px-2">คะแนนตอนลงนาม</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -333,10 +398,10 @@ export default {
                                         <span class="block text-xs text-gray-500">{{ orderLabel(s.order_approve) }}</span>
                                     </td>
                                     <td class="text-center py-2 px-2 font-medium">{{ s.usercode || "-" }}</td>
-                                    <td class="py-2 px-2">{{ s.name || "-" }}</td>
-                                    <td class="py-2 px-2">{{ s.position || "-" }}</td>
+                                    <td class="py-2 px-2 text-center">{{ s.name || "-" }}</td>
+                                    <td class="py-2 px-2 text-center">{{ s.position || "-" }}</td>
                                     <td class="text-center py-2 px-2">{{ s.tel || "-" }}</td>
-                                    <td class="py-2 px-2">{{ s.orgname || "-" }}</td>
+                                    <td class="py-2 px-2 text-center">{{ s.orgname || "-" }}</td>
                                     <td class="text-center py-2 px-2">
                                         <span class="px-2 py-1 rounded text-xs whitespace-nowrap"
                                             :class="s.signed ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700'">
@@ -344,7 +409,7 @@ export default {
                                         </span>
                                     </td>
                                     <td class="text-center py-2 px-2">{{ thaiDateTime(s.approve_date) }}</td>
-                                    <td class="text-right py-2 px-2">{{ fmt(s.score_at_sign) }}</td>
+                                    <td class="text-center py-2 px-2">{{ fmt(s.score_at_sign) }}</td>
                                 </tr>
                             </tbody>
                         </table>

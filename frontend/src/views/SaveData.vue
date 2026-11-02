@@ -20,8 +20,8 @@
           <span v-if="selectedYear">ปี {{ selectedYear }}</span>
         </h1>
 
-        <input v-model="searchKeyword" list="carNumOption" id="SearchCar" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ, รุ่น)"
-          class="border text-center rounded py-2 px-4 mb-4" />
+        <input v-model="searchKeyword" list="carNumOption" id="SearchCar" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
+          class="border text-center rounded py-2 px-4 mb-4 w-64" />
 
         <div class="flex flex-wrap gap-2 mb-4">
           <button class="bg-orange-300 text-white px-3 py-2 rounded text-sm md:text-base"

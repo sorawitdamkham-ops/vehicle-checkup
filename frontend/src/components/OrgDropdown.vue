@@ -94,7 +94,7 @@ export default {
     titleOf(option) {
       const path = option.parent_abbr ? ` · อยู่ใต้ ${option.parent_abbr}` : "";
       const type = option.unit_type ? `${option.unit_type} ` : "";
-      return `${type}${option.name}${path} · มีรถ ${option.owned} คัน ยังสร้างแผนได้ ${option.available} คัน`;
+      return `${type}${option.name}${path} · มียานพาหนะ ${option.owned} คัน ยังสร้างแผนได้ ${option.available} คัน`;
     },
 
     emitSelectedOrg() {
@@ -122,7 +122,7 @@ export default {
 <template>
   <div>
     <p v-if="!hasYear" class="text-sm text-orange-700">
-      กรุณาเลือกปีด้านบนก่อน จึงจะทราบว่าแต่ละหน่วยงานเหลือรถให้สร้างแผนกี่คัน
+      กรุณาเลือกปีด้านบนก่อน จึงจะทราบว่าแต่ละหน่วยงานเหลือยานพาหนะให้สร้างแผนกี่คัน
     </p>
 
     <template v-else>
@@ -156,14 +156,10 @@ export default {
       </select>
 
       <p v-if="!loading && !groups.length && !error" class="mt-2 text-sm text-gray-500">
-        ยังไม่มีหน่วยงานที่มีรถในระบบ ต้องเพิ่มรถที่เมนูจัดการข้อมูลก่อน
+        ยังไม่มีหน่วยงานที่มียานพาหนะในระบบ ต้องเพิ่มยานพาหนะที่เมนูจัดการข้อมูลก่อน
       </p>
 
-      <p v-else-if="!loading && groups.length" class="mt-2 text-xs text-gray-500">
-        เลขในวงเล็บคือจำนวนรถที่ยังสร้างแผนปี {{ year }} ได้ ·
-        รวมทุกหน่วยงาน {{ totalAvailable }} คัน ·
-        หน่วยงานที่เหลือ 0 คันแปลว่าปีนี้วางแผนครบแล้ว จึงเลือกไม่ได้
-      </p>
+      
     </template>
   </div>
 </template>

@@ -19,7 +19,7 @@ export default {
         tabs() {
             return [
                 { key: "my_turn", label: "ถึงคิวฉัน", count: this.counts.my_turn },
-                { key: "waiting", label: "รอคนอื่นก่อน", count: this.counts.waiting },
+                { key: "waiting", label: "มีชื่อลงนาม", count: this.counts.waiting },
                 { key: "signed", label: "ลงนามแล้ว", count: this.counts.signed },
             ];
         },
@@ -101,7 +101,7 @@ export default {
                 <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
 
                 <input v-model="searchKeyword" placeholder="ค้นหา (ทะเบียน, ยี่ห้อ, หน่วยงาน)"
-                    class="border text-center rounded py-2 px-4 mb-4" />
+                    class="border text-center rounded py-2 px-4 mb-4 w-64" />
 
                 <div class="flex flex-wrap gap-2 mb-4">
                     <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key"

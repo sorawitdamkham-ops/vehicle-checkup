@@ -196,7 +196,7 @@ export default {
         }
       } catch (error) {
         console.error("Error deleting vehicles:", error);
-        alert("ไม่สามารถลบข้อมูลได้");
+        alert("ไม่สามายานพาหนะลบข้อมูลได้");
       }
     },
   },

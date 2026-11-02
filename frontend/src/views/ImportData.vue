@@ -35,16 +35,16 @@ export default {
                 { label: "เลข กฟผ. ซ้ำกันในไฟล์", rows: n.duplicate_in_file },
                 { label: "ตัวย่อสังกัดไม่ตรงกับผังองค์กร", rows: n.unknown_org },
                 { label: "ข้อมูลไม่ผ่านการตรวจ", rows: n.invalid },
-                { label: "ทะเบียนซ้ำกับรถคันอื่นในระบบ", rows: n.plate_taken },
+                { label: "ทะเบียนซ้ำกับยานพาหนะคันอื่นในระบบ", rows: n.plate_taken },
             ].filter((x) => x.rows.length);
         },
         remarks() {
             if (!this.result) return [];
             const n = this.result.notes;
             return [
-                { label: "รถที่พักการตรวจอยู่ จะกลับมาใช้งาน", rows: n.reactivated },
+                { label: "ยานพาหนะที่พักการตรวจอยู่ จะกลับมาใช้งาน", rows: n.reactivated },
                 {
-                    label: "รถที่บันทึกว่าจำหน่ายแล้วแต่มีในไฟล์ (ไม่เปลี่ยนสถานะให้)",
+                    label: "ยานพาหนะที่บันทึกว่าจำหน่ายแล้วแต่มีในไฟล์ (ไม่เปลี่ยนสถานะให้)",
                     rows: n.disposed_but_in_file,
                 },
             ].filter((x) => x.rows.length);
@@ -91,8 +91,8 @@ export default {
         async confirmImport() {
             const s = this.result.summary;
             const lines = [
-                `เพิ่มรถใหม่ ${s.willInsert} คัน`,
-                `อัปเดตรถเดิม ${s.willUpdate} คัน`,
+                `เพิ่มยานพาหนะใหม่ ${s.willInsert} คัน`,
+                `อัปเดตยานพาหนะเดิม ${s.willUpdate} คัน`,
             ];
             if (this.retireMissing && s.missingCount) {
                 lines.push(`ตั้งเป็นพักการตรวจ ${s.missingCount} คัน`);
@@ -124,7 +124,7 @@ export default {
                     class="bg-white border rounded px-3 py-1.5 text-sm hover:bg-gray-50">
                     &larr; กลับ
                 </button>
-                <h1 class="text-green-800 text-3xl font-bold">นำเข้าข้อมูลรถ</h1>
+                <h1 class="text-green-800 text-3xl font-bold">นำเข้าข้อมูลยานพาหนะ</h1>
             </div>
 
             <!-- ขั้นเลือกไฟล์ -->
@@ -136,7 +136,7 @@ export default {
 
                 <p class="mt-2 text-xs text-gray-500">
                     ไฟล์ .xlsx ขนาดไม่เกิน 10 MB · หัวตาราง 2 บรรทัด ข้อมูลเริ่มแถวที่ 4 ·
-                    คอลัมน์: สังกัด, เลข กฟผ., ทะเบียนรถ, จังหวัด, ชื่อรถ,
+                    คอลัมน์: สังกัด, เลข กฟผ., ทะเบียนยานพาหนะ, จังหวัด, ชื่อยานพาหนะ,
                     หมายเลขเครื่องยนต์, หมายเลขคัสซี, ลักษณะ/ประเภท, วันจดทะเบียน
                 </p>
 
@@ -157,7 +157,7 @@ export default {
                 <h2 class="font-bold text-lg mb-1">2. ผลการตรวจ</h2>
                 <p class="text-xs text-gray-500 mb-3">
                     ชีต "{{ result.file.sheet_name }}" · อ่านได้ {{ result.file.rows_read }} แถว ·
-                    รถในฐานข้อมูลตอนนี้ {{ result.existing_count }} คัน
+                    ยานพาหนะในฐานข้อมูลตอนนี้ {{ result.existing_count }} คัน
                 </p>
 
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
@@ -167,7 +167,7 @@ export default {
                     </div>
                     <div class="border rounded p-3 text-center">
                         <div class="text-2xl font-bold text-blue-700">{{ result.summary.willUpdate }}</div>
-                        <div class="text-xs text-gray-600">อัปเดตรถเดิม</div>
+                        <div class="text-xs text-gray-600">อัปเดตยานพาหนะเดิม</div>
                     </div>
                     <div class="border rounded p-3 text-center">
                         <div class="text-2xl font-bold" :class="result.summary.skipped ? 'text-red-700' : 'text-gray-400'">
@@ -209,14 +209,14 @@ export default {
                     </p>
                 </div>
 
-                <!-- รถที่ไม่อยู่ในไฟล์ -->
+                <!-- ยานพาหนะที่ไม่อยู่ในไฟล์ -->
                 <div v-if="result.summary.missingCount"
                     class="mb-4 p-3 rounded bg-orange-50 border border-orange-200">
                     <p class="text-sm font-semibold text-orange-900">
-                        รถ {{ result.summary.missingCount }} คันอยู่ในฐานข้อมูลแต่ไม่อยู่ในไฟล์นี้
+                        ยานพาหนะ {{ result.summary.missingCount }} คันอยู่ในฐานข้อมูลแต่ไม่อยู่ในไฟล์นี้
                     </p>
                     <p class="mt-1 text-xs text-orange-800">
-                        การไม่อยู่ในไฟล์ไม่ได้แปลว่ารถถูกจำหน่าย ไฟล์อาจเป็นบัญชีบางส่วน
+                        การไม่อยู่ในไฟล์ไม่ได้แปลว่ายานพาหนะถูกจำหน่าย ไฟล์อาจเป็นบัญชีบางส่วน
                         ระบบจึงไม่เปลี่ยนสถานะให้เอง
                     </p>
 
@@ -235,10 +235,10 @@ export default {
                     <label class="mt-3 flex items-start gap-2 cursor-pointer">
                         <input type="checkbox" v-model="retireMissing" :disabled="!!written" class="mt-0.5 shrink-0" />
                         <span class="text-sm text-orange-900">
-                            ตั้งรถ {{ result.summary.missingCount }} คันนี้เป็น "พักการตรวจ"
+                            ตั้งยานพหานะ {{ result.summary.missingCount }} คันนี้เป็น "พักการตรวจ"
                             <span class="block text-xs">
-                                ติ๊กเฉพาะเมื่อมั่นใจว่าไฟล์นี้เป็นบัญชีรถทั้งหมด ไม่ใช่บางส่วน ·
-                                รถที่พักการตรวจจะไม่โผล่ในรายการสร้างแผนตรวจ
+                                ติ๊กเฉพาะเมื่อมั่นใจว่าไฟล์นี้เป็นบัญชียานพานะทั้งหมด ไม่ใช่บางส่วน ·
+                                ยานพาหนะที่พักการตรวจจะไม่โผล่ในรายการสร้างแผนตรวจ
                                 แต่ประวัติการตรวจเดิมยังอยู่ครบ และกลับมาใช้งานได้เมื่อมีในไฟล์รอบหน้า
                             </span>
                         </span>
@@ -248,7 +248,7 @@ export default {
                 <!-- ตัวอย่างแถว ให้ตรวจตาว่า map ถูกไหม -->
                 <details v-if="result.sample_inserts.length" class="mb-3">
                     <summary class="text-sm font-semibold cursor-pointer">
-                        ตัวอย่างรถที่จะเพิ่ม ({{ result.sample_inserts.length }} จาก {{ result.summary.willInsert }})
+                        ตัวอย่างยานพาหนะที่จะเพิ่ม ({{ result.sample_inserts.length }} จาก {{ result.summary.willInsert }})
                     </summary>
                     <div class="mt-2 overflow-x-auto">
                         <table class="w-full text-xs border">
@@ -256,7 +256,7 @@ export default {
                                 <tr>
                                     <th class="border px-2 py-1 text-left">เลข กฟผ.</th>
                                     <th class="border px-2 py-1 text-left">ทะเบียน</th>
-                                    <th class="border px-2 py-1 text-left">ชื่อรถ</th>
+                                    <th class="border px-2 py-1 text-left">ชื่อยานพาหนะ</th>
                                     <th class="border px-2 py-1 text-left">แบบตรวจ</th>
                                     <th class="border px-2 py-1 text-left">ฝ่าย</th>
                                     <th class="border px-2 py-1 text-left">กอง/แผนก</th>

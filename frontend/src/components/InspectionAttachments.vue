@@ -26,7 +26,7 @@ const CONFIG = {
         preview: true,
         accept: "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif",
         captionPlaceholder: "ดัดแปลงอะไร เช่น ติดตั้งแร็คหลังคา",
-        hint: "รองรับ JPG, PNG, WEBP, HEIC ขนาดไม่เกิน 10 MB ต่อรูป (ไฟล์ HEIC จาก iPhone ระบบแปลงให้เอง)",
+        
     },
     modify_doc: {
         title: "เอกสารที่เกี่ยวข้อง",
@@ -36,7 +36,7 @@ const CONFIG = {
         preview: false,
         accept: "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.heic,.heif",
         captionPlaceholder: "คำอธิบายเอกสาร",
-        hint: "รองรับ PDF, JPG, PNG, WEBP, HEIC ขนาดไม่เกิน 10 MB ต่อไฟล์ · ไม่บังคับแนบ",
+        hint: "",
     },
 };
 

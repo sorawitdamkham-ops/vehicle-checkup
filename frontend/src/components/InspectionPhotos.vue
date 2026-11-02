@@ -117,7 +117,7 @@ export default {
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 class="font-bold text-lg">ภาพถ่ายประกอบการตรวจ</h2>
             <span class="text-sm text-gray-500">
-                แนบแล้ว {{ filledCount }}/{{ slots.length }} รูป · ไม่บังคับ
+                แนบแล้ว {{ filledCount }}/{{ slots.length }} รูป
             </span>
         </div>
 
@@ -167,7 +167,7 @@ export default {
 
         <p class="mt-3 text-xs text-gray-500">
             รองรับไฟล์ JPG, PNG, WEBP, HEIC ขนาดไม่เกิน 10 MB ต่อรูป
-            (ไฟล์ HEIC จาก iPhone ระบบแปลงให้เอง)
+            
         </p>
     </section>
 </template>

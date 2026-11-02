@@ -71,9 +71,9 @@ export default {
         },
 
         orderLabel(order) {
-            if (order === 1) return "ผู้ตรวจ";
-            if (order === 2) return "หน่วยงานเดียวกับผู้ตรวจ";
-            return "ผู้ดูแลระบบ (กพน.-ห.)";
+            if (order === 1) return "ผู้ตรวจยานพาหนะ";
+            if (order === 2) return "ผู้แทนหน่วยงานเจ้าของยานพาหนะ";
+            return "ผู้แทนหน่วยงาน กพน.-ห.";
         },
         thaiDateTime(value) {
             if (!value) return "";
@@ -101,24 +101,21 @@ export default {
 
         <!-- ยังไม่ได้ระบุผู้ลงนาม: ผู้ตรวจกรอกรหัสพนักงาน 3 คน -->
         <div v-if="info.can_assign">
-            <p class="text-sm text-gray-600 mb-3">
-                กรอกรหัสพนักงานของผู้ลงนามทั้ง 3 คน · คนที่ 2 ต้องอยู่ฝ่ายเดียวกับผู้ตรวจ ·
-                คนที่ 3 ต้องเป็นผู้ดูแลระบบ
-            </p>
+            
 
             <div class="space-y-2">
                 <label class="block">
-                    <span class="text-sm text-gray-600">1. ผู้ตรวจ (ตัวท่านเอง)</span>
+                    <span class="text-sm text-gray-600">1. ผู้ตรวจยานพาหนะ</span>
                     <input v-model="form.signer1_usercode" class="mt-1 w-full border rounded px-3 py-2"
                         placeholder="รหัสพนักงาน" />
                 </label>
                 <label class="block">
-                    <span class="text-sm text-gray-600">2. ผู้ลงนามในฝ่ายเดียวกัน</span>
+                    <span class="text-sm text-gray-600">2. ผู้แทนหน่วยงานเจ้าของยานพาหนะ</span>
                     <input v-model="form.signer2_usercode" class="mt-1 w-full border rounded px-3 py-2"
                         placeholder="รหัสพนักงาน" />
                 </label>
                 <label class="block">
-                    <span class="text-sm text-gray-600">3. ผู้ดูแลระบบ (กพน.-ห.)</span>
+                    <span class="text-sm text-gray-600">3. ผู้แทนหน่วยงาน กพน.-ห.</span>
                     <input v-model="form.signer3_usercode" class="mt-1 w-full border rounded px-3 py-2"
                         placeholder="รหัสพนักงาน" />
                 </label>

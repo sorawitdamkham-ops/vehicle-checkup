@@ -73,6 +73,81 @@ export default {
         checklistItems() {
             return this.template ? this.template.items.filter((i) => i.item_type === "CHECKLIST") : [];
         },
+        // คะแนนเต็มของข้อ 3 รวมทั้ง 4 หมวดย่อย
+        // รวมจากเทมเพลตแทนการเขียนเลข 40 ไว้ตรงๆ เพราะถ้าวันหลังมีคนแก้คะแนน
+        // รายหมวดในฐานข้อมูล หัวข้อจะตามไปเอง ไม่กลายเป็นตัวเลขที่ไม่ตรงกับของจริง
+        checklistTotalScore() {
+            return this.checklistItems.reduce((sum, i) => sum + Number(i.total_score || 0), 0);
+        },
+        // ยุบ 4 หมวดตรวจหน้างานให้เป็นก้อนเดียว
+        //
+        // มีที่เดียวที่ทำการยุบ แล้วทั้งหัวข้อข้อ 3 และแผงสรุปคะแนนเรียกใช้ตัวนี้
+        // ถ้าแยกคำนวณสองที่ วันหลังแก้ที่เดียวแล้วตัวเลขสองจุดจะไม่ตรงกันเงียบ ๆ
+        checklistSummary() {
+            const empty = { score: null, max: 0, answered: 0, required: 0, incomplete: true };
+            if (!this.result) return empty;
+
+            const sections = this.checklistItems.map((i) => this.sectionOf(i.item_id));
+            if (!sections.length || sections.some((s) => !s)) return empty;
+
+            const sum = (pick) => sections.reduce((n, s) => n + Number(pick(s) || 0), 0);
+            const incomplete = sections.some((s) => s.score === null);
+
+            return {
+                // คืน null ถ้ายังมีหมวดใดให้คะแนนไม่ครบ ไม่แสดงผลรวมบางส่วน
+                // เพราะเลขอย่าง 20/40 ที่มาจากการตอบแค่ 2 หมวด จะทำให้เข้าใจผิด
+                // ว่าคะแนนต่ำ ทั้งที่ยังตรวจไม่เสร็จ
+                score: incomplete ? null : sum((s) => s.score),
+                max: sum((s) => s.max),
+                answered: sum((s) => s.answered),
+                required: sum((s) => s.required),
+                incomplete,
+            };
+        },
+        checklistScoreText() {
+            return this.fmt(this.checklistSummary.score);
+        },
+        // แถวในแผงสรุปคะแนน โดยยุบ 4 หมวดตรวจหน้างานเป็นบรรทัดเดียว
+        //
+        // ไม่อ้างตำแหน่งใน array (sections[0], [1]) แต่เทียบ item_id กับหมวดตรวจ
+        // ที่ได้จากเทมเพลต เพื่อว่าถ้าลำดับหมวดในฐานข้อมูลเปลี่ยน การยุบยังถูกอยู่
+        summaryRows() {
+            if (!this.result) return [];
+
+            const checklistIds = new Set(this.checklistItems.map((i) => i.item_id));
+            const rows = [];
+            let collapsedAdded = false;
+
+            this.result.sections.forEach((s) => {
+                if (!checklistIds.has(s.item_id)) {
+                    rows.push({
+                        key: `item-${s.item_id}`,
+                        name: s.item_name,
+                        score: s.score,
+                        max: s.max,
+                        pending: s.pending_message,
+                    });
+                    return;
+                }
+
+                // ใส่แถวที่ยุบแล้วไว้ตำแหน่งของหมวดตรวจหมวดแรก ลำดับจึงไม่เพี้ยน
+                if (collapsedAdded) return;
+                collapsedAdded = true;
+
+                const c = this.checklistSummary;
+                rows.push({
+                    key: "checklist",
+                    name: "ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ",
+                    score: c.score,
+                    max: c.max,
+                    // รวมความคืบหน้าของทั้ง 4 หมวด ไม่ใช่หยิบข้อความของหมวดใดหมวดหนึ่งมา
+                    // ซึ่งจะบอกความจริงแค่เศษเดียวของก้อนที่ยุบไว้
+                    pending: c.incomplete ? `ตอบแล้ว ${c.answered}/${c.required} ข้อ` : null,
+                });
+            });
+
+            return rows;
+        },
         torYears() {
             return this.template ? this.template.form.tor_min_age_months / 12 : null;
         },
@@ -139,7 +214,7 @@ export default {
                 this.vehicles = res.data;
                 await this.applyVehicleFromQuery();
             } catch (e) {
-                this.error = "โหลดรายการรถไม่สำเร็จ (ตรวจว่า backend ทำงานอยู่ และ VUE_APP_API_BASE_URL ถูกต้อง)";
+                this.error = "โหลดรายการยานพาหนะไม่สำเร็จ (ตรวจว่า backend ทำงานอยู่ และ VUE_APP_API_BASE_URL ถูกต้อง)";
             }
         },
         // ───── โหมดบันทึกผลจริง ─────
@@ -377,7 +452,7 @@ export default {
     <div class="min-h-screen bg-gray-100 text-left">
         <div v-if="!isRealMode"
             class="bg-yellow-100 border-b border-yellow-300 text-yellow-900 text-sm px-4 py-2 text-center">
-            หน้าเดโม: ข้อมูลที่กรอกยังไม่ถูกบันทึกลงฐานข้อมูล · ข้อมูลรถและหน่วยงานเป็นข้อมูลสมมติ
+            หน้าเดโม: ข้อมูลที่กรอกยังไม่ถูกบันทึกลงฐานข้อมูล · ข้อมูลยานพาหนะและหน่วยงานเป็นข้อมูลสมมติ
         </div>
 
         <div v-else-if="!editable"
@@ -389,9 +464,9 @@ export default {
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h1 class="text-2xl font-bold">ให้คะแนนการตรวจสภาพยานพาหนะ</h1>
                 <div v-if="planInspectionId" class="flex items-center gap-3 text-sm">
-                    <span class="text-gray-600">รอบตรวจเลขที่ <b>{{ planInspectionId }}</b></span>
+                    
                     <button type="button" @click="backToSaveData"
-                        class="bg-gray-200 hover:bg-gray-300 rounded px-3 py-1.5">
+                        class="bg-orange-200 hover:bg-orange-500 rounded px-3 py-1.5 text-base">
                         กลับหน้าบันทึกข้อมูล
                     </button>
                 </div>
@@ -401,10 +476,11 @@ export default {
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <!-- ============ ฝั่งซ้าย: กรอกข้อมูล ============ -->
                 <div class="lg:col-span-2 space-y-4">
-                    <!-- 1. เลือกรถ -->
+                    <!-- ข้อมูลรถ: ไม่มีเลขหัวข้อ เพราะไม่ใช่หมวดที่ให้คะแนน
+                         เลขหัวข้อเริ่มนับที่หมวดแรกที่มีคะแนน (อายุรถและระยะทาง) -->
                     <section class="bg-white rounded-lg shadow p-4">
                         <h2 class="font-bold text-lg mb-3">
-                            1. {{ isRealMode ? "ยานพาหนะที่ตรวจ" : "เลือกยานพาหนะ" }}
+                            {{ isRealMode ? "ยานพาหนะที่ตรวจ" : "เลือกยานพาหนะ" }}
                         </h2>
                         <div v-if="!isRealMode" class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <label class="block">
@@ -416,10 +492,10 @@ export default {
                                 </select>
                             </label>
                             <label class="block">
-                                <span class="text-sm text-gray-600">รถ</span>
+                                <span class="text-sm text-gray-600">ยานพาหนะ</span>
                                 <select v-model="selectedVehicleId" @change="onVehicleChange"
                                     class="mt-1 w-full border rounded px-3 py-2">
-                                    <option value="" disabled>-- เลือกรถ --</option>
+                                    <option value="" disabled>-- เลือกยานพาหนะ --</option>
                                     <option v-for="v in filteredVehicles" :key="v.vehicle_id" :value="v.vehicle_id">
                                         {{ vehicleLabel(v) }}
                                     </option>
@@ -443,21 +519,35 @@ export default {
                     </section>
 
                     <template v-if="selectedVehicle && template">
-                        <!-- 2. อายุ / ระยะทาง -->
-                        <section class="bg-white rounded-lg shadow p-4">
-                            <div class="flex items-center justify-between mb-3">
-                                <h2 class="font-bold text-lg">2. อายุรถและระยะทาง (40 คะแนน)</h2>
-                                <span class="text-xl font-bold">{{ result ? sectionScoreText(result.sections[0].item_id)
-                                    : "—" }} / 40</span>
+                        <!-- 1. อายุ / ระยะทาง -->
+                        <!-- โครงที่ใช้ร่วมกันทั้งข้อ 1 2 3 คือกล่องใบเดียวที่มีหัวสีเขียว
+                             overflow-hidden จำเป็น เพื่อให้มุมโค้งของกล่องตัดแถบหัวให้พอดี
+                             ไม่งั้นสีเขียวจะล้นออกไปเป็นมุมเหลี่ยม -->
+                        <section class="bg-white rounded-lg shadow overflow-hidden">
+                            <div class="bg-green-800 text-white px-4 py-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h2 class="font-bold text-lg">
+                                        1. อายุหรือระยะทาง
+                                        
+                                    </h2>
+            
+                                    <div class="text-xl font-bold">
+                                        {{ result ? sectionScoreText(result.sections[0].item_id) : "—" }} / 40
+                                    </div>
+                                </div>
                             </div>
+
+                            <div class="p-4">
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <label class="block">
                                     <span class="text-sm text-gray-600">วันที่ตรวจ</span>
+                                    <span class="text-red-600 ml-2">*</span>
                                     <input v-model="inspectionDate" type="date"
                                         class="mt-1 w-full border rounded px-3 py-2" />
                                 </label>
                                 <label class="block">
                                     <span class="text-sm text-gray-600">เลขไมล์ (กม.)</span>
+                                    <span class="text-red-600 ml-2">*</span>
                                     <input v-model="mileage" type="number" min="0" placeholder="เช่น 96500"
                                         class="mt-1 w-full border rounded px-3 py-2" />
                                 </label>
@@ -466,15 +556,15 @@ export default {
                             <div class="mt-3 p-3 rounded bg-gray-50 border">
                                 <!-- รถที่ทราบวันเริ่มใช้งาน: คำนวณให้ ไม่ต้องกรอก -->
                                 <p v-if="hasFirstUseDate" class="text-sm">
-                                    อายุรถ (คำนวณจากวันเริ่มใช้งาน {{ thaiDate(selectedVehicle.first_use_date) }}):
+                                    อายุยานพาหนะ :
                                     <b v-if="result && result.age.total_months !== null">{{ result.age.years }} ปี {{
                                         result.age.months }} เดือน</b>
                                     <span v-else class="text-gray-500">—</span>
                                 </p>
                                 <!-- รถที่ไม่ทราบวันเริ่มใช้งาน: ผู้ตรวจกรอกอายุเอง -->
                                 <div v-else>
-                                    <p class="text-sm text-orange-700 mb-2">ไม่ทราบวันเริ่มใช้งานของรถคันนี้
-                                        กรุณากรอกอายุรถเอง</p>
+                                    <p class="text-sm text-orange-700 mb-2">ไม่ทราบวันเริ่มใช้งานของยานพาหนะคันนี้
+                                        กรุณากรอกอายุยานพาหนะเอง</p><span class="text-red-600">*</span>
                                     <div class="flex items-center gap-2 text-sm">
                                         <input v-model="ageYears" type="number" min="0" max="100" placeholder="ปี"
                                             class="w-24 border rounded px-3 py-2" />
@@ -491,21 +581,29 @@ export default {
                                     fmt(result.mileage.score) }}</b>
                                 <span class="text-gray-500"> → ใช้ค่าที่น้อยกว่า</span>
                             </p>
+                            </div>
                         </section>
 
-                        <!-- 3. ตรอ. -->
-                        <section class="bg-white rounded-lg shadow p-4">
-                            <div class="flex items-center justify-between mb-3">
-                                <h2 class="font-bold text-lg">3. ตรอ./กรมขนส่งทางบก (20 คะแนน)</h2>
-                                <span class="text-xl font-bold">{{ result ? sectionScoreText(result.sections[1].item_id)
-                                    : "—" }} / 20</span>
+                        <!-- 2. ตรอ. -->
+                        <section class="bg-white rounded-lg shadow overflow-hidden">
+                            <div class="bg-green-800 text-white px-4 py-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h2 class="font-bold text-lg">
+                                        2. ตรอ./กรมขนส่งทางบก
+                                        
+                                    </h2>
+                                    <div class="text-xl font-bold">
+                                        {{ result ? sectionScoreText(result.sections[1].item_id) : "—" }} / 20
+                                    </div>
+                                </div>
                             </div>
+
+                            <div class="p-4">
                             <p v-if="!result || result.tor.required === null" class="text-sm text-gray-500">
-                                ต้องทราบอายุรถก่อน จึงจะรู้ว่ารถคันนี้ต้องตรวจ ตรอ. หรือไม่
+                                ต้องทราบอายุยานพาหนะก่อน จึงจะรู้ว่ายานพาหนะคันนี้ต้องตรวจ ตรอ. หรือไม่
                             </p>
                             <div v-else-if="result.tor.required">
-                                <p class="text-sm mb-2">รถอายุเกิน {{ torYears }} ปี จึงต้องตรวจ ตรอ./กรมขนส่งทางบก
-                                    เลือกผลการตรวจ:</p>
+                              
                                 <div class="flex gap-2">
                                     <button type="button" @click="torResult = 1"
                                         :class="torResult === 1 ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-100'"
@@ -517,7 +615,7 @@ export default {
                             </div>
                             <div v-else>
                                 <p class="text-sm mb-2">
-                                    รถยังไม่ถึงเกณฑ์ตรวจ ({{ torYears }} ปี) หน่วยงาน กพน.-ห. เป็นผู้ให้คะแนน 0-20
+                                    ยานพาหนะยังไม่ถึงเกณฑ์ตรวจ ({{ torYears }} ปี) หน่วยงาน กพน.-ห. เป็นผู้ให้คะแนน 0-20
                                 </p>
 
                                 <!-- ผู้ตรวจส่งผลได้เลยโดยไม่ต้องกรอกช่องนี้
@@ -534,19 +632,41 @@ export default {
                                 <input v-else v-model="torManualScore" type="number" min="0" max="20" step="0.5"
                                     placeholder="0 - 20" class="w-40 border rounded px-3 py-2" />
                             </div>
+                            </div>
                         </section>
 
-                        <!-- 4-7. หมวดตรวจหน้างาน -->
-                        <section v-for="(item, idx) in checklistItems" :key="item.item_id"
-                            class="bg-white rounded-lg shadow p-4">
+                        <!-- 3. หมวดตรวจหน้างาน 4 หมวด รวมอยู่ในกล่องใบเดียว
+                             หัวสีเขียวคือข้อ 3 ส่วน 3.1-3.4 เป็นหัวข้อย่อยข้างใน
+                             คั่นด้วยเส้นบน (border-t) ตั้งแต่หมวดที่สองลงไป
+                             เพื่อให้เห็นว่าแยกหมวดกันแต่ยังเป็นก้อนเดียว
+
+                             เลขหมวดย่อยมาจากลำดับใน array ไม่ได้เก็บในฐานข้อมูล
+                             ฐานข้อมูลเก็บแค่ชื่อหมวด (item_name) กับลำดับ (sort_order)
+                             เพิ่มหมวดที่ 5 ในฐานข้อมูลจะขึ้น 3.5 เองโดยไม่ต้องแก้โค้ด -->
+                        <section v-if="checklistItems.length"
+                            class="bg-white rounded-lg shadow overflow-hidden">
+                            <div class="bg-green-800 text-white px-4 py-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h2 class="font-bold text-lg">
+                                        3. ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ
+                                        
+                                    </h2>
+                                    <div class="text-xl font-bold">
+                                        {{ checklistScoreText }} / {{ checklistTotalScore }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-for="(item, idx) in checklistItems" :key="item.item_id"
+                                class="p-4" :class="idx > 0 ? 'border-t-4 border-gray-100' : ''">
                             <div class="flex items-center justify-between mb-2">
-                                <h2 class="font-bold text-lg">
-                                    {{ idx + 4 }}. {{ item.item_name }}
-                                    <span class="text-sm font-normal text-gray-500">({{ item.total_score }}
-                                        คะแนน)</span>
-                                </h2>
+                                <h3 class="font-bold">
+                                    3.{{ idx + 1 }} {{ item.item_name }}
+                                    
+                                </h3>
+                                
                                 <div class="text-right">
-                                    <div class="text-xl font-bold">{{ sectionScoreText(item.item_id) }} / {{
+                                    <div class="text-lg font-bold">{{ sectionScoreText(item.item_id) }} / {{
                                         item.total_score }}</div>
                                     <div class="text-xs text-gray-500">{{ sectionProgress(item.item_id) }}</div>
                                 </div>
@@ -556,6 +676,14 @@ export default {
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <span>{{ sub.subitem_name }}</span>
+
+                                        <!-- ดอกจันแดง = ต้องตอบก่อนส่งผล
+                                             ข้อ "อื่นๆ" ไม่ติดดอกจัน เพราะไม่บังคับตอบ
+                                             (ติ๊กเฉพาะเมื่อพบสิ่งผิดปกติที่ไม่มีในรายการ)
+                                             ใช้ธง is_other ตัวเดียวกับที่ใช้ซ่อนปุ่ม "ปกติ"
+                                             จึงไม่มีทางที่สองที่จะขัดกันเอง -->
+                                        <span v-if="!sub.is_other" class="text-red-600 font-bold ml-2">*</span>
+
                                         <span v-if="sub.is_other" class="ml-2 text-xs text-gray-500">(กรอกเฉพาะเมื่อพบสิ่งผิดปกติ
                                             ที่ไม่มีในรายการข้างบน)</span>
                                     </div>
@@ -583,6 +711,7 @@ export default {
                                         กรุณาระบุหมายเหตุ</p>
                                 </div>
                             </div>
+                            </div>
                         </section>
                     </template>
                 </div>
@@ -592,7 +721,7 @@ export default {
                     <div class="bg-white rounded-lg shadow p-4 lg:sticky lg:top-4">
                         <h2 class="font-bold text-lg mb-3 text-center">สรุปคะแนน</h2>
 
-                        <p v-if="!result" class="text-sm text-gray-500 text-center">เลือกรถเพื่อเริ่มให้คะแนน</p>
+                        <p v-if="!result" class="text-sm text-gray-500 text-center">เลือกยานพาหนะเพื่อเริ่มให้คะแนน</p>
 
                         <div v-else>
                             <div class="text-center">
@@ -619,13 +748,14 @@ export default {
                             </div>
 
                             <ul class="mt-4 text-sm divide-y">
-                                <li v-for="s in result.sections" :key="s.item_id" class="py-2">
-                                    <div class="flex justify-between">
-                                        <span>{{ s.item_name }}</span>
-                                        <b>{{ fmt(s.score) }} / {{ s.max }}</b>
+                                <!-- 4 หมวดตรวจหน้างานถูกยุบเป็นบรรทัดเดียวใน summaryRows
+                                     ให้ตรงกับหัวข้อข้อ 3 ในฝั่งซ้าย -->
+                                <li v-for="row in summaryRows" :key="row.key" class="py-2">
+                                    <div class="flex justify-between gap-2">
+                                        <span>{{ row.name }}</span>
+                                        <b class="shrink-0">{{ fmt(row.score) }} / {{ row.max }}</b>
                                     </div>
-                                    <p v-if="s.pending_message" class="text-xs text-orange-600">{{ s.pending_message }}
-                                    </p>
+                                    <p v-if="row.pending" class="text-xs text-orange-600">{{ row.pending }}</p>
                                 </li>
                             </ul>
 
@@ -633,10 +763,7 @@ export default {
                                 <li v-for="(i, k) in result.issues" :key="k">{{ i.message }}</li>
                             </ul>
 
-                            <p class="mt-3 text-xs text-gray-500">
-                                คะแนนรวมต่ำกว่า {{ fmt(result.unfit_threshold) }} = ไม่ควรใช้ต่อ
-                                (ป้ายแสดงเมื่อกรอกครบแล้วเท่านั้น)
-                            </p>
+                            
                             <p v-if="loading" class="mt-2 text-xs text-gray-400 text-center">กำลังคำนวณ...</p>
 
                             <!-- ปุ่มบันทึก: มีเฉพาะโหมดบันทึกผลจริง -->
@@ -664,10 +791,7 @@ export default {
                                     ส่งผลการตรวจ
                                 </button>
 
-                                <p class="text-xs text-gray-500">
-                                    บันทึกฉบับร่าง = เก็บไว้ก่อน กรอกไม่ครบก็ได้ สถานะยังไม่เปลี่ยน ·
-                                    ส่งผลการตรวจ = ต้องกรอกครบ แล้วสถานะจะเป็น "บันทึกผล"
-                                </p>
+                               
 
                                 <p v-if="saveMessage" class="text-sm text-green-700 font-medium">{{ saveMessage }}</p>
 
@@ -687,11 +811,11 @@ export default {
             <!-- การดัดแปลงรถ: ไม่มีผลต่อคะแนน เป็นข้อมูลบันทึกไว้
                  อยู่นอก grid เพราะมีกล่องแนบไฟล์ที่ต้องการความกว้าง -->
             <section v-if="isRealMode" class="bg-white rounded-lg shadow p-4 mt-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex flex-wrap items-center gap-2 mb-3">
                     <h2 class="font-bold text-lg">
-                        การดัดแปลงรถ <span class="text-red-600">*</span>
+                        การดัดแปลงยานพาหนะ <span class="text-red-600">*</span>
                     </h2>
-                    <span class="text-sm text-gray-500">ไม่มีผลต่อคะแนนการตรวจสภาพ</span>
+                    <span class="text-sm text-gray-500">(ไม่มีผลต่อคะแนนการตรวจสภาพ)</span>
                 </div>
 
                 <div class="flex flex-wrap gap-4 mb-3">
@@ -724,10 +848,7 @@ export default {
                         <textarea v-model="modifyNote" :disabled="!editable" rows="2" maxlength="512"
                             placeholder="อธิบายการดัดแปลงโดยสรุป"
                             class="border rounded px-2 py-1 w-full text-sm disabled:bg-gray-100"></textarea>
-                        <p class="text-xs text-gray-500 mt-1">
-                            บังคับกรอก เพราะการดัดแปลงบางอย่างถ่ายรูปไม่ได้
-                            และคนที่ทำเอกสารหายต้องมีคำอธิบายไว้เสมอ
-                        </p>
+                        
                     </div>
 
                     <InspectionAttachments :key="`mp-${signersKey}`" :inspection-id="planInspectionId"
