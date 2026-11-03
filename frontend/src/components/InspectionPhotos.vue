@@ -127,7 +127,10 @@ export default {
             ผลการตรวจนี้ปิดงานแล้ว แก้ไขภาพถ่ายได้เฉพาะผู้ดูแลระบบ
         </p>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- 2 คอลัมน์ ไม่ใช่ 3 เพราะคอมโพเนนต์นี้อยู่ในคอลัมน์ซ้ายของหน้าให้คะแนน
+             ซึ่งกว้างราว 2 ใน 3 ของหน้า ถ้าแบ่ง 3 คอลัมน์รูปจะแคบจนดูไม่ออก
+             6 ช่องจึงเรียงเป็น 2 คอลัมน์ 3 แถว -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div v-for="slot in slots" :key="slot.file_index" class="border rounded p-3">
                 <input v-model="slot.file_title" :disabled="!editable" @change="saveTitle(slot)"
                     :placeholder="`ชื่อรูปที่ ${slot.file_index}`"

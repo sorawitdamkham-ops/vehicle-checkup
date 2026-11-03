@@ -177,7 +177,7 @@ export default {
             return this.result.verdict === "unfit" ? "ไม่ควรใช้ต่อ" : "คะแนนไม่ต่ำกว่าเกณฑ์";
         },
         verdictClass() {
-            if (!this.result || this.result.verdict === "incomplete") return "bg-gray-200 text-gray-700";
+            if (!this.result || this.result.verdict === "incomplete") return "bg-gray-200 text-slate-700";
             return this.result.verdict === "unfit" ? "bg-red-600 text-white" : "bg-green-600 text-white";
         },
         progressPercent() {
@@ -426,7 +426,7 @@ export default {
             if (this.answerOf(id).result === value) {
                 return base + (value === 1 ? "bg-green-600 border-green-600 text-white" : "bg-red-600 border-red-600 text-white");
             }
-            return base + "bg-white border-gray-300 text-gray-700 hover:bg-gray-100";
+            return base + "bg-white border-gray-300 text-slate-700 hover:bg-gray-100";
         },
         // ----- แสดงผลคะแนน -----
         sectionOf(itemId) {
@@ -449,7 +449,7 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-gray-100 text-left">
+    <div class="min-h-screen bg-mist text-left">
         <div v-if="!isRealMode"
             class="bg-yellow-100 border-b border-yellow-300 text-yellow-900 text-sm px-4 py-2 text-center">
             หน้าเดโม: ข้อมูลที่กรอกยังไม่ถูกบันทึกลงฐานข้อมูล · ข้อมูลยานพาหนะและหน่วยงานเป็นข้อมูลสมมติ
@@ -462,11 +462,11 @@ export default {
 
         <div class="container mx-auto p-4">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <h1 class="text-2xl font-bold">ให้คะแนนการตรวจสภาพยานพาหนะ</h1>
+                <h1 class="text-2xl font-bold text-navy">ให้คะแนนการตรวจสภาพยานพาหนะ</h1>
                 <div v-if="planInspectionId" class="flex items-center gap-3 text-sm">
                     
                     <button type="button" @click="backToSaveData"
-                        class="bg-orange-200 hover:bg-orange-500 rounded px-3 py-1.5 text-base">
+                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1.5 text-base transition-colors">
                         กลับหน้าบันทึกข้อมูล
                     </button>
                 </div>
@@ -478,23 +478,23 @@ export default {
                 <div class="lg:col-span-2 space-y-4">
                     <!-- ข้อมูลรถ: ไม่มีเลขหัวข้อ เพราะไม่ใช่หมวดที่ให้คะแนน
                          เลขหัวข้อเริ่มนับที่หมวดแรกที่มีคะแนน (อายุรถและระยะทาง) -->
-                    <section class="bg-white rounded-lg shadow p-4">
+                    <section class="bg-white border border-line rounded-xl shadow-sm p-4">
                         <h2 class="font-bold text-lg mb-3">
                             {{ isRealMode ? "ยานพาหนะที่ตรวจ" : "เลือกยานพาหนะ" }}
                         </h2>
                         <div v-if="!isRealMode" class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <label class="block">
-                                <span class="text-sm text-gray-600">หน่วยงาน</span>
-                                <select v-model="orgFilter" class="mt-1 w-full border rounded px-3 py-2">
+                                <span class="text-sm text-slate-600">หน่วยงาน</span>
+                                <select v-model="orgFilter" class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15">
                                     <option value="">ทุกหน่วยงาน</option>
                                     <option v-for="o in orgOptions" :key="o.costctr" :value="o.costctr">{{ o.name }}
                                     </option>
                                 </select>
                             </label>
                             <label class="block">
-                                <span class="text-sm text-gray-600">ยานพาหนะ</span>
+                                <span class="text-sm text-slate-600">ยานพาหนะ</span>
                                 <select v-model="selectedVehicleId" @change="onVehicleChange"
-                                    class="mt-1 w-full border rounded px-3 py-2">
+                                    class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15">
                                     <option value="" disabled>-- เลือกยานพาหนะ --</option>
                                     <option v-for="v in filteredVehicles" :key="v.vehicle_id" :value="v.vehicle_id">
                                         {{ vehicleLabel(v) }}
@@ -503,7 +503,7 @@ export default {
                             </label>
                         </div>
                         <div v-if="selectedVehicle"
-                            class="mt-3 p-3 rounded bg-gray-50 border text-sm grid grid-cols-1 md:grid-cols-2 gap-1">
+                            class="mt-3 p-3 rounded-lg bg-mist border border-line text-sm grid grid-cols-1 md:grid-cols-2 gap-1">
                             <div>ทะเบียน: <b>{{ selectedVehicle.plate_no }} {{ selectedVehicle.plate_province }}</b>
                             </div>
                             <div>ยี่ห้อ/รุ่น: <b>{{ selectedVehicle.brand }} {{ selectedVehicle.model }}</b></div>
@@ -522,9 +522,9 @@ export default {
                         <!-- 1. อายุ / ระยะทาง -->
                         <!-- โครงที่ใช้ร่วมกันทั้งข้อ 1 2 3 คือกล่องใบเดียวที่มีหัวสีเขียว
                              overflow-hidden จำเป็น เพื่อให้มุมโค้งของกล่องตัดแถบหัวให้พอดี
-                             ไม่งั้นสีเขียวจะล้นออกไปเป็นมุมเหลี่ยม -->
-                        <section class="bg-white rounded-lg shadow overflow-hidden">
-                            <div class="bg-green-800 text-white px-4 py-3">
+                             ไม่งั้นแถบหัวจะล้นออกไปเป็นมุมเหลี่ยม -->
+                        <section class="bg-white border border-line rounded-xl shadow-sm overflow-hidden">
+                            <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <h2 class="font-bold text-lg">
                                         1. อายุหรือระยะทาง
@@ -540,26 +540,26 @@ export default {
                             <div class="p-4">
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <label class="block">
-                                    <span class="text-sm text-gray-600">วันที่ตรวจ</span>
+                                    <span class="text-sm text-slate-600">วันที่ตรวจ</span>
                                     <span class="text-red-600 ml-2">*</span>
                                     <input v-model="inspectionDate" type="date"
-                                        class="mt-1 w-full border rounded px-3 py-2" />
+                                        class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15" />
                                 </label>
                                 <label class="block">
-                                    <span class="text-sm text-gray-600">เลขไมล์ (กม.)</span>
+                                    <span class="text-sm text-slate-600">เลขไมล์ (กม.)</span>
                                     <span class="text-red-600 ml-2">*</span>
                                     <input v-model="mileage" type="number" min="0" placeholder="เช่น 96500"
-                                        class="mt-1 w-full border rounded px-3 py-2" />
+                                        class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15" />
                                 </label>
                             </div>
 
-                            <div class="mt-3 p-3 rounded bg-gray-50 border">
+                            <div class="mt-3 p-3 rounded-lg bg-mist border border-line">
                                 <!-- รถที่ทราบวันเริ่มใช้งาน: คำนวณให้ ไม่ต้องกรอก -->
                                 <p v-if="hasFirstUseDate" class="text-sm">
                                     อายุยานพาหนะ :
                                     <b v-if="result && result.age.total_months !== null">{{ result.age.years }} ปี {{
                                         result.age.months }} เดือน</b>
-                                    <span v-else class="text-gray-500">—</span>
+                                    <span v-else class="text-slate-500">—</span>
                                 </p>
                                 <!-- รถที่ไม่ทราบวันเริ่มใช้งาน: ผู้ตรวจกรอกอายุเอง -->
                                 <div v-else>
@@ -567,26 +567,26 @@ export default {
                                         กรุณากรอกอายุยานพาหนะเอง</p><span class="text-red-600">*</span>
                                     <div class="flex items-center gap-2 text-sm">
                                         <input v-model="ageYears" type="number" min="0" max="100" placeholder="ปี"
-                                            class="w-24 border rounded px-3 py-2" />
+                                            class="w-24 bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy" />
                                         <span>ปี</span>
                                         <input v-model="ageMonths" type="number" min="0" max="11" placeholder="เดือน"
-                                            class="w-24 border rounded px-3 py-2" />
+                                            class="w-24 bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy" />
                                         <span>เดือน (0-11)</span>
                                     </div>
                                 </div>
                             </div>
 
-                            <p v-if="result" class="mt-3 text-sm text-gray-700">
+                            <p v-if="result" class="mt-3 text-sm text-slate-700">
                                 คะแนนตามอายุ: <b>{{ fmt(result.age.score) }}</b> · คะแนนตามระยะทาง: <b>{{
                                     fmt(result.mileage.score) }}</b>
-                                <span class="text-gray-500"> → ใช้ค่าที่น้อยกว่า</span>
+                                <span class="text-slate-500"> → ใช้ค่าที่น้อยกว่า</span>
                             </p>
                             </div>
                         </section>
 
                         <!-- 2. ตรอ. -->
-                        <section class="bg-white rounded-lg shadow overflow-hidden">
-                            <div class="bg-green-800 text-white px-4 py-3">
+                        <section class="bg-white border border-line rounded-xl shadow-sm overflow-hidden">
+                            <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <h2 class="font-bold text-lg">
                                         2. ตรอ./กรมขนส่งทางบก
@@ -599,17 +599,17 @@ export default {
                             </div>
 
                             <div class="p-4">
-                            <p v-if="!result || result.tor.required === null" class="text-sm text-gray-500">
+                            <p v-if="!result || result.tor.required === null" class="text-sm text-slate-500">
                                 ต้องทราบอายุยานพาหนะก่อน จึงจะรู้ว่ายานพาหนะคันนี้ต้องตรวจ ตรอ. หรือไม่
                             </p>
                             <div v-else-if="result.tor.required">
                               
                                 <div class="flex gap-2">
                                     <button type="button" @click="torResult = 1"
-                                        :class="torResult === 1 ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-100'"
+                                        :class="torResult === 1 ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-300 text-slate-700 hover:bg-gray-100'"
                                         class="px-5 py-1.5 rounded border text-sm font-medium">ผ่าน (20)</button>
                                     <button type="button" @click="torResult = 0"
-                                        :class="torResult === 0 ? 'bg-red-600 border-red-600 text-white' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-100'"
+                                        :class="torResult === 0 ? 'bg-red-600 border-red-600 text-white' : 'bg-white border-gray-300 text-slate-700 hover:bg-gray-100'"
                                         class="px-5 py-1.5 rounded border text-sm font-medium">ไม่ผ่าน (0)</button>
                                 </div>
                             </div>
@@ -630,7 +630,7 @@ export default {
                                 </div>
 
                                 <input v-else v-model="torManualScore" type="number" min="0" max="20" step="0.5"
-                                    placeholder="0 - 20" class="w-40 border rounded px-3 py-2" />
+                                    placeholder="0 - 20" class="w-40 bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy" />
                             </div>
                             </div>
                         </section>
@@ -644,8 +644,8 @@ export default {
                              ฐานข้อมูลเก็บแค่ชื่อหมวด (item_name) กับลำดับ (sort_order)
                              เพิ่มหมวดที่ 5 ในฐานข้อมูลจะขึ้น 3.5 เองโดยไม่ต้องแก้โค้ด -->
                         <section v-if="checklistItems.length"
-                            class="bg-white rounded-lg shadow overflow-hidden">
-                            <div class="bg-green-800 text-white px-4 py-3">
+                            class="bg-white border border-line rounded-xl shadow-sm overflow-hidden">
+                            <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <h2 class="font-bold text-lg">
                                         3. ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ
@@ -668,7 +668,7 @@ export default {
                                 <div class="text-right">
                                     <div class="text-lg font-bold">{{ sectionScoreText(item.item_id) }} / {{
                                         item.total_score }}</div>
-                                    <div class="text-xs text-gray-500">{{ sectionProgress(item.item_id) }}</div>
+                                    <div class="text-xs text-slate-500">{{ sectionProgress(item.item_id) }}</div>
                                 </div>
                             </div>
 
@@ -684,7 +684,7 @@ export default {
                                              จึงไม่มีทางที่สองที่จะขัดกันเอง -->
                                         <span v-if="!sub.is_other" class="text-red-600 font-bold ml-2">*</span>
 
-                                        <span v-if="sub.is_other" class="ml-2 text-xs text-gray-500">(กรอกเฉพาะเมื่อพบสิ่งผิดปกติ
+                                        <span v-if="sub.is_other" class="ml-2 text-xs text-slate-500">(กรอกเฉพาะเมื่อพบสิ่งผิดปกติ
                                             ที่ไม่มีในรายการข้างบน)</span>
                                     </div>
                                     <div class="flex items-center gap-2">
@@ -699,7 +699,7 @@ export default {
                                             :class="btnClass(sub.subitem_id, 0)">ไม่ปกติ</button>
                                         <button v-if="sub.is_other && answerOf(sub.subitem_id).result !== null"
                                             type="button" @click="clearAnswer(sub.subitem_id)"
-                                            class="text-xs text-gray-500 underline">ล้าง</button>
+                                            class="text-xs text-slate-500 underline">ล้าง</button>
                                     </div>
                                 </div>
                                 <div v-if="answerOf(sub.subitem_id).result === 0" class="mt-2">
@@ -714,21 +714,87 @@ export default {
                             </div>
                         </section>
                     </template>
+
+                <!-- การดัดแปลงรถ: ไม่มีผลต่อคะแนน เป็นข้อมูลบันทึกไว้
+                         อยู่ในคอลัมน์ซ้าย เพื่อให้เส้นแบ่งสองฝั่งลากยาวตลอดหน้า
+                     ถ้าวางไว้นอกกริดจะกางเต็มความกว้างแล้วกินพื้นที่ใต้คอลัมน์ขวา -->
+                <section v-if="isRealMode" class="bg-white rounded-lg shadow p-4 mt-4">
+                    <div class="flex flex-wrap items-center gap-2 mb-3">
+                        <h2 class="font-bold text-lg">
+                            การดัดแปลงยานพาหนะ <span class="text-red-600">*</span>
+                        </h2>
+                        <span class="text-sm text-slate-500">(ไม่มีผลต่อคะแนนการตรวจสภาพ)</span>
+                    </div>
+
+                    <div class="flex flex-wrap gap-4 mb-3">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" :value="0" v-model="isModified" :disabled="!editable" />
+                            <span>ไม่มีการดัดแปลง</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" :value="1" v-model="isModified" :disabled="!editable" />
+                            <span>มีการดัดแปลง</span>
+                        </label>
+                    </div>
+
+                    <p v-if="isModified === null" class="text-sm text-orange-700">
+                        ต้องเลือกก่อนส่งผลการตรวจ
+                    </p>
+
+                    <p v-if="hasUnusedModifyData"
+                        class="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded p-2">
+                        ตอบว่าไม่มีการดัดแปลง แต่ยังมีคำอธิบายหรือไฟล์แนบค้างอยู่
+                        ข้อมูลเหล่านั้นจะไม่ถูกนำไปใช้ · ถ้ากดผิด เลือก "มีการดัดแปลง" เพื่อดูของเดิม
+                    </p>
+
+                    <!-- เปิดส่วนนี้เมื่อตอบว่ามีการดัดแปลงเท่านั้น -->
+                    <div v-if="isModified === 1" class="mt-3 space-y-3">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">
+                                ดัดแปลงอะไรไป <span class="text-red-600">*</span>
+                            </label>
+                            <textarea v-model="modifyNote" :disabled="!editable" rows="2" maxlength="512"
+                                placeholder="อธิบายการดัดแปลงโดยสรุป"
+                                class="bg-mist border border-line text-navy rounded-lg px-2 py-1 w-full text-sm disabled:bg-gray-100 focus:outline-none focus:bg-white focus:border-navy"></textarea>
+                        
+                        </div>
+
+                        <InspectionAttachments :key="`mp-${signersKey}`" :inspection-id="planInspectionId"
+                            kind="modify_photo" @count-changed="onModifyPhotoCount" />
+
+                        <InspectionAttachments :key="`md-${signersKey}`" :inspection-id="planInspectionId"
+                            kind="modify_doc" />
+                    </div>
+                </section>
+
+                <!-- ภาพถ่ายประกอบการตรวจ อยู่ในคอลัมน์ซ้ายเช่นกัน
+                     กริดรูปจึงลดเหลือ 2 คอลัมน์ให้พอดีความกว้างที่แคบลง -->
+                <InspectionPhotos v-if="isRealMode" :key="`photos-${signersKey}`" class="block mt-4"
+                    :inspection-id="planInspectionId" />
                 </div>
 
                 <!-- ============ ฝั่งขวา: สรุปคะแนน ============ -->
                 <div class="lg:col-span-1">
-                    <div class="bg-white rounded-lg shadow p-4 lg:sticky lg:top-4">
+                    <!-- ยึดขอบบน ไม่ใช่ขอบล่าง
+                         sticky ที่ยึด bottom ทำงานตอนเลื่อน "ขึ้น" ไม่ใช่เลื่อนลง
+                         (มันกันไม่ให้ element ตกต่ำกว่าขอบล่างจอ ใช้กับแถบท้ายหน้า)
+                         แผงข้างที่ต้องค้างตอนเลื่อนลงต้องยึด top เท่านั้น
+
+                         ที่แผงเคยหายไปก่อนหน้านี้ ไม่ได้ผิดที่ทิศการยึด
+                         แต่เพราะการดัดแปลงกับภาพถ่ายเคยอยู่นอกกริด ทำให้กริดจบเร็ว
+                         sticky ยึดได้แค่ภายในขอบเขตของคอลัมน์ตัวเอง พอกริดจบก็ถูกปล่อย
+                         ตอนนี้ของสองก้อนย้ายเข้าคอลัมน์ซ้ายแล้ว กริดจึงยาวจนสุดหน้า -->
+                    <div class="bg-white border border-line rounded-xl shadow-sm p-4 lg:sticky lg:top-4">
                         <h2 class="font-bold text-lg mb-3 text-center">สรุปคะแนน</h2>
 
-                        <p v-if="!result" class="text-sm text-gray-500 text-center">เลือกยานพาหนะเพื่อเริ่มให้คะแนน</p>
+                        <p v-if="!result" class="text-sm text-slate-500 text-center">เลือกยานพาหนะเพื่อเริ่มให้คะแนน</p>
 
                         <div v-else>
                             <div class="text-center">
-                                <div class="text-sm text-gray-500">{{ result.complete ? "คะแนนรวม" :
+                                <div class="text-sm text-slate-500">{{ result.complete ? "คะแนนรวม" :
                                     "คะแนนรวม(ยังไม่ครบ)" }}</div>
                                 <div class="text-5xl font-bold">
-                                    {{ fmt(result.total) }}<span class="text-xl text-gray-500"> / {{ result.total_max
+                                    {{ fmt(result.total) }}<span class="text-xl text-slate-500"> / {{ result.total_max
                                     }}</span>
                                 </div>
                                 <span :class="verdictClass"
@@ -737,7 +803,7 @@ export default {
                             </div>
 
                             <div class="mt-4">
-                                <div class="flex justify-between text-xs text-gray-500 mb-1">
+                                <div class="flex justify-between text-xs text-slate-500 mb-1">
                                     <span>ตอบข้อตรวจหน้างานแล้ว</span>
                                     <span>{{ result.progress.answered }}/{{ result.progress.required }}</span>
                                 </div>
@@ -764,30 +830,30 @@ export default {
                             </ul>
 
                             
-                            <p v-if="loading" class="mt-2 text-xs text-gray-400 text-center">กำลังคำนวณ...</p>
+                            <p v-if="loading" class="mt-2 text-xs text-slate-400 text-center">กำลังคำนวณ...</p>
 
                             <!-- ปุ่มบันทึก: มีเฉพาะโหมดบันทึกผลจริง -->
                             <div v-if="isRealMode && editable" class="mt-4 pt-4 border-t space-y-2">
                                 <!-- คำรับรอง วางติดปุ่มส่งผล เพราะเป็นการรับรองข้อมูลชุดที่กำลังจะส่ง
                                      ข้อความมาจากเซิร์ฟเวอร์ จึงเป็นข้อความเดียวกับที่ถูกบันทึกเป็นหลักฐาน -->
-                                <label class="flex gap-2 items-start bg-amber-50 border border-amber-200 rounded p-3 cursor-pointer">
+                                <label class="flex gap-2 items-start bg-white border-2 border-navy rounded-lg p-3 cursor-pointer">
                                     <input type="checkbox" v-model="certified" class="mt-0.5 shrink-0" />
                                     <span class="text-sm">{{ certificationText }}</span>
                                 </label>
 
-                                <p v-if="certifiedAt" class="text-xs text-gray-500">
+                                <p v-if="certifiedAt" class="text-xs text-slate-500">
                                     รับรองครั้งล่าสุดโดย {{ certifiedName || "-" }}
                                     เมื่อ {{ String(certifiedAt).replace("T", " ").slice(0, 16) }}
                                     · ส่งผลใหม่ต้องติ๊กรับรองอีกครั้ง
                                 </p>
 
                                 <button type="button" :disabled="saving" @click="saveInspection(false)"
-                                    class="w-full bg-gray-200 hover:bg-gray-300 disabled:opacity-50 rounded px-4 py-2 text-sm font-medium">
+                                    class="w-full bg-white border border-line text-navy hover:bg-mist disabled:opacity-50 rounded-lg px-4 py-2 text-sm font-medium transition-colors">
                                     บันทึกฉบับร่าง
                                 </button>
 
                                 <button type="button" :disabled="saving" @click="saveInspection(true)"
-                                    class="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
+                                    class="w-full bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
                                     ส่งผลการตรวจ
                                 </button>
 
@@ -808,61 +874,7 @@ export default {
                 </div>
             </div>
 
-            <!-- การดัดแปลงรถ: ไม่มีผลต่อคะแนน เป็นข้อมูลบันทึกไว้
-                 อยู่นอก grid เพราะมีกล่องแนบไฟล์ที่ต้องการความกว้าง -->
-            <section v-if="isRealMode" class="bg-white rounded-lg shadow p-4 mt-4">
-                <div class="flex flex-wrap items-center gap-2 mb-3">
-                    <h2 class="font-bold text-lg">
-                        การดัดแปลงยานพาหนะ <span class="text-red-600">*</span>
-                    </h2>
-                    <span class="text-sm text-gray-500">(ไม่มีผลต่อคะแนนการตรวจสภาพ)</span>
-                </div>
 
-                <div class="flex flex-wrap gap-4 mb-3">
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" :value="0" v-model="isModified" :disabled="!editable" />
-                        <span>ไม่มีการดัดแปลง</span>
-                    </label>
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" :value="1" v-model="isModified" :disabled="!editable" />
-                        <span>มีการดัดแปลง</span>
-                    </label>
-                </div>
-
-                <p v-if="isModified === null" class="text-sm text-orange-700">
-                    ต้องเลือกก่อนส่งผลการตรวจ
-                </p>
-
-                <p v-if="hasUnusedModifyData"
-                    class="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded p-2">
-                    ตอบว่าไม่มีการดัดแปลง แต่ยังมีคำอธิบายหรือไฟล์แนบค้างอยู่
-                    ข้อมูลเหล่านั้นจะไม่ถูกนำไปใช้ · ถ้ากดผิด เลือก "มีการดัดแปลง" เพื่อดูของเดิม
-                </p>
-
-                <!-- เปิดส่วนนี้เมื่อตอบว่ามีการดัดแปลงเท่านั้น -->
-                <div v-if="isModified === 1" class="mt-3 space-y-3">
-                    <div>
-                        <label class="block text-sm font-semibold mb-1">
-                            ดัดแปลงอะไรไป <span class="text-red-600">*</span>
-                        </label>
-                        <textarea v-model="modifyNote" :disabled="!editable" rows="2" maxlength="512"
-                            placeholder="อธิบายการดัดแปลงโดยสรุป"
-                            class="border rounded px-2 py-1 w-full text-sm disabled:bg-gray-100"></textarea>
-                        
-                    </div>
-
-                    <InspectionAttachments :key="`mp-${signersKey}`" :inspection-id="planInspectionId"
-                        kind="modify_photo" @count-changed="onModifyPhotoCount" />
-
-                    <InspectionAttachments :key="`md-${signersKey}`" :inspection-id="planInspectionId"
-                        kind="modify_doc" />
-                </div>
-            </section>
-
-            <!-- ภาพถ่ายประกอบการตรวจ: อยู่นอก grid จึงกว้างเต็มหน้า
-                 (ถ้าวางไว้ในนี้จะกลายเป็นช่องเดียวของ grid แล้วแคบ) -->
-            <InspectionPhotos v-if="isRealMode" :key="`photos-${signersKey}`" class="block mt-4"
-                :inspection-id="planInspectionId" />
         </div>
     </div>
 </template>

@@ -185,8 +185,14 @@ export default {
 
         <!-- ไม่มีกล่องว่างรอไว้ รายการเกิดขึ้นเมื่อมีไฟล์จริง -->
         <ul v-if="items.length" class="space-y-2">
+            <!-- ใช้ flex-wrap แทนการสลับแนวตามขนาดจอ
+                 เพราะคอมโพเนนต์นี้อยู่ในคอลัมน์ซ้ายที่กว้างราว 2 ใน 3 ของหน้า
+                 จุดตัดของ Tailwind อิงความกว้าง "จอ" ไม่ใช่ความกว้าง "คอลัมน์"
+                 จึงดูไม่ออกว่าที่จริงเหลือที่เท่าไร
+                 ปล่อยให้ flex-wrap ตัดสินเองจากที่ว่างจริง ช่องคำกำกับจะตกลง
+                 บรรทัดใหม่เมื่อเหลือที่ไม่ถึง 12rem โดยไม่ต้องกำหนดจุดตัด -->
             <li v-for="(item, idx) in items" :key="item.id"
-                class="flex flex-col sm:flex-row gap-2 sm:items-center border rounded p-2">
+                class="flex flex-wrap items-center gap-2 border rounded p-2">
                 <!-- เลขที่ผู้ใช้เห็นคือลำดับในรายการ ไม่ใช่ id ในฐานข้อมูล
                      ลบตัวกลางออกแล้วเลขจะเลื่อนต่อเนื่องเอง ไม่มีช่องว่าง -->
                 <span class="text-xs text-gray-500 w-6 shrink-0">{{ idx + 1 }}.</span>
@@ -204,9 +210,12 @@ export default {
                     {{ extOf(item.file_path) }}
                 </span>
 
+                <!-- min-w-0 จำเป็น ไม่ใช่ใส่เผื่อ
+                     ช่องกรอกใน flex มีความกว้างขั้นต่ำตามเนื้อหาของตัวเอง
+                     ถ้าไม่สั่ง min-w-0 มันจะไม่ยอมหดจนดันให้ทั้งแถวล้นกรอบ -->
                 <input v-model="item.file_title" :disabled="!editable" @change="saveTitle(item)"
                     :placeholder="config.captionPlaceholder"
-                    class="border rounded px-2 py-1 w-full text-sm disabled:bg-gray-100" />
+                    class="border rounded px-2 py-1 text-sm disabled:bg-gray-100 flex-1 min-w-[12rem]" />
 
                 <div class="flex gap-2 shrink-0">
                     <a :href="fileUrl(item.file_path)" target="_blank" rel="noopener"
@@ -226,7 +235,7 @@ export default {
         <input ref="fileInput" type="file" :accept="config.accept" class="hidden" @change="onFileChange" />
 
         <button type="button" :disabled="!editable || uploading" @click="pickFile"
-            class="mt-2 w-full border-2 border-dashed border-gray-300 hover:border-green-500 hover:text-green-700 disabled:opacity-50 rounded px-4 py-2 text-sm font-medium">
+            class="mt-2 w-full border-2 border-dashed border-gray-300 hover:border-yellow-500 hover:text-yellow-700 disabled:opacity-50 rounded px-4 py-2 text-sm font-medium">
             {{ uploading ? "กำลังอัปโหลด..." : `+ ${config.addLabel}` }}
         </button>
 
