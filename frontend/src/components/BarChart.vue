@@ -67,6 +67,7 @@ export default {
           title: {
             display: true,
             text: `สรุปผลตรวจสภาพยานพาหนะ ประจำปี ${this.year}`,
+            color: "#0b2a5b",
             font: {
               size: 18,
             },

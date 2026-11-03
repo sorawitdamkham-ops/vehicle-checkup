@@ -47,6 +47,7 @@ export default {
           title: {
             display: true,
             text: `สรุปผลตรวจสภาพยานพาหนะ ประจำปี ${this.year} จำแนกฝ่าย`,
+            color: "#0b2a5b",
             font: {
               size: 18,
             },

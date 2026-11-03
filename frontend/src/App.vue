@@ -25,6 +25,7 @@ export default {
 };
 </script>
 
+<!--การตกแต่งจากหน้า vue จะแพ้ค่าที่กำหนดไว้ในนี้ ต้องเอาออกแล้วไปตกแต่งในหน้า vue ด้วยตนเอง-->
 <style>
 #app {
   font-family: Avenir, Helvetica, Arial, sans-serif;
@@ -38,12 +39,5 @@ nav {
   padding: 5px;
 }
 
-nav a {
-  font-weight: bold;
-  color: #2c3e50;
-}
 
-nav a.router-link-exact-active {
-  color: #42b983;
-}
 </style>

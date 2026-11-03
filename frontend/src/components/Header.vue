@@ -47,6 +47,34 @@ export default {
   },
 
   methods: {
+    // เมนูไหนกำลังถูกใช้งานอยู่ ใช้ค้างสีเหลืองไว้ให้รู้ว่าตอนนี้อยู่หน้าไหน
+    //
+    // ไม่ใช้คลาส router-link-active ที่ vue-router ใส่ให้เอง เพราะมันตรงกับ
+    // เส้นทางนั้นเป๊ะ ๆ พอเข้าหน้าย่อยอย่าง /save-data-checkup
+    // เมนู "บันทึกข้อมูล" จะดับไป ทั้งที่ผู้ใช้ยังอยู่ในกลุ่มงานเดิม
+    //
+    // จึงนับว่าเป็นเมนูเดียวกันเมื่อเส้นทางตรงกัน หรือเป็นหน้าย่อยของมัน
+    //   /save-data   -> /save-data-checkup, /save-data-history
+    //   /create-form -> /create-form-select, /create-form-edit
+    //   /sign        -> /sign-detail
+    //   /manage      -> /manage/org, /manage/import
+    //
+    // ต้องเช็กตัวคั่นถัดไปว่าเป็น - หรือ / ด้วย ไม่ใช้ startsWith เฉย ๆ
+    // ไม่งั้นเส้นทางที่บังเอิญขึ้นต้นเหมือนกันจะติดสีไปด้วยทั้งที่คนละเมนู
+    isMenuActive(path) {
+      const current = this.$route.path;
+      if (current === path) return true;
+      if (!current.startsWith(path)) return false;
+      const next = current.charAt(path.length);
+      return next === "-" || next === "/";
+    },
+
+    menuClass(path) {
+      return this.isMenuActive(path)
+        ? "text-gold font-semibold"
+        : "text-white hover:text-gray-400";
+    },
+
     async loadSignCount() {
       if (!this.isAuthenticated) {
         this.signCount = 0;
@@ -94,17 +122,17 @@ export default {
 <template>
   <div>
     <!-- NAVBAR -->
-    <nav class="bg-gray-800 sticky top-0 z-50 shadow-lg">
+    <nav class="bg-navy border-b-4 border-gold sticky top-0 z-50 shadow-lg">
       <div
         class="container mx-auto px-4 py-3 flex justify-between items-center"
       >
-        <router-link to="/" class="text-white text-lg font-semibold">
+        <router-link to="/" class="text-white text-lg font-semibold hover:text-gold transition-colors">
           ระบบตรวจสภาพยานพาหนะ ออนไลน์
         </router-link>
 
         <button
           @click="toggleMobileMenu"
-          class="text-white lg:hidden focus:outline-none"
+          class="text-white hover:text-gold lg:hidden focus:outline-none text-2xl leading-none"
         >
           ☰
         </button>
@@ -120,7 +148,8 @@ export default {
             v-for="menu in allowedMenus"
             :key="menu.path"
             :to="menu.path"
-            class="text-white hover:text-gray-300"
+            class="transition-colors"
+            :class="menuClass(menu.path)"
           >
             {{ menu.label }}
             <span v-if="menu.path === '/sign' && signCount"
@@ -133,7 +162,7 @@ export default {
             <!--ทำให้ isProfileMenuOpen เป็น true เพื่อแสดงปุ่มล็อกเอาท์-->
             <button
               @click="toggleProfileMenu"
-              class="flex items-center text-white"
+              class="flex items-center text-white hover:text-gold transition-colors"
             >
               {{ currentUser?.name }}
               <span class="ml-1">▼</span>
@@ -141,11 +170,11 @@ export default {
 
             <div
               v-if="isProfileMenuOpen"
-              class="absolute right-0 mt-2 w-40 bg-white text-gray-700 rounded shadow-lg"
+              class="absolute right-0 mt-2 w-40 bg-white text-navy border border-line rounded-lg shadow-lg overflow-hidden"
             >
               <button
                 @click="logout"
-                class="block w-full text-left px-4 py-2 hover:bg-gray-100"
+                class="block w-full text-left px-4 py-2 hover:bg-mist transition-colors"
               >
                 ออกจากระบบ
               </button>
@@ -159,14 +188,15 @@ export default {
     <div
       v-if="isMobileMenuOpen && isAuthenticated && userRole"
       :key="'mobile-' + userRole"
-      class="lg:hidden bg-gray-800 text-white p-4 space-y-2"
+      class="lg:hidden bg-navy border-b-4 border-gold text-white p-4 space-y-2"
     >
     <!--วนลูปเพื่อสร้างปุ่มเมนูเหมือนเดิม-->
       <router-link
         v-for="menu in allowedMenus"
         :key="menu.path"
         :to="menu.path"
-        class="block"
+        class="block transition-colors"
+        :class="menuClass(menu.path)"
         @click="closeMobile"
       >
         {{ menu.label }}
@@ -176,7 +206,7 @@ export default {
         </span>
       </router-link>
 
-      <button @click="logout">ออกจากระบบ</button>
+      <button @click="logout" class="text-white hover:text-gold transition-colors">ออกจากระบบ</button>
     </div>
   </div>
 </template>

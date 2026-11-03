@@ -3,56 +3,54 @@
 <!--กรองตามสถานะ(status)ของรายการตรวจ-->
 
 <template>
-  <div class="min-h-screen bg-gray-100">
+  <div class="min-h-screen bg-mist">
     <div class="container mx-auto p-4">
-      <div class="bg-white shadow-md rounded my-6 p-4 relative">
-        <div class="flex justify-end items-center mb-4">
-          <h2 class="text-xl font-semibold mr-2">เลือกปี</h2>
-          <select v-model="selectedYear" class="border p-2 rounded">
+      <div class="bg-white border border-line rounded-xl shadow-sm my-6 relative overflow-hidden">
+        <div class="h-1"></div>
+        <div class="p-4">
+        <div class="flex justify-end items-center mb-4 gap-2">
+          <h2 class="text-xl font-semibold text-navy">เลือกปี</h2>
+          <select v-model="selectedYear"
+            class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
             <option v-for="year in years" :key="year" :value="year">
               {{ year }}
             </option>
           </select>
         </div>
 
-        <h1 class="text-green-800 text-3xl font-bold mb-4">
+        <h1 class="text-navy text-3xl font-bold mb-4">
           บันทึกผลการตรวจสภาพยานพาหนะ
           <span v-if="selectedYear">ปี {{ selectedYear }}</span>
         </h1>
 
         <input v-model="searchKeyword" list="carNumOption" id="SearchCar" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
-          class="border text-center rounded py-2 px-4 mb-4 w-64" />
+          class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 mb-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
         <div class="flex flex-wrap gap-2 mb-4">
-          <button class="bg-orange-300 text-white px-3 py-2 rounded text-sm md:text-base"
-            :class="{ 'bg-orange-500': activeTab === 'รอตรวจ' }" @click="activeTab = 'รอตรวจ'">
+          <button :class="tabClass('รอตรวจ')" @click="activeTab = 'รอตรวจ'">
             รอตรวจ
           </button>
 
-          <button class="bg-orange-300 text-white px-3 py-2 rounded text-sm md:text-base"
-            :class="{ 'bg-orange-500': activeTab === 'กำลังตรวจ' }" @click="activeTab = 'กำลังตรวจ'">
+          <button :class="tabClass('กำลังตรวจ')" @click="activeTab = 'กำลังตรวจ'">
             กำลังตรวจ
           </button>
 
-          <button class="bg-orange-300 text-white px-3 py-2 rounded text-sm md:text-base"
-            :class="{ 'bg-orange-500': activeTab === 'บันทึกผล' }" @click="activeTab = 'บันทึกผล'">
+          <button :class="tabClass('บันทึกผล')" @click="activeTab = 'บันทึกผล'">
             บันทึกผล
           </button>
 
-          <button class="bg-orange-300 text-white px-3 py-2 rounded text-sm md:text-base"
-            :class="{ 'bg-orange-500': activeTab === 'เสร็จสิ้น' }" @click="activeTab = 'เสร็จสิ้น'">
+          <button :class="tabClass('เสร็จสิ้น')" @click="activeTab = 'เสร็จสิ้น'">
             เสร็จสิ้น
           </button>
 
-          <button class="bg-orange-300 text-white px-3 py-2 rounded text-sm md:text-base"
-            :class="{ 'bg-orange-500': activeTab === 'ทั้งหมด' }" @click="activeTab = 'ทั้งหมด'">
+          <button :class="tabClass('ทั้งหมด')" @click="activeTab = 'ทั้งหมด'">
             ทั้งหมด
           </button>
         </div>
 
         <div class="overflow-x-auto">
           <table class="min-w-full bg-white">
-            <thead class="bg-orange-300 text-white">
+            <thead class="bg-blue-200 text-navy border-b-2">
               <tr>
                 <th class="w-1/12 text-center py-2">ลำดับ</th>
                 <th class="w-2/12 text-center py-2">ทะเบียน</th>
@@ -86,18 +84,19 @@
 
             <tbody>
               <tr v-if="loading">
-                <td colspan="8" class="text-center py-4 text-gray-500">
+                <td colspan="8" class="text-center py-4 text-slate-500">
                   กำลังโหลดข้อมูล...
                 </td>
               </tr>
 
               <tr v-else-if="filteredItems.length === 0">
-                <td colspan="8" class="text-center py-4 text-gray-500">
+                <td colspan="8" class="text-center py-4 text-slate-500">
                   ไม่พบข้อมูล
                 </td>
               </tr>
 
-              <tr v-else v-for="(item, index) in filteredItems" :key="item.id" class="even:bg-gray-100">
+              <tr v-else v-for="(item, index) in filteredItems" :key="item.id"
+                class="even:bg-mist/40 hover:bg-mist transition-colors">
                 <td class="text-center py-2">{{ index + 1 }}</td>
 
                 <td class="text-center py-2">{{ item.detail?.plate_no || "-" }}</td>
@@ -113,7 +112,8 @@
 
                 <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
                   <select v-if="item.detail && item.detail.form" v-model="item.detail.form.id"
-                    @change="updateForm(item)" class="border rounded px-2 py-1 w-full min-w-[180px] text-sm">
+                    @change="updateForm(item)"
+                    class="bg-white border border-line text-navy rounded-lg px-2 py-1 w-full min-w-[180px] text-sm focus:outline-none focus:border-navy">
                     <option v-for="form in forms" :key="form.id" :value="form.id">
                       {{ form.form_title }}
                     </option>
@@ -144,7 +144,8 @@
 
                 <td v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="text-center py-2">
                   <div class="flex justify-center items-center">
-                    <button style="margin-right: 10px" v-if="item.inspections?.[0]?.inspection_id" @click="
+                    <button style="margin-right: 10px" class="text-navy hover:text-gold transition-colors"
+                      v-if="item.inspections?.[0]?.inspection_id" @click="
                       viewInspection(
                         item.vehicle_id,
                         item.inspections[0].inspection_id,
@@ -158,6 +159,7 @@
                     </button>
 
                     <button v-if="item.inspections?.[0]?.inspection_id" type="button" title="ออกใบรายงานผล (PDF)"
+                      class="text-navy hover:text-gold transition-colors"
                       @click="handleGeneratePdf(item.inspections[0].inspection_id)">
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
                         stroke="currentColor" class="size-6">
@@ -179,12 +181,14 @@
                       item.id,
                       item.detail?.form?.id,
                     )
-                    " class="inline-block bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-center">
+                    " class="inline-block bg-gold hover:bg-gold-deep text-navy font-semibold px-4 py-2 rounded-lg text-center transition-colors">
                     เริ่มตรวจ
                   </button>
 
+                  <!-- ปุ่มรอง เป็นการเปิดดูเฉย ๆ ไม่ใช่สิ่งที่อยากให้กดก่อน
+                       จึงทำเป็นปุ่มโปร่งให้ถอยไปอยู่หลังปุ่มเริ่มตรวจ -->
                   <button @click="viewHistory(item.vehicle_id)"
-                    class="inline-block bg-yellow-100 hover:bg-yellow-200 text-green-600 px-4 py-2 rounded-lg text-center">
+                    class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium px-4 py-2 ml-2 rounded-lg text-center transition-colors">
                     ประวัติการตรวจ
                   </button>
                 </td>
@@ -195,13 +199,14 @@
                       item.vehicle_id,
                       item.inspections[0].inspection_id,
                     )
-                    " class="inline-block bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-center">
+                    " class="inline-block bg-gold hover:bg-gold-deep text-navy font-semibold px-4 py-2 rounded-lg text-center transition-colors">
                     บันทึกผลการตรวจสภาพ
                   </button>
                 </td>
               </tr>
             </tbody>
           </table>
+        </div>
         </div>
       </div>
     </div>
@@ -314,6 +319,18 @@ export default {
   },
 
   methods: {
+    // สีของปุ่มหมวด รวมไว้ที่เดียวเพราะมี 5 ปุ่มที่ต้องใช้กฎเดียวกัน
+    // ถ้าเขียนคลาสยาว ๆ ซ้ำในเทมเพลตทั้ง 5 จุด วันหลังแก้สีจะหลุดไปบางปุ่ม
+    //
+    // หมวดที่เลือกอยู่: พื้นกรมเข้ม ตัวอักษรทอง (ค่าความต่าง 7.79 ผ่านเกณฑ์)
+    // หมวดอื่น: พื้นฟ้าอ่อน ตัวอักษรกรม
+    tabClass(name) {
+      const base = "px-3 py-2 rounded-lg text-sm md:text-base font-medium transition-colors ";
+      return this.activeTab === name
+        ? base + "bg-navy text-gold shadow-sm"
+        : base + "bg-blue-200 text-navy hover:bg-blue-300";
+    },
+
     async fetchYears() {
       this.years = await getPlanYears();
 

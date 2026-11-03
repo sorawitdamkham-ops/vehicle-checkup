@@ -1,82 +1,87 @@
 <template>
-  <div class="min-h-screen bg-gray-100">
+  <div class="min-h-screen bg-mist">
     <div class="container mx-auto p-4">
       <div class="text-left">
-        <router-link to="/create-form" class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-lg">
-          Back
+        <router-link to="/create-form"
+          class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium py-2 px-4 rounded-lg transition-colors">
+          &larr; ย้อนกลับ
         </router-link>
       </div>
 
-      <div class="bg-white shadow-md rounded my-6 p-4">
-        <h1 class="text-green-800 text-3xl font-bold mb-2">
-          แก้ไขรายการยานพาหนะหน่วยงาน {{ receivedOrgName }} ปี {{ receivedYear }}
-        </h1>
+      <div class="bg-white border border-line rounded-xl shadow-sm my-6 overflow-hidden">
+        <div class="h-1"></div>
+        <div class="p-4 space-y-4">
+          <h1 class="text-navy text-3xl font-bold mb-2">
+            แก้ไขรายการยานพาหนะหน่วยงาน {{ receivedOrgName }} ปี {{ receivedYear }}
+          </h1>
 
-        <input v-model="searchKeyword" type="text" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ, รุ่น)"
-          class="border rounded text-center py-2 px-4 mb-4" />
+          <input v-model="searchKeyword" type="text" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
+            class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
-        <div class="overflow-x-auto">
-          <table class="min-w-full bg-white">
-            <thead class="bg-orange-300 text-white">
-              <tr>
-                <th class="text-center py-2">เลือก</th>
-                <th class="text-center py-2">ลำดับ</th>
-                <th class="text-center py-2">ทะเบียน</th>
-                <th class="text-center py-2">ยี่ห้อ</th>
-                <th class="text-center py-2">รุ่น</th>
-                <th class="text-center py-2">อายุการใช้งาน (ปี)</th>
-                <th class="text-center py-2">ตรวจปีล่าสุด</th>
-              </tr>
-            </thead>
+          <div class="overflow-x-auto">
+            <table class="min-w-full bg-white">
+              <thead class="bg-blue-200 text-navy border-b-2">
+                <tr>
+                  <th class="text-center py-2">เลือก</th>
+                  <th class="text-center py-2">ลำดับ</th>
+                  <th class="text-center py-2">ทะเบียน</th>
+                  <th class="text-center py-2">ยี่ห้อ</th>
+                  <th class="text-center py-2">รุ่น</th>
+                  <th class="text-center py-2">อายุการใช้งาน (ปี)</th>
+                  <th class="text-center py-2">ตรวจปีล่าสุด</th>
+                </tr>
+              </thead>
 
-            <tbody>
-              <tr v-if="filteredVehicles.length === 0">
-                <td colspan="7" class="text-center py-4 text-gray-500">
-                  ไม่พบข้อมูล
-                </td>
-              </tr>
+              <tbody>
+                <tr v-if="filteredVehicles.length === 0">
+                  <td colspan="7" class="text-center py-4 text-slate-500">
+                    ไม่พบข้อมูล
+                  </td>
+                </tr>
 
-              <tr v-for="(item, index) in filteredVehicles" :key="item.id" class="even:bg-gray-100">
-                <td class="text-center py-2">
-                  <input type="checkbox" v-model="item.selected" />
-                </td>
+                <tr v-for="(item, index) in filteredVehicles" :key="item.id"
+                  class="even:bg-mist/40 hover:bg-mist transition-colors">
+                  <td class="text-center py-2">
+                    <input type="checkbox" v-model="item.selected" />
+                  </td>
 
-                <td class="text-center py-2">{{ index + 1 }}</td>
+                  <td class="text-center py-2">{{ index + 1 }}</td>
 
-                <td class="text-center py-2">
-                  {{ item.detail?.plate_no || "-" }}
-                </td>
+                  <td class="text-center py-2">
+                    {{ item.detail?.plate_no || "-" }}
+                  </td>
 
-                <td class="text-center py-2">
-                  {{ item.detail?.brand || "-" }}
-                </td>
+                  <td class="text-center py-2">
+                    {{ item.detail?.brand || "-" }}
+                  </td>
 
-                <td class="text-center py-2">
-                  {{ item.detail?.model || "-" }}
-                </td>
+                  <td class="text-center py-2">
+                    {{ item.detail?.model || "-" }}
+                  </td>
 
-                <td class="text-center py-2">
-                  {{ getVehicleAge(item.detail?.first_use_date) }}
-                </td>
+                  <td class="text-center py-2">
+                    {{ getVehicleAge(item.detail?.first_use_date) }}
+                  </td>
 
-                <td class="text-center py-2">
-                  {{ item.lastCheckYear || "-" }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                  <td class="text-center py-2">
+                    {{ item.lastCheckYear || "-" }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
 
     <div class="flex justify-center gap-2">
       <button @click="deleteSelected"
-        class="bg-red-500 text-white px-4 py-2 hover:bg-red-600 focus:outline-none rounded-lg">
+        class="bg-white border border-red-300 text-red-700 hover:bg-red-50 font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors">
         ลบยานพาหนะ
       </button>
 
       <router-link to="/create-form"
-        class="bg-green-500 text-white px-4 py-2 hover:bg-green-600 focus:outline-none rounded-lg">
+        class="inline-block bg-navy hover:bg-navy-deep text-white font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors">
         ยืนยัน
       </router-link>
     </div>

@@ -1,3 +1,20 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* จานสีของระบบ ค่าเดียวกับที่ประกาศใน tailwind.config.js
+   มีไว้ให้หน้าที่เขียน CSS ตรง ๆ (ไม่ได้ใช้คลาสของ Tailwind) เรียกใช้ได้
+   เช่น LoginPage.vue ที่ใช้ <style scoped> ล้วน
+
+   ที่ต้องประกาศสองที่เพราะ Tailwind อ่าน config ตอน build เพื่อสร้างคลาส
+   ส่วน CSS variable ทำงานตอนรันในเบราว์เซอร์ คนละกลไกกัน
+   ถ้าแก้สี ต้องแก้ให้ตรงกันทั้งสองไฟล์ */
+:root {
+  --navy: #0b2a5b;
+  --navy-deep: #081f44;
+  --navy-soft: #1b4480;
+  --gold: #f5b700;
+  --gold-deep: #d99f00;
+  --mist: #eef3fa;
+  --line: #d4deeb;
+}

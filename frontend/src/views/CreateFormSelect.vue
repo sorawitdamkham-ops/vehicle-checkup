@@ -161,11 +161,35 @@ export default {
 
 <style scoped>
 .pagination {
-  margin-top: 10px;
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--navy);
 }
 
+/* เดิมเป็นปุ่มเปล่าของเบราว์เซอร์ซึ่งเป็นสีเทาระบบ ไม่เข้ากับธีม
+   ใช้ตัวแปรจากจานสีส่วนกลาง (tailwind.css) เพราะส่วนนี้เขียนเป็น CSS ตรง ๆ
+   ไม่ได้เขียนเป็นคลาสของ Tailwind */
 .pagination button {
-  margin: 0 5px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--navy);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.pagination button:hover:not(:disabled) {
+  background: var(--mist);
+}
+
+.pagination button:disabled {
+  color: #9aa7bd;
+  cursor: not-allowed;
 }
 
 .error {
@@ -176,40 +200,42 @@ export default {
 
 
 <template>
-  <div class="min-h-screen bg-gray-100">
+  <div class="min-h-screen bg-mist">
     <div class="container mx-auto p-4">
       <div class="text-left">
         <router-link
           to="/create-form"
-          class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-lg"
+          class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium py-2 px-4 rounded-lg transition-colors"
         >
-          Back
+          ย้อนกลับ
         </router-link>
       </div>
 
       <div v-if="vehicles.length > 0">
-        <div class="bg-white shadow-md rounded my-6 p-4">
-          <h1 class="text-green-800 text-3xl font-bold mb-2">
+        <div class="bg-white border border-line rounded-xl shadow-sm my-6 overflow-hidden">
+          <div class="h-1"></div>
+          <div class="p-4">
+          <h1 class="text-navy text-3xl font-bold mb-2">
             <!-- หน่วยงานที่เลือกอาจเป็นฝ่าย ผช. กอง หรือแผนก จึงแสดงตัวย่อนำ
                  เพราะเป็นสิ่งที่คนเรียกกันจริง แล้วตามด้วยชื่อเต็ม -->
             เพิ่มยานพาหนะ หน่วยงาน {{ receivedOrg?.abbr || receivedOrg?.name }}
           </h1>
 
-          <h1 class="text-green-800 text-3xl font-bold mb-2">
+          <h1 class="text-navy text-3xl font-bold mb-2">
             ปี {{ receivedYear }}
           </h1>
 
           <input
             v-model="searchKeyword"
             id="SearchVehicle"
-            placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ, รุ่น)"
-            class="border text-center rounded py-2 px-4 mb-4"
+            placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
+            class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 mb-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15 mt-4"
           />
 
-          <form @submit.prevent="handleSubmit">
+          <form @submit.prevent="handleSubmit" class="space-y-4 mt-4">
             <div class="overflow-x-auto">
               <table class="min-w-full bg-white">
-                <thead class="bg-orange-300 text-white">
+                <thead class="bg-blue-200 text-navy border-b-2">
                   <tr>
                     <th class="w-1/12 text-center py-2">เลือก</th>
                     <th class="w-2/12 text-center py-2">ทะเบียน</th>
@@ -223,7 +249,7 @@ export default {
 
                 <tbody>
                   <tr v-if="paginatedVehicles.length === 0">
-                    <td colspan="7" class="text-center py-4 text-gray-500">
+                    <td colspan="7" class="text-center py-4 text-slate-500">
                       ไม่พบข้อมูล
                     </td>
                   </tr>
@@ -231,7 +257,7 @@ export default {
                   <tr
                     v-for="vehicle in paginatedVehicles"
                     :key="vehicle.vehicle_id"
-                    class="even:bg-gray-100"
+                    class="even:bg-mist/40 hover:bg-mist transition-colors"
                   >
                     <td class="text-center py-2">
                       <input
@@ -283,16 +309,17 @@ export default {
             <button
               v-if="paginatedVehicles.length !== 0"
               type="submit"
-              class="inline-block bg-green-500 hover:bg-green-600 text-white px-4 py-2 focus:outline-none rounded-lg"
+              class="inline-block bg-navy hover:bg-navy-deep text-white font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors mt-4"
             >
-              Submit
+              สร้างแผนการตรวจ
             </button>
           </form>
+          </div>
         </div>
       </div>
 
       <div v-else>
-        <h1 class="text-green-800 text-3xl font-bold mb-2">
+        <h1 class="text-navy text-3xl font-bold mb-2">
           ยานพาหนะหน่วยงาน {{ receivedOrg?.abbr || receivedOrg?.name }} ถูกสร้างแผนครบแล้ว
         </h1>
       </div>

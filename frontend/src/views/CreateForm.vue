@@ -151,44 +151,51 @@ export default {
 </style>
 
 <template>
-  <div class="min-h-screen bg-gray-100">
+  <div class="min-h-screen bg-mist">
     <div class="container mx-auto p-4">
-      <div class="bg-white shadow-md rounded my-6 p-4">
-        <div class="flex justify-end items-center mb-4">
-          <h2 class="text-xl font-semibold mr-2">เลือกปี</h2>
-          <select v-model="selectedYear" class="border p-2 rounded">
+      <!-- แถบทองบนหัวการ์ด เป็นสัญลักษณ์เดียวกับหน้าล็อกอินและหน้าหลัก -->
+      <div class="bg-white border border-line rounded-xl shadow-sm my-6 overflow-hidden">
+        <div class="h-1"></div>
+        <div class="p-4">
+        <div class="flex justify-end items-center mb-4 gap-2">
+          <h2 class="text-xl font-semibold text-navy">เลือกปี</h2>
+          <select v-model="selectedYear"
+            class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
             <option v-for="year in years" :key="year" :value="year">
               {{ year }}
             </option>
           </select>
         </div>
 
-        <h1 class="text-green-800 text-3xl font-bold mb-2">
+        <h1 class="text-navy text-3xl font-bold mb-2">
           แผนการตรวจสภาพยานพาหนะ
           <span v-if="selectedYear">ปี {{ selectedYear }}</span>
         </h1>
 
         <!-- แสดงหัวข้อแบบมีเงื่อนไข แสดงรายการกับไม่แสดงรายการ(เพราะไม่มีรายการ) -->
-        <h2 v-if="totalVehicleCount !== null && totalVehicleCount > 0" class="text-orange-500 text-2xl mb-4">
+        <h2 v-if="totalVehicleCount !== null && totalVehicleCount > 0" class="text-navy-soft text-2xl mb-4">
           {{ totalVehicleCount }} รายการ
         </h2>
 
-        <h2 v-else-if="totalVehicleCount === 0" class="text-gray-500 text-2xl mb-4">
+        <h2 v-else-if="totalVehicleCount === 0" class="text-slate-500 text-2xl mb-4">
           ไม่พบข้อมูล
         </h2>
 
-        <button @click="toggleModal" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 mb-4 rounded-lg">
+        <button @click="toggleModal"
+          class="bg-navy hover:bg-navy-deep text-white font-medium px-4 py-2 mb-4 rounded-lg transition-colors">
           สร้างแบบฟอร์มใบตรวจสภาพยานพาหนะ
         </button>
 
         <!-- จะแสดงส่วน modal ต่อไปนี้เมื่อ isModalOpen=true -->
-        <div v-if="isModalOpen" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center">
-          <div class="bg-white rounded-lg shadow-lg max-w-lg w-full p-4">
-            <h2 class="text-xl font-semibold mb-4">สร้างแผนการตรวจสภาพยานพาหนะ</h2>
+        <div v-if="isModalOpen" class="fixed inset-0 bg-navy/50 flex justify-center items-center p-4">
+          <div class="bg-white border border-line rounded-xl shadow-lg max-w-lg w-full overflow-hidden">
+            <div class="h-1 bg-gold"></div>
+            <div class="p-4">
+            <h2 class="text-xl font-semibold text-navy mb-4">สร้างแผนการตรวจสภาพยานพาหนะ</h2>
 
             <div class="mb-3 flex items-center gap-2">
               <p>ปีที่ตรวจสภาพ :</p>
-              <span class="font-semibold text-blue-800">
+              <span class="font-semibold text-navy">
                 {{ selectedYear || "-" }}
               </span>
             </div>
@@ -204,13 +211,16 @@ export default {
 
             <div class="flex justify-end gap-2">
               <!--ทำให้ toggleModal กลับมาเป็น false อีกรอบ(คือสั่งปิด modal นั่นแหล่ะ)-->
-              <button @click="toggleModal" class="bg-red-500 text-white px-4 py-2 rounded-lg">
+              <button @click="toggleModal"
+                class="border border-line text-slate-600 hover:bg-mist px-4 py-2 rounded-lg transition-colors">
                 Cancel
               </button>
 
-              <button @click="goToNextPage" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg">
+              <button @click="goToNextPage"
+                class="bg-navy hover:bg-navy-deep text-white font-medium px-4 py-2 rounded-lg transition-colors">
                 OK
               </button>
+            </div>
             </div>
           </div>
         </div>
@@ -219,7 +229,7 @@ export default {
         <!--เช็คว่า filteredData มีข้อมูลหรือไม่(โดยการเช็ค length)-->
         <div v-if="filteredData.length" class="overflow-x-auto">
           <table class="min-w-full bg-white mt-4">
-            <thead class="bg-orange-300 text-white">
+            <thead class="bg-blue-200 text-navy border-b-2">
               <tr>
                 <th class="py-2">ลำดับ</th>
                 <th class="py-2">ปี</th>
@@ -230,7 +240,8 @@ export default {
             </thead>
 
             <tbody>
-              <tr v-for="(plan, index) in filteredData" :key="`${plan.year}-${plan.orgid}`" class="even:bg-gray-200">
+              <tr v-for="(plan, index) in filteredData" :key="`${plan.year}-${plan.orgid}`"
+                class="even:bg-mist/40 hover:bg-mist transition-colors">
                 <td class="text-center py-2">{{ index + 1 }}</td>
                 <td class="text-center py-2">{{ plan.year }}</td>
                 <td class="text-center py-2">
@@ -243,7 +254,7 @@ export default {
                       plan.orgid,
                       plan.organization?.name || '-',
                     )
-                    " class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg">
+                    " class="bg-gold hover:bg-gold-deep text-navy font-semibold px-4 py-2 rounded-lg transition-colors">
                     ดูรายละเอียด
                   </button>
                 </td>
@@ -253,8 +264,9 @@ export default {
         </div>
 
         <!--กรณีไม่พบยานพาหนะเลย-->
-        <div v-else-if="totalVehicleCount === 0" class="text-gray-500 mt-4">
+        <div v-else-if="totalVehicleCount === 0" class="text-slate-500 mt-4">
           ไม่มีข้อมูลแผนในปี {{ selectedYear }}
+        </div>
         </div>
       </div>
     </div>
