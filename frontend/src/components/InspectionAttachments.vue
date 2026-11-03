@@ -237,7 +237,7 @@ export default {
         <button type="button" :disabled="!editable || uploading" @click="pickFile"
             class="mt-2 w-full border-2 border-dashed border-gray-300 hover:border-yellow-500 hover:text-yellow-700 disabled:opacity-50 rounded px-4 py-2 text-sm font-medium">
             {{ uploading ? "กำลังอัปโหลด..." : `+ ${config.addLabel}` }}
-        </button>
+        </button> 
 
         <p class="mt-2 text-xs text-gray-500">{{ config.hint }}</p>
     </section>

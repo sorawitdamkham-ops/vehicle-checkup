@@ -49,20 +49,20 @@ export default {
 <template>
     <div class="min-h-screen bg-gray-100">
         <div class="container mx-auto p-4">
-            <h1 class="text-green-800 text-3xl font-bold my-6">จัดการข้อมูล</h1>
+            <h1 class="text-navy text-3xl font-bold my-6">จัดการข้อมูล</h1>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <button v-for="card in cards" :key="card.key" type="button" :disabled="!card.ready"
                     @click="open(card)"
                     class="text-left bg-white rounded-lg shadow p-5 min-h-[160px] flex flex-col transition"
                     :class="card.ready
-                        ? 'hover:shadow-lg hover:ring-2 hover:ring-green-500 cursor-pointer'
+                        ? 'hover:shadow-lg hover:ring-2 hover:ring-yellow-500 cursor-pointer'
                         : 'opacity-60 cursor-not-allowed'">
-                    <h2 class="font-bold text-xl mb-2">{{ card.title }}</h2>
+                    <h2 class="font-bold text-xl mb-2 text-navy">{{ card.title }}</h2>
                     <p class="text-sm text-gray-600 flex-1">{{ card.description }}</p>
 
                     <span class="mt-3 text-xs px-2 py-1 rounded self-start"
-                        :class="card.ready ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-600'">
+                        :class="card.ready ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-200 text-gray-600'">
                         {{ card.ready ? "เปิดใช้งาน" : "ยังไม่เปิดใช้งาน" }}
                     </span>
                 </button>

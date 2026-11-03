@@ -276,26 +276,27 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-gray-100">
+    <div class="min-h-screen bg-mist">
         <div class="container mx-auto p-4">
             <div class="flex flex-wrap items-center justify-between gap-2 my-4">
-                <h1 class="text-green-800 text-3xl font-bold">ลงนามผลการตรวจสภาพ</h1>
+                <h1 class="text-navy text-3xl font-bold">ลงนามผลการตรวจสภาพ</h1>
                 <button type="button" @click="backToList"
-                    class="bg-gray-200 hover:bg-gray-300 rounded px-3 py-2 text-sm">
+                    class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-2 text-sm transition-colors">
                     กลับหน้ารายการลงนาม
                 </button>
             </div>
 
             <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
             <p v-if="message" class="mb-4 p-3 rounded bg-green-100 text-green-800 text-sm">{{ message }}</p>
-            <p v-if="loading" class="text-gray-500">กำลังโหลดข้อมูล...</p>
+            <p v-if="loading" class="text-slate-500">กำลังโหลดข้อมูล...</p>
 
             <template v-if="!loading && detail && signInfo">
                 <!-- ============ ผลการตรวจ (อ่านอย่างเดียว) ============ -->
-                <div class="bg-white shadow-md rounded p-4 mb-4">
+                <div class="bg-white border border-line rounded-xl shadow-sm p-4 mb-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <h2 class="font-bold text-lg">ผลการตรวจสภาพ</h2>
-                        <button type="button" @click="openScoring" class="text-sm text-blue-700 hover:underline">
+                        <h2 class="font-bold text-lg text-navy">ผลการตรวจสภาพ</h2>
+                        <button type="button" @click="openScoring"
+                            class="text-sm font-medium text-navy hover:text-gold hover:underline transition-colors">
                             ดูรายละเอียดการให้คะแนน
                         </button>
                     </div>
@@ -310,7 +311,7 @@ export default {
                     </div>
 
                     <table class="min-w-full text-sm mb-3">
-                        <thead class="bg-gray-100">
+                        <thead class="bg-blue-200 text-navy border-b-2">
                             <tr>
                                 <th class="text-center py-2 px-2">หมวดการตรวจ</th>
                                 <th class="text-center py-2 px-2">คะแนน</th>
@@ -320,7 +321,7 @@ export default {
                         <tbody>
                             <!-- หมวดตรวจหน้างาน 4 หมวดถูกยุบเป็นบรรทัดเดียวใน scoreRows
                                  ให้ตรงกับหัวข้อในหน้าให้คะแนน -->
-                            <tr v-for="row in scoreRows" :key="row.key" class="border-t">
+                            <tr v-for="row in scoreRows" :key="row.key" class="border-t border-line">
                                 <td class="py-2 px-2 text-center">
                                     {{ row.name }}
                                     <span v-if="row.pending" class="text-xs text-orange-600 block">
@@ -328,11 +329,11 @@ export default {
                                     </span>
                                 </td>
                                 <td class="text-center py-2 px-2 font-medium">{{ fmt(row.score) }}</td>
-                                <td class="text-center py-2 px-2 text-gray-500">{{ row.max }}</td>
+                                <td class="text-center py-2 px-2 text-slate-500">{{ row.max }}</td>
                             </tr>
                         </tbody>
                         <tfoot>
-                            <tr class="border-t-2 font-bold">
+                            <tr class="border-t-2 border-navy/20 font-bold text-navy">
                                 <td class="py-2 px-2">รวม</td>
                                 <td class="text-center py-2 px-2">{{ fmt(result.total) }}</td>
                                 <td class="text-center py-2 px-2">{{ result.total_max }}</td>
@@ -352,7 +353,7 @@ export default {
                                     ? "คะแนนต่ำกว่าเกณฑ์ " + fmt(result.unfit_threshold)
                                     : "คะแนนไม่ต่ำกว่าเกณฑ์" }}
                         </span>
-                        <span class="text-sm text-gray-500">สถานะ: {{ signInfo.statusid === 7 ? "ส่งกลับแก้ไข" : "" }}</span>
+                        <span class="text-sm text-slate-500">สถานะ: {{ signInfo.statusid === 7 ? "ส่งกลับแก้ไข" : "" }}</span>
                     </div>
 
                     <p v-if="signInfo.tor_pending" class="mt-3 text-sm text-orange-700">
@@ -362,8 +363,8 @@ export default {
                 </div>
 
                 <!-- ============ ผู้ลงนาม ============ -->
-                <div class="bg-white shadow-md rounded p-4">
-                    <h2 class="font-bold text-lg mb-3">ผู้ลงนาม</h2>
+                <div class="bg-white border border-line rounded-xl shadow-sm p-4">
+                    <h2 class="font-bold text-lg text-navy mb-3">ผู้ลงนาม</h2>
 
                     <div v-if="anyChangedAfterSign"
                         class="mb-3 p-3 rounded bg-orange-100 border border-orange-300 text-orange-900 text-sm">
@@ -377,7 +378,7 @@ export default {
 
                     <div class="overflow-x-auto">
                         <table class="min-w-full text-sm">
-                            <thead class="bg-orange-300 text-white">
+                            <thead class="bg-blue-200 text-navy border-b-2">
                                 <tr>
                                     <th class="text-center py-2 px-2">ลำดับ</th>
                                     <th class="text-center py-2 px-2">รหัสพนักงาน</th>
@@ -391,11 +392,13 @@ export default {
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="s in signInfo.signers" :key="s.order_approve" class="border-t"
+                                <!-- แถวที่ลงนามแล้วคงพื้นเขียวอ่อนไว้ เพราะเป็นข้อมูล ไม่ใช่การตกแต่ง
+                                     ผู้ลงนามคนถัดไปต้องกวาดตาเห็นได้ทันทีว่าใครลงนามไปแล้ว -->
+                                <tr v-for="s in signInfo.signers" :key="s.order_approve" class="border-t border-line"
                                     :class="s.signed ? 'bg-green-50' : ''">
                                     <td class="text-center py-2 px-2">
                                         {{ s.order_approve }}
-                                        <span class="block text-xs text-gray-500">{{ orderLabel(s.order_approve) }}</span>
+                                        <span class="block text-xs text-slate-500">{{ orderLabel(s.order_approve) }}</span>
                                     </td>
                                     <td class="text-center py-2 px-2 font-medium">{{ s.usercode || "-" }}</td>
                                     <td class="py-2 px-2 text-center">{{ s.name || "-" }}</td>
@@ -416,47 +419,51 @@ export default {
                     </div>
 
                     <!-- ถึงคิวของคนที่เปิดดูอยู่ -->
-                    <div v-if="signInfo.my_turn" class="mt-4 pt-3 border-t max-w-md space-y-2">
+                    <div v-if="signInfo.my_turn" class="mt-4 pt-3 border-t border-line max-w-md space-y-2">
                         <label v-if="needTorScore" class="block">
-                            <span class="text-sm text-gray-600">
+                            <span class="text-sm text-slate-600">
                                 คะแนน ตรอ. (0-{{ signInfo.tor_max }}) · ต้องกรอกก่อนลงนามปิดงาน
                             </span>
                             <input v-model="torScore" type="number" min="0" :max="signInfo.tor_max" step="0.01"
-                                class="mt-1 w-full border rounded px-3 py-2" placeholder="0 - 20" />
+                                class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15"
+                                placeholder="0 - 20" />
                         </label>
 
+                        <!-- ปุ่มทอง เป็นสีเดียวกับปุ่มลงนามในหน้ารายการ จะได้รู้ว่าเป็นงานเดียวกัน
+                             และไม่ชนกับสีเขียวที่ใช้บอกว่า "ลงนามแล้ว" ในตารางด้านบน -->
                         <button type="button" :disabled="saving" @click="sign"
-                            class="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded px-4 py-2 font-medium">
+                            class="w-full bg-gold hover:bg-gold-deep disabled:opacity-50 text-navy rounded-lg px-4 py-2 font-semibold transition-colors">
                             {{ signInfo.next_order === 3 ? "ลงนามปิดงาน" : "ลงนาม" }}
                         </button>
                     </div>
 
-                    <p v-else-if="signInfo.next_order" class="mt-4 text-sm text-gray-500">
+                    <p v-else-if="signInfo.next_order" class="mt-4 text-sm text-slate-500">
                         ขณะนี้รอผู้ลงนามคนที่ {{ signInfo.next_order }}
                     </p>
                     <p v-else class="mt-4 text-sm text-green-700 font-medium">ลงนามครบทุกคนแล้ว</p>
 
                     <!-- ตีกลับ: เฉพาะผู้ดูแลระบบ -->
-                    <div v-if="canReturn" class="mt-4 pt-3 border-t max-w-md">
+                    <div v-if="canReturn" class="mt-4 pt-3 border-t border-line max-w-md">
                         <button type="button" @click="showReturn = !showReturn"
                             class="text-sm text-red-700 hover:underline">
                             ตีกลับให้ผู้ตรวจแก้ไข
                         </button>
 
                         <div v-if="showReturn" class="mt-2 space-y-2">
-                            <textarea v-model="returnReason" rows="2" class="w-full border rounded px-3 py-2 text-sm"
+                            <textarea v-model="returnReason" rows="2"
+                                class="w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 text-sm focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15"
                                 placeholder="เหตุผลที่ตีกลับ (จำเป็น)"></textarea>
                             <button type="button" :disabled="saving" @click="sendBack"
-                                class="w-full bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
+                                class="w-full bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
                                 ยืนยันการตีกลับ
                             </button>
                         </div>
                     </div>
 
                     <!-- ประวัติการตีกลับ -->
-                    <div v-if="signInfo.returns.length" class="mt-4 pt-3 border-t">
-                        <p class="text-sm font-medium text-gray-700 mb-1">ประวัติการตีกลับ</p>
-                        <ul class="text-xs text-gray-600 space-y-1">
+                    <div v-if="signInfo.returns.length" class="mt-4 pt-3 border-t border-line">
+                        <p class="text-sm font-medium text-navy mb-1">ประวัติการตีกลับ</p>
+                        <ul class="text-xs text-slate-600 space-y-1">
                             <li v-for="r in signInfo.returns" :key="r.round_no">
                                 ครั้งที่ {{ r.round_no }} · {{ thaiDateTime(r.returned_at) }} ·
                                 {{ r.returned_by }} — {{ r.reason }}

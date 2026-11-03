@@ -44,6 +44,15 @@ export default {
         this.load();
     },
     methods: {
+        // สีของปุ่มแท็บ ใช้กฎเดียวกับปุ่มหมวดในหน้า SaveData เพื่อให้ทั้งเว็บเป็นภาษาเดียวกัน
+        // แท็บที่เลือกอยู่: พื้นกรมเข้ม ตัวอักษรทอง / แท็บอื่น: พื้นฟ้าอ่อน ตัวอักษรกรม
+        tabClass(key) {
+            const base = "px-3 py-2 rounded-lg text-sm md:text-base font-medium transition-colors ";
+            return this.activeTab === key
+                ? base + "bg-navy text-gold shadow-sm"
+                : base + "bg-blue-200 text-navy hover:bg-blue-300";
+        },
+
         async load() {
             this.loading = true;
             try {
@@ -93,22 +102,24 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-gray-100">
+    <div class="min-h-screen bg-mist">
         <div class="container mx-auto p-4">
-            <div class="bg-white shadow-md rounded my-6 p-4">
-                <h1 class="text-green-800 text-3xl font-bold mb-4">ลงนามผลการตรวจสภาพยานพาหนะ</h1>
+            <div class="bg-white border border-line rounded-xl shadow-sm my-6 overflow-hidden">
+                <div class="h-1"></div>
+                <div class="p-4">
+                <h1 class="text-navy text-3xl font-bold mb-4">ลงนามผลการตรวจสภาพยานพาหนะ</h1>
 
                 <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
 
                 <input v-model="searchKeyword" placeholder="ค้นหา (ทะเบียน, ยี่ห้อ, หน่วยงาน)"
-                    class="border text-center rounded py-2 px-4 mb-4 w-64" />
+                    class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 mb-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
                 <div class="flex flex-wrap gap-2 mb-4">
-                    <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key"
-                        class="bg-orange-300 text-white px-3 py-2 rounded text-sm md:text-base"
-                        :class="{ 'bg-orange-500': activeTab === tab.key }">
+                    <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key" :class="tabClass(tab.key)">
                         {{ tab.label }}
-                        <span v-if="tab.count" class="ml-1 bg-white text-orange-700 rounded-full px-2 text-xs">
+                        <!-- ป้ายจำนวนเป็นพื้นขาวตัวอักษรกรม ใช้ได้ทั้งบนพื้นกรมและพื้นฟ้าอ่อน
+                             จึงไม่ต้องสลับสีป้ายตามแท็บที่เลือก -->
+                        <span v-if="tab.count" class="ml-1 bg-white text-navy font-semibold rounded-full px-2 text-xs">
                             {{ tab.count }}
                         </span>
                     </button>
@@ -116,7 +127,7 @@ export default {
 
                 <div class="overflow-x-auto">
                     <table class="min-w-full bg-white">
-                        <thead class="bg-orange-300 text-white">
+                        <thead class="bg-blue-200 text-navy border-b-2">
                             <tr>
                                 <th class="text-center py-2">ลำดับ</th>
                                 <th class="text-center py-2">ทะเบียน</th>
@@ -132,19 +143,19 @@ export default {
 
                         <tbody>
                             <tr v-if="loading">
-                                <td colspan="9" class="text-center py-4 text-gray-500">กำลังโหลดข้อมูล...</td>
+                                <td colspan="9" class="text-center py-4 text-slate-500">กำลังโหลดข้อมูล...</td>
                             </tr>
 
                             <tr v-else-if="filteredItems.length === 0">
-                                <td colspan="9" class="text-center py-4 text-gray-500">ไม่มีรายการในกลุ่มนี้</td>
+                                <td colspan="9" class="text-center py-4 text-slate-500">ไม่มีรายการในกลุ่มนี้</td>
                             </tr>
 
                             <tr v-else v-for="(item, index) in filteredItems" :key="item.inspection_id"
-                                class="even:bg-gray-100">
+                                class="even:bg-mist/40 hover:bg-mist transition-colors">
                                 <td class="text-center py-2">{{ index + 1 }}</td>
                                 <td class="text-center py-2">
                                     {{ item.vehicle?.plate_no || "-" }}
-                                    <span class="text-gray-500 text-sm">{{ item.vehicle?.plate_province }}</span>
+                                    <span class="text-slate-500 text-sm">{{ item.vehicle?.plate_province }}</span>
                                 </td>
                                 <td class="text-center py-2">
                                     {{ [item.vehicle?.brand, item.vehicle?.model].filter(Boolean).join(" ") || "-" }}
@@ -160,14 +171,19 @@ export default {
                                 <td class="text-center py-2">{{ item.status_name || "-" }}</td>
                                 <td class="text-center py-2 text-sm">{{ orderLabel(item.my_order) }}</td>
                                 <td class="text-center py-2">
-                                    <button @click="openSign(item)" class="px-4 py-2 rounded-lg text-white"
-                                        :class="item.is_my_turn ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-400 hover:bg-gray-500'">
+                                    <!-- ปุ่มทองคือปุ่มลงมือทำ ใช้สีเดียวกับปุ่มในตารางหน้าอื่น
+                                         ส่วนรายการที่ยังไม่ถึงคิวเป็นปุ่มโปร่ง เพื่อบอกว่ากดได้แต่ไม่ใช่งานของเราตอนนี้ -->
+                                    <button @click="openSign(item)"
+                                        class="px-4 py-2 rounded-lg transition-colors whitespace-nowrap" :class="item.is_my_turn
+                                            ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
+                                            : 'bg-white border border-line text-navy hover:bg-mist font-medium'">
                                         {{ item.is_my_turn ? "ลงนาม" : "ดูรายละเอียด" }}
                                     </button>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
+                </div>
                 </div>
             </div>
         </div>

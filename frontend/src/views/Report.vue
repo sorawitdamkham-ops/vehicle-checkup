@@ -268,48 +268,54 @@ export default {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-100">
+  <div class="min-h-screen bg-mist">
     <div class="container mx-auto p-4">
-      <div class="bg-white shadow-md rounded my-6 p-4 relative">
+      <div class="bg-white border border-line rounded-xl shadow-sm my-6 relative overflow-hidden">
+        <div class="h-1"></div>
+        <div class="p-4">
         <div class="flex justify-end items-center mb-4">
-          <h2 class="text-xl font-semibold mr-2">เลือกปี</h2>
+          <h2 class="text-xl font-semibold text-navy mr-2">เลือกปี</h2>
 
-          <select v-model="selectedYear" class="border p-2 rounded">
+          <select v-model="selectedYear"
+            class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
             <option v-for="year in years" :key="year" :value="year">
               {{ year }}
             </option>
           </select>
         </div>
 
-        <h1 class="text-green-800 text-3xl font-bold mb-4">
+        <h1 class="text-navy text-3xl font-bold mb-4">
           รายงานผลการตรวจสภาพยานพาหนะ ปี {{ selectedYear }}
         </h1>
 
         <!-- ออกรายงานรวมเป็นไฟล์ Excel ปุ่มเดียวสำหรับทั้งปี ไม่ใช่ปุ่มรายแถว -->
-        <div class="border border-gray-300 rounded-lg p-4 mb-6 bg-gray-50">
+        <div class="border border-line rounded-lg p-4 mb-6 bg-mist">
           <div class="flex items-center gap-2 mb-1">
-            <h2 class="font-semibold text-lg">ออกรายงานผลตรวจสภาพ (Excel)</h2>
+            <h2 class="font-semibold text-lg text-navy">ออกรายงานผลตรวจสภาพ (Excel)</h2>
           </div>
-          <p class="text-sm text-gray-500 mb-4">
+          <p class="text-sm text-slate-500 mb-4">
             นับเฉพาะรอบตรวจที่ลงนามครบและปิดงานแล้ว ปีที่ออกใช้ปีที่เลือกไว้ด้านบน
           </p>
 
+          <!-- กล่องนี้พื้นเป็นสี mist แล้ว ช่องกรอกข้างในจึงเป็นพื้นขาว
+               (กลับกับหน้าอื่นที่พื้นการ์ดเป็นขาวแล้วช่องกรอกเป็น mist)
+               เพื่อให้ช่องที่กรอกได้เด่นออกมาจากพื้นกล่องเสมอ -->
           <div class="flex flex-wrap items-end justify-center gap-4">
             <div>
-              <label class="block text-sm text-gray-600 mb-1">ปี</label>
+              <label class="block text-sm text-slate-600 mb-1">ปี</label>
               <input
                 :value="selectedYear || '-'"
                 type="text"
                 readonly
-                class="border border-gray-300 rounded px-3 py-2 w-24 bg-gray-100 text-center"
+                class="border border-line rounded-lg px-3 py-2 w-24 bg-gray-100 text-slate-600 text-center"
               />
             </div>
 
             <div>
-              <label class="block text-sm text-gray-600 mb-1">ฝ่าย</label>
+              <label class="block text-sm text-slate-600 mb-1">ฝ่าย</label>
               <select
                 v-model="exportOrgid"
-                class="border border-gray-300 rounded px-3 py-2 min-w-[240px]"
+                class="bg-white border border-line text-navy rounded-lg px-3 py-2 min-w-[240px] focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
               >
                 <option value="">ทุกฝ่าย</option>
                 <option v-for="org in orgs" :key="org.costctr" :value="org.costctr">
@@ -319,10 +325,10 @@ export default {
             </div>
 
             <div>
-              <label class="block text-sm text-gray-600 mb-1">ผลการตรวจ</label>
+              <label class="block text-sm text-slate-600 mb-1">ผลการตรวจ</label>
               <select
                 v-model="exportVerdict"
-                class="border border-gray-300 rounded px-3 py-2 min-w-[150px]"
+                class="bg-white border border-line text-navy rounded-lg px-3 py-2 min-w-[150px] focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
               >
                 <option value="">ทั้งหมด</option>
                 <option value="pass">ผ่านเกณฑ์</option>
@@ -330,10 +336,12 @@ export default {
               </select>
             </div>
 
+            <!-- ปุ่มนี้คงสีเขียวไว้ ไม่เปลี่ยนเป็นสีธีม เพราะเขียวคือสีที่คนจำว่าเป็น Excel
+                 ปรับแค่มุมโค้งกับ transition ให้เข้าชุดกับปุ่มอื่นในเว็บ -->
             <button
               type="button"
               :disabled="exporting || !selectedYear"
-              class="bg-green-700 hover:bg-green-800 disabled:bg-gray-400 text-white font-semibold px-5 py-2 rounded"
+              class="bg-green-700 hover:bg-green-800 disabled:bg-gray-400 text-white font-semibold px-5 py-2 rounded-lg transition-colors"
               @click="exportExcel"
             >
               {{ exporting ? "กำลังสร้างไฟล์..." : "ดาวน์โหลดรายงาน Excel" }}
@@ -350,13 +358,13 @@ export default {
             v-model="searchmachines"
             type="text"
             placeholder="ค้นหายานพาหนะ"
-            class="border rounded text-center py-2 px-4 mb-4"
+            class="bg-mist border border-line text-navy rounded-lg text-center py-2 px-4 mb-4 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
           />
         </div>
 
         <div class="overflow-x-auto">
           <table class="min-w-[1000px] w-full bg-white">
-            <thead class="bg-orange-300 text-white">
+            <thead class="bg-blue-200 text-navy border-b-2">
               <tr>
                 <th class="text-center py-2">ลำดับ</th>
                 <th class="text-center py-2">หมายเลขยานพาหนะ</th>
@@ -369,12 +377,12 @@ export default {
 
             <tbody>
               <tr v-if="loading">
-                <td colspan="6" class="text-center py-4 text-gray-500">
+                <td colspan="6" class="text-center py-4 text-slate-500">
                   กำลังโหลดข้อมูล...
                 </td>
               </tr>
               <tr v-else-if="filteredMachines.length === 0">
-                <td colspan="6" class="text-center py-4 text-gray-500">
+                <td colspan="6" class="text-center py-4 text-slate-500">
                   ไม่พบข้อมูล
                 </td>
               </tr>
@@ -383,7 +391,7 @@ export default {
                 v-for="(item, index) in filteredMachines"
                 v-else
                 :key="item.id"
-                class="even:bg-gray-100"
+                class="even:bg-mist/40 hover:bg-mist transition-colors"
               >
                 <td class="text-center py-2">
                   {{ index + 1 }}
@@ -410,6 +418,7 @@ export default {
                     v-if="canGeneratePdf(item)"
                     type="button"
                     title="ออกใบรายงานผล (PDF)"
+                    class="text-navy hover:text-gold transition-colors"
                     @click="handleGeneratePdf(item.inspections[0].inspection_id)"
                   >
                     <svg
@@ -428,11 +437,12 @@ export default {
                     </svg>
                   </button>
 
-                  <span v-else>-</span>
+                  <span v-else class="text-slate-400">-</span>
                 </td>
               </tr>
             </tbody>
           </table>
+        </div>
         </div>
       </div>
     </div>
