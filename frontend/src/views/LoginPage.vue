@@ -258,7 +258,7 @@ export default {
       <!-- จังหวะ 1: ขอ OTP -->
       <form v-if="fpStep === 'ask'" @submit.prevent="requestOtp" class="login-form">
         <div class="form-group">
-          <label for="fpUsercode">รหัสพนักงาน</label>
+          <label for="fpUsercode" class="text-left">รหัสพนักงาน</label>
           <input id="fpUsercode" v-model="fpForm.usercode" type="text" required
             autocomplete="username" placeholder="กรอกรหัสพนักงาน" />
         </div>
@@ -373,13 +373,13 @@ export default {
 
       <form @submit.prevent="handleLogin" class="login-form">
         <div class="form-group">
-          <label for="usercode">รหัสผู้ใช้</label>
+          <label for="usercode" class="text-left">รหัสพนักงาน</label>
           <input id="usercode" v-model="form.usercode" type="text" required autocomplete="username"
-            placeholder="กรอกรหัสผู้ใช้" />
+            placeholder="กรอกรหัสพนักงาน" />
         </div>
 
         <div class="form-group">
-          <label for="password">รหัสผ่าน</label>
+          <label for="password" class="text-left">รหัสผ่าน</label>
           <input id="password" v-model="form.password" type="password" required autocomplete="current-password"
             placeholder="กรอกรหัสผ่าน" />
         </div>
@@ -400,76 +400,158 @@ export default {
 
 
 <style scoped>
+/* ── จานสี ──
+   ทุกค่าดูดมาจากพิกเซลจริงในรูปพื้นหลัง ไม่ได้เลือกเอง
+   เพื่อให้กล่องล็อกอินกับภาพเป็นชุดเดียวกัน ไม่ใช่ของสองชิ้นมาวางคู่กัน
+
+   ของเดิมใช้ #2d6a9f เป็นสีปุ่มและลิงก์ ซึ่งเป็นฟ้าอมเทาที่ไม่มีอยู่ในรูปเลย
+   จึงดูหลุดธีม ส่วนสีทองของมาสคอตก็ไม่ถูกหยิบมาใช้เลยสักที่ */
+:root,
 .login-wrapper {
+  --navy: #0b2a5b;        /* ตัวอักษรหัวเรื่องในรูป */
+  --navy-deep: #081f44;   /* เข้มขึ้นสำหรับสถานะ hover */
+  --gold: #f5b700;        /* กล่องไอคอนและมาสคอต */
+  --mist: #eef3fa;        /* พื้นฟ้าอ่อนด้านบนของรูป */
+  --line: #d4deeb;        /* พื้นฟ้าอ่อนด้านล่าง ใช้เป็นเส้นขอบ */
+}
+
+/* ── พื้นหลังหน้าล็อกอิน ──
+   รูปอยู่ใน src/assets ไม่ใช่ public/ เพื่อให้ webpack เป็นคนสร้าง URL ให้
+   ซึ่งจะเติม publicPath (/checkupapp/) ให้เองโดยอัตโนมัติ
+   ถ้าวางไว้ใน public/ แล้วเขียน path ตรง ๆ จะได้ 404 เพราะลืม BASE_URL
+   (เคยเกิดมาแล้วกับไฟล์แบบฟอร์ม PDF)
+
+   องค์ประกอบในรูป: หัวเรื่องกับมาสคอตอยู่ซ้าย รถอยู่กลาง
+   ส่วนฝั่งขวาราว 1 ใน 3 ทำเป็นพื้นขาวไว้สำหรับวางกล่องล็อกอินโดยเฉพาะ
+   จึงดันกล่องไปทางขวาบนจอกว้าง ให้ลงล็อกกับพื้นที่ว่างที่เตรียมไว้ */
+.login-wrapper {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #1e3a5f 0%, #2d6a9f 100%);
   padding: 1rem;
+  /* สีพื้นใกล้เคียงกับพื้นรูป กันจอวาบตอนรูปยังโหลดไม่เสร็จ */
+  background-color: #eaeff8;
+  background-image: url("~@/assets/background_login.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* จอกว้าง: วางกล่องชิดขวา เว้นระยะจากขอบด้วยหน่วย vw
+   เพื่อให้ระยะขยับตามความกว้างจอ ไม่ไปทับรถเมื่อจอแคบลง */
+@media (min-width: 1024px) {
+  .login-wrapper {
+    justify-content: flex-end;
+    padding-right: 7vw;
+  }
+}
+
+/* จอแคบ: background-size: cover จะซูมรูปจนเห็นแค่เสี้ยวกลางภาพ
+   องค์ประกอบดูไม่รู้เรื่องอยู่แล้ว จึงใส่ฝ้าขาวทับให้ฟอร์มอ่านชัด
+   แล้วถือว่ารูปเป็นพื้นผิวเฉย ๆ ไม่ใช่ภาพที่ต้องมองเห็นรายละเอียด */
+@media (max-width: 1023px) {
+  .login-wrapper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.78);
+  }
 }
 
 .login-card {
+  /* z-index ให้ลอยเหนือฝ้าขาวของจอแคบ */
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
-  padding: 2.5rem 2rem;
+  /* มุมโค้งเท่ากล่องไอคอนในรูป ให้รูปทรงเป็นภาษาเดียวกัน */
+  border-radius: 1em;
+  border: 1px solid var(--line);
+  /* เงาอมน้ำเงินแทนเงาสีเทา เพื่อให้เข้ากับโทนฟ้าของภาพ */
+  box-shadow: 0 18px 40px rgba(11, 42, 91, 0.1);
+  padding: 2.25em 2em 2em;
   width: 100%;
-  max-width: 400px;
+  max-width: 25em;
+
+  /* ── ปุ่มปรับขนาดทั้งกล่อง ──
+     ค่านี้เป็นขนาดฐานของกล่อง และทุกระยะข้างในใช้หน่วย em ซึ่งอิงจากค่านี้
+     เปลี่ยนเลขตัวเดียวแล้วกล่อง ตัวอักษร ช่องกรอก ปุ่ม และระยะห่าง
+     จะใหญ่หรือเล็กลงพร้อมกันทั้งหมดตามสัดส่วนเดิม
+     1rem = ขนาดเดิม | 1.1rem = ใหญ่ขึ้น 10% */
+  font-size: 1.1rem;
+}
+
+/* แถบทองบางบนหัวกล่อง เป็นจุดเดียวที่ใช้สีทอง
+   ดึงสีมาสคอตเข้ามาผูกกับกล่องโดยไม่ต้องใส่สีทองเป็นพื้นที่ใหญ่
+   ซึ่งจะแย่งความเด่นกับภาพ */
+.login-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--gold);
 }
 
 .login-header {
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: 2em;
 }
 
 .login-header h1 {
-  font-size: 1.35rem;
-  color: #1e3a5f;
-  margin: 0 0 0.25rem;
+  font-size: 1.35em;
+  color: var(--navy);
+  margin: 0 0 0.25em;
 }
 
 .login-subtitle {
-  color: #666;
-  font-size: 0.95rem;
+  color: #5b6b85;
+  font-size: 0.95em;
   margin: 0;
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.1em;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.3em;
 }
 
 .form-group label {
-  font-size: 0.85rem;
+  font-size: 0.85em;
   font-weight: 600;
-  color: #333;
+  color: var(--navy);
 }
 
 .form-group input {
-  padding: 0.65rem 0.75rem;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  transition: border-color 0.2s;
+  padding: 0.65em 0.75em;
+  /* ช่องกรอกใช้พื้นฟ้าอ่อนกับเส้นขอบสีเดียวกับพื้นหลังของภาพ
+     แทนเทากลาง ๆ ที่ไม่ได้มาจากไหน */
+  background: var(--mist);
+  border: 1px solid var(--line);
+  border-radius: 0.5em;
+  font-size: 0.95em;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
 .form-group input:focus {
   outline: none;
-  border-color: #2d6a9f;
-  box-shadow: 0 0 0 2px rgba(45, 106, 159, 0.15);
+  background: #fff;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(11, 42, 91, 0.12);
 }
 
 .error-msg {
   color: #d32f2f;
-  font-size: 0.85rem;
+  font-size: 0.85em;
   margin: 0;
   text-align: center;
 }
@@ -479,16 +561,16 @@ export default {
   color: #1b5e20;
   background: #edf7ed;
   border: 1px solid #c8e6c9;
-  border-radius: 6px;
-  padding: 0.6rem 0.75rem;
-  font-size: 0.85rem;
+  border-radius: 0.4em;
+  padding: 0.6em 0.75em;
+  font-size: 0.85em;
   margin: 0;
   line-height: 1.5;
 }
 
 .hint-msg {
   color: #555;
-  font-size: 0.85rem;
+  font-size: 0.85em;
   margin: 0;
   text-align: center;
 }
@@ -496,23 +578,23 @@ export default {
 /* ช่อง OTP ตัวโตและห่าง อ่านง่ายตอนพิมพ์ตาม */
 .otp-input {
   text-align: center;
-  letter-spacing: 0.6rem;
-  font-size: 1.4rem;
+  letter-spacing: 0.6em;
+  font-size: 1.4em;
   font-weight: 600;
 }
 
 .btn-link {
   background: none;
   border: none;
-  color: #2d6a9f;
-  font-size: 0.85rem;
+  color: var(--navy);
+  font-size: 0.85em;
   cursor: pointer;
-  padding: 0.35rem;
+  padding: 0.35em;
   text-decoration: underline;
 }
 
 .btn-link:hover:not(:disabled) {
-  color: #1e4f7a;
+  color: var(--navy-deep);
 }
 
 .btn-link:disabled {
@@ -522,20 +604,20 @@ export default {
 }
 
 .btn-login {
-  padding: 0.7rem;
-  background: #2d6a9f;
+  padding: 0.75em;
+  background: var(--navy);
   color: #fff;
   border: none;
-  border-radius: 6px;
-  font-size: 1rem;
+  border-radius: 0.5em;
+  font-size: 1em;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s;
-  margin-top: 0.5rem;
+  margin-top: 0.5em;
 }
 
 .btn-login:hover:not(:disabled) {
-  background: #1e4f7a;
+  background: var(--navy-deep);
 }
 
 .btn-login:disabled {
