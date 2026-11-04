@@ -15,7 +15,6 @@ const { BASE, PORT, frontendBaseUrl } = require("./config/env");
 // Import routes
 const authRoutes = require("./routes/authRoutes");
 const chkOrganizeRoutes = require("./routes/organizeRoutes");
-const machineRoutes = require("./routes/machineRoutes");
 const planRoutes = require("./routes/planRoutes");
 const inspectionRoute = require("./routes/inspectionRoutes");
 const vehicleCheckupRoutes = require("./routes/vehicleCheckupRoutes");
@@ -72,7 +71,6 @@ app.use(BASE, userManageRoutes);
 app.use(BASE, reportRoutes);
 app.use(BASE, importRoutes);
 app.use(BASE, chkOrganizeRoutes);
-app.use(BASE, machineRoutes);
 app.use(BASE, planRoutes);
 app.use(BASE, inspectionRoute);
 

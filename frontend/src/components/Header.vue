@@ -110,12 +110,6 @@ export default {
       }
     },
   },
-
-  // watch: {
-  //   userRole(newRole) {
-  //     console.log("Role changed:", newRole);
-  //   },
-  // },
 };
 </script>
 

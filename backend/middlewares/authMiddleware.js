@@ -10,7 +10,7 @@ const isYearExpired = (sessionUser) =>
   sessionUser.year_checked !== currentAccessYear();
 
 // ── requireAuth ──────────────────────────────────────────
-// ตรวจว่ามี session.user หรือไม่ (แทน passport isAuthenticated)
+// ตรวจว่ามี session.user หรือไม่
 const requireAuth = (req, res, next) => {
   if (req.session && req.session.user) {
     if (isYearExpired(req.session.user)) {
@@ -66,11 +66,8 @@ const blockIfMustChangePassword = (req, res, next) => {
 };
 
 module.exports = {
-  requireAuth,          // แทน authMiddleware เดิม
+  requireAuth,
   isYearExpired,
   requireRole,
   blockIfMustChangePassword,
-
-  // alias เพื่อ backward-compatible กับโค้ดเดิมที่ require { authMiddleware }
-  authMiddleware: requireAuth,
 };

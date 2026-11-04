@@ -58,13 +58,9 @@ ChkInspection.hasMany(ChkInspectionReturn, { foreignKey: "inspection_id", as: "r
 ChkInspection.hasMany(InspectionFile, { foreignKey: "inspection_id", as: "files" });
 
 inspectiondetails.belongsTo(InspectionItem, { foreignKey: "item_id", as: "items" });
-// เดิม controller (findscore) เรียก alias นี้ แต่ไม่เคยประกาศไว้ จึงพัง ตอนนี้ประกาศแล้ว
-inspectiondetails.belongsTo(ChkInspection, { foreignKey: "inspection_id", as: "SummaryScore" });
 inspectiondetails.hasMany(inspecsubdetails, { foreignKey: "detail_id", as: "answers" });
 inspecsubdetails.belongsTo(inspectiondetails, { foreignKey: "detail_id", as: "detail" });
 
-// คงของเดิมไว้ตามที่ findsubitem ใช้ (join ด้วย subitem_id ทั้งสองฝั่ง แล้วกรอง detail_id ใน controller)
-InspectionSubItem.belongsTo(inspecsubdetails, { foreignKey: "subitem_id", targetKey: "subitem_id", as: "subitems" });
 InspectionItem.hasMany(InspectionSubItem, { foreignKey: "item_id", as: "subitemList" });
 
 // ---------- ผู้ลงนาม / ตีกลับ ----------

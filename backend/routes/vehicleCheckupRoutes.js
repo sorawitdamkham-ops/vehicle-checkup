@@ -5,7 +5,6 @@ const router = express.Router();
 const vehicleController = require("../controllers/vehicleController");
 const vehicleManageController = require("../controllers/vehicleManageController");
 const { requireRole } = require("../middlewares/authMiddleware");
-const templateController = require("../controllers/templateController");
 const scoringController = require("../controllers/scoringController");
 const vehicleInspectionController = require("../controllers/vehicleInspectionController");
 const vehicleSignController = require("../controllers/vehicleSignController");
@@ -96,7 +95,6 @@ function handleKindUpload(req, res, next) {
   return handler(req, res, next);
 }
 
-router.get("/vehicles", vehicleController.list);
 router.get("/vehicles/available", vehicleController.listAvailable);
 
 // ── จัดการข้อมูลยานพาหนะ (เฉพาะผู้ดูแลระบบ) ──────────────
@@ -110,7 +108,6 @@ router.get("/vehicles/manage/:vehicle_id", onlySuperadmin, vehicleManageControll
 router.post("/vehicles/manage", onlySuperadmin, vehicleManageController.create);
 router.put("/vehicles/manage/:vehicle_id", onlySuperadmin, vehicleManageController.update);
 router.put("/vehicles/updateform/:vehicleId", vehicleController.updateForm);
-router.get("/templates/:formId", templateController.getByFormId);
 router.post("/scoring/preview", scoringController.preview);
 
 // รายการที่ผู้ใช้คนนี้ต้องลงนาม

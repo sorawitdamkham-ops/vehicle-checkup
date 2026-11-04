@@ -58,18 +58,14 @@ async function main() {
             ],
         })
     );
-    await check("detail -> items, SummaryScore, answers", () =>
+    await check("detail -> items, answers", () =>
         m.inspectiondetails.findAll({
             limit: 1,
             include: [
                 { model: m.InspectionItem, as: "items" },
-                { model: m.ChkInspection, as: "SummaryScore" },
                 { model: m.inspecsubdetails, as: "answers" },
             ],
         })
-    );
-    await check("subitem -> subitems (ของเดิมที่ findsubitem ใช้)", () =>
-        m.InspectionSubItem.findAll({ limit: 1, include: [{ model: m.inspecsubdetails, as: "subitems" }] })
     );
     await check("user -> organization(ฝ่าย), unit(แผนก), accessYears", () =>
         m.ChkUser.findAll({

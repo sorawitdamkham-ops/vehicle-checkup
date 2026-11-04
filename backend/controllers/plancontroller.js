@@ -10,47 +10,6 @@ const { Op } = require("sequelize");
 const STATUS_WAITING = 1; // รอตรวจ
 const STATUS_INSPECTING = 2; // กำลังตรวจ
 
-exports.findAll = async (req, res) => {
-  try {
-    const chkplan = await Chkplan.findAll({
-      attributes: [
-        "year",
-        "orgid",
-        [Sequelize.fn("COUNT", Sequelize.col("vehicle_id")), "vehicleCount"],
-      ],
-      group: ["year", "orgid"],
-      order: [
-        ["year", "ASC"],
-        ["orgid", "ASC"],
-      ],
-    });
-
-    const yearlySums = await Chkplan.findAll({
-      attributes: [
-        "year",
-        [
-          Sequelize.fn("COUNT", Sequelize.col("vehicle_id")),
-          "totalVehicleCount",
-        ],
-      ],
-      group: ["year"],
-      order: [["year", "ASC"]],
-    });
-
-    const combinedResults = chkplan.map((item) => {
-      const yearSum = yearlySums.find((sum) => sum.year === item.year);
-      return {
-        ...item.toJSON(),
-        totalVehicleCount: yearSum ? yearSum.dataValues.totalVehicleCount : 0,
-      };
-    });
-
-    res.status(200).json(combinedResults);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-};
-
 exports.findform = async (req, res) => {
   try {
     const forms = await ChkForm.findAll({
@@ -72,81 +31,6 @@ exports.getDistinctYears = async (req, res) => {
     res.status(200).json(years);
   } catch (error) {
     res.status(500).json({ error: error.message });
-  }
-};
-
-exports.findById = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const idArray = id
-      .split(",")
-      .map(Number)
-      .filter((item) => !Number.isNaN(item));
-
-    if (idArray.length === 0) {
-      return res.status(400).json({ message: "Invalid plan id" });
-    }
-
-    const item = await Chkplan.findAll({
-      where: {
-        id: {
-          [Op.in]: idArray,
-        },
-      },
-      include: [
-        {
-          model: ChkOrganize,
-          as: "organization",
-          attributes: ["costctr", "name"],
-        },
-        {
-          model: ChkInspection,
-          as: "inspections",
-          attributes: [
-            "inspection_id",
-            "plan_id",
-            "inspection_date",
-            "summary_score",
-            "summary_result",
-            "currentresult",
-          ],
-        },
-        {
-          model: ChkVehicle,
-          as: "detail",
-          attributes: ["brand", "model", "orgid"],
-          include: [
-            {
-              model: ChkForm,
-              as: "form",
-              attributes: ["id", "form_title"],
-            },
-          ],
-        },
-      ],
-      attributes: [
-        "id",
-        "year",
-        "orgid",
-        "vehicle_id",
-        "create",
-        "update",
-        "statusid",
-      ],
-      order: [["vehicle_id", "ASC"]],
-    });
-
-    if (item.length > 0) {
-      return res.status(200).json(item);
-    }
-
-    return res.status(404).json({
-      message: "No items found with these IDs",
-    });
-  } catch (error) {
-    console.error("findById error:", error);
-    return res.status(500).json({ error: error.message });
   }
 };
 
@@ -359,52 +243,6 @@ exports.findmachine = async (req, res) => {
         "update",
         "statusid",
       ],
-      order: [["vehicle_id", "ASC"]],
-    });
-
-    res.status(200).json(vehicles);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-};
-
-exports.findmachineorg = async (req, res) => {
-  try {
-    const { orgid } = req.params;
-
-    const vehicles = await Chkplan.findAll({
-      include: [
-        {
-          model: ChkStatus,
-          as: "status",
-          attributes: ["status"],
-        },
-        {
-          model: ChkOrganize,
-          as: "organization",
-          attributes: ["costctr", "name"],
-        },
-        {
-          model: ChkInspection,
-          as: "inspections",
-          attributes: ["inspection_id", "plan_id", "inspection_date"],
-        },
-        {
-          model: ChkVehicle,
-          as: "detail",
-          attributes: ["plate_no", "brand", "model"],
-        },
-      ],
-      attributes: [
-        "id",
-        "year",
-        "orgid",
-        "vehicle_id",
-        "create",
-        "update",
-        "statusid",
-      ],
-      where: orgid ? { orgid } : {},
       order: [["vehicle_id", "ASC"]],
     });
 
