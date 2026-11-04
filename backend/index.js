@@ -18,7 +18,6 @@ const chkOrganizeRoutes = require("./routes/organizeRoutes");
 const machineRoutes = require("./routes/machineRoutes");
 const planRoutes = require("./routes/planRoutes");
 const inspectionRoute = require("./routes/inspectionRoutes");
-const inspectionFileRoutes = require("./routes/inspectionFileRoutes");
 const vehicleCheckupRoutes = require("./routes/vehicleCheckupRoutes");
 const userManageRoutes = require("./routes/userManageRoutes");
 const reportRoutes = require("./routes/reportRoutes");
@@ -76,7 +75,6 @@ app.use(BASE, chkOrganizeRoutes);
 app.use(BASE, machineRoutes);
 app.use(BASE, planRoutes);
 app.use(BASE, inspectionRoute);
-app.use(BASE, inspectionFileRoutes);
 
 // Uploads
 app.use(`${BASE}/uploads`, express.static(path.join(__dirname, "uploads")));

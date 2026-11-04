@@ -7,6 +7,9 @@ const ChkForm = require("../models/chk_forms.js");
 const { Sequelize } = require("sequelize");
 const { Op } = require("sequelize");
 
+const STATUS_WAITING = 1; // รอตรวจ
+const STATUS_INSPECTING = 2; // กำลังตรวจ
+
 exports.findAll = async (req, res) => {
   try {
     const chkplan = await Chkplan.findAll({
@@ -426,19 +429,18 @@ exports.updatestatus = async (req, res) => {
       return res.status(404).json({ error: "Record not found" });
     }
 
-    const currentStatus = record.statusid || 0;
-
-    let finalStatus;
-
-    if (requestedStatus === currentStatus + 1) {
-      finalStatus = requestedStatus;
-    } else if (requestedStatus > currentStatus + 1) {
+    // เส้นนี้เปลี่ยนสถานะได้แค่ตอนกด "เริ่มตรวจ" (รอตรวจ -> กำลังตรวจ) เท่านั้น
+    // สถานะหลังจากนี้ต้องผ่านการส่งผลตรวจและการลงนาม ซึ่งมีด่านตรวจของตัวเอง
+    // ถ้าเปิดให้เดินทีละขั้นได้ จะยิงซ้ำจนถึง "เสร็จสิ้น" โดยไม่มีใครลงนามได้
+    if (Number(requestedStatus) !== STATUS_INSPECTING) {
       return res.status(400).json({
-        error: "Cannot skip status steps",
+        error: "Status can only be changed to inspecting here",
       });
-    } else {
-      finalStatus = currentStatus;
     }
+
+    // แผนที่เริ่มตรวจไปแล้วไม่ต้องทำอะไร ให้กดซ้ำได้โดยสถานะไม่ถอยหลัง
+    const finalStatus =
+      record.statusid === STATUS_WAITING ? STATUS_INSPECTING : record.statusid;
 
     record.statusid = finalStatus;
     await record.save();

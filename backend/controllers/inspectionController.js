@@ -9,10 +9,6 @@ const inspections = require("../models/chk_inspection.js");
 const inspector = require("../models/chk_inspector.js");
 const inspectionsubdetail = require("../models/chk_inspecsubdetail");
 
-const getAuthenticatedUsername = (req) => {
-  return req.user ? req.user.username : "Unknown Inspector";
-};
-
 // GET /inspection/item/:form_id - ดึงหมวดการตรวจ (items) ของแบบฟอร์มนั้น
 // สคีมาใหม่ chk_inspectionitems ผูกกับ form_id (คอลัมน์ machinetype_id เดิมถูกตัดออกแล้ว)
 exports.findBytype = async (req, res) => {
@@ -180,7 +176,7 @@ exports.createInspection = async (req, res) => {
       plan_id,
       inspection_date: new Date(),
       summary_score: 0,
-      update_by: getAuthenticatedUsername(req),
+      update_by: req.user.usercode || req.user.name || null,
     });
 
     res.status(201).json({

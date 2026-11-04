@@ -187,8 +187,10 @@
 
                   <!-- ปุ่มรอง เป็นการเปิดดูเฉย ๆ ไม่ใช่สิ่งที่อยากให้กดก่อน
                        จึงทำเป็นปุ่มโปร่งให้ถอยไปอยู่หลังปุ่มเริ่มตรวจ -->
-                  <button @click="viewHistory(item.vehicle_id)"
-                    class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium px-4 py-2 ml-2 rounded-lg text-center transition-colors">
+                  <!-- ปิดไว้ก่อนจนกว่าจะทำฟีเจอร์ประวัติการตรวจ เพราะหน้าเดิมเป็นของระบบเครื่องจักรกล
+                       เปิดแล้วจะได้ลิงก์ที่ใช้งานไม่ได้ -->
+                  <button disabled title="ยังไม่เปิดใช้งาน"
+                    class="inline-block bg-white border border-line text-navy font-medium px-4 py-2 ml-2 rounded-lg text-center opacity-50 cursor-not-allowed">
                     ประวัติการตรวจ
                   </button>
                 </td>

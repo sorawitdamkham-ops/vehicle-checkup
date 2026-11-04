@@ -67,7 +67,7 @@ export default {
 
       return this.machines
         .filter((item) => {
-          const machineid = item.machineid ? item.machineid.toLowerCase() : "";
+          const plateNo = item.detail?.plate_no?.toLowerCase() || "";
 
           const orgName =
             item.organization?.name?.toLowerCase() ||
@@ -75,7 +75,7 @@ export default {
             "";
 
           const matchedSearch =
-            machineid.includes(searchQuery) || orgName.includes(searchQuery);
+            plateNo.includes(searchQuery) || orgName.includes(searchQuery);
 
             // แสดงเฉพาะรายการที่สถานะ "หน่วยงานลงนาม" และ "เสร็จสิ้น" เท่านั้น
           return (
@@ -84,10 +84,10 @@ export default {
           );
         })
         .sort((a, b) => {
-          const machineA = a.machineid || "";
-          const machineB = b.machineid || "";
+          const plateA = a.detail?.plate_no || "";
+          const plateB = b.detail?.plate_no || "";
 
-          return machineA.localeCompare(machineB, "th", {
+          return plateA.localeCompare(plateB, "th", {
             numeric: true,
           });
         });
@@ -398,7 +398,7 @@ export default {
                 </td>
 
                 <td class="text-center py-2">
-                  {{ item.machineid || "-" }}
+                  {{ item.detail?.plate_no || "-" }}
                 </td>
 
                 <td class="text-center py-2">

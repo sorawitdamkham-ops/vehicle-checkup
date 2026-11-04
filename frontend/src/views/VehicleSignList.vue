@@ -176,7 +176,7 @@ export default {
                                     <button @click="openSign(item)"
                                         class="px-4 py-2 rounded-lg transition-colors whitespace-nowrap" :class="item.is_my_turn
                                             ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
-                                            : 'bg-white border border-line text-navy hover:bg-mist font-medium'">
+                                            : 'bg-gold hover:bg-gold-deep text-navy font-medium'">
                                         {{ item.is_my_turn ? "ลงนาม" : "ดูรายละเอียด" }}
                                     </button>
                                 </td>
