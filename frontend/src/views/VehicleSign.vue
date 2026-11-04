@@ -237,7 +237,6 @@ export default {
             this.$router.push({
                 name: "VehicleScoring",
                 query: {
-                    vehicleId: this.vehicle.vehicle_id,
                     inspectionid: this.inspectionId,
                     year: this.$route.query.year,
                 },

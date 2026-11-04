@@ -146,10 +146,7 @@
                   <div class="flex justify-center items-center">
                     <button style="margin-right: 10px" class="text-navy hover:text-gold transition-colors"
                       v-if="item.inspections?.[0]?.inspection_id" @click="
-                      viewInspection(
-                        item.vehicle_id,
-                        item.inspections[0].inspection_id,
-                      )
+                      viewInspection(item.inspections[0].inspection_id)
                       " type="button">
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
                         stroke="currentColor" class="size-6">
@@ -176,7 +173,6 @@
                 <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
                   <button @click="
                     createInspection(
-                      item.vehicle_id,
                       2,
                       item.id,
                       item.detail?.form?.id,
@@ -197,10 +193,7 @@
 
                 <td v-if="activeTab === 'กำลังตรวจ'" class="text-center py-2">
                   <button v-if="item.inspections?.[0]?.inspection_id" @click="
-                    viewInspection(
-                      item.vehicle_id,
-                      item.inspections[0].inspection_id,
-                    )
+                    viewInspection(item.inspections[0].inspection_id)
                     " class="inline-block bg-gold hover:bg-gold-deep text-navy font-semibold px-4 py-2 rounded-lg text-center transition-colors">
                     บันทึกผลการตรวจสภาพ
                   </button>
@@ -417,7 +410,7 @@ export default {
     },
 
     // vehicleId ใช้ส่งต่อไปหน้าให้คะแนน (VehicleScoring) หลังสร้างรอบตรวจสำเร็จ
-    async createInspection(vehicleId, statusid, plan_id, form_id) {
+    async createInspection(statusid, plan_id, form_id) {
       if (!form_id) {
         alert("ไม่พบข้อมูลแบบฟอร์ม");
         return;
@@ -445,7 +438,7 @@ export default {
               "success",
             ).then(() => {
               // ไปหน้าให้คะแนนต่อเลย (เดิมอยู่หน้าเดิมแล้วแค่โหลดรายการใหม่)
-              this.goToScoring(vehicleId, inspection_id);
+              this.goToScoring(inspection_id);
             });
           } catch (error) {
             console.error("Error creating inspection:", error);
@@ -458,20 +451,18 @@ export default {
     },
 
     // หน้ากรอก/ให้คะแนนผลตรวจของสคีมายานพาหนะใหม่คือ VehicleScoring
-    // (SaveDataCheckup เป็นหน้าของระบบเครื่องจักรกลเดิม ยังไม่ได้พอร์ต)
-    goToScoring(vehicleId, inspection_id) {
+    goToScoring(inspection_id) {
       this.$router.push({
         name: "VehicleScoring",
         query: {
-          vehicleId,
           inspectionid: inspection_id,
           year: this.selectedYear,
         },
       });
     },
 
-    viewInspection(vehicleId, inspection_id) {
-      this.goToScoring(vehicleId, inspection_id);
+    viewInspection(inspection_id) {
+      this.goToScoring(inspection_id);
     },
 
     viewHistory(vehicleId) {

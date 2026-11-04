@@ -50,11 +50,11 @@ export default {
     // เมนูไหนกำลังถูกใช้งานอยู่ ใช้ค้างสีเหลืองไว้ให้รู้ว่าตอนนี้อยู่หน้าไหน
     //
     // ไม่ใช้คลาส router-link-active ที่ vue-router ใส่ให้เอง เพราะมันตรงกับ
-    // เส้นทางนั้นเป๊ะ ๆ พอเข้าหน้าย่อยอย่าง /save-data-checkup
+    // เส้นทางนั้นเป๊ะ ๆ พอเข้าหน้าย่อยอย่าง /save-data-history
     // เมนู "บันทึกข้อมูล" จะดับไป ทั้งที่ผู้ใช้ยังอยู่ในกลุ่มงานเดิม
     //
     // จึงนับว่าเป็นเมนูเดียวกันเมื่อเส้นทางตรงกัน หรือเป็นหน้าย่อยของมัน
-    //   /save-data   -> /save-data-checkup, /save-data-history
+    //   /save-data   -> /save-data-history
     //   /create-form -> /create-form-select, /create-form-edit
     //   /sign        -> /sign-detail
     //   /manage      -> /manage/org, /manage/import

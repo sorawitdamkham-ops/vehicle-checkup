@@ -8,11 +8,7 @@ import CreateFormSelect from "../views/CreateFormSelect.vue";
 import LoginPage from "../views/LoginPage.vue";
 import Report from "../views/Report.vue";
 import SaveData from "../views/SaveData.vue";
-import SaveDataCheckup from "../views/SaveDataCheckup.vue";
-import SaveDataCondition from "../views/SaveDataCondition.vue";
-import SaveDataDetail from "../views/SaveDataDetail.vue";
 import SaveDataHistory from "../views/SaveDataHistory.vue";
-import SaveDataImage from "../views/SaveDataImage.vue";
 import ManageHome from "../views/ManageHome.vue";
 import OrgManage from "../views/OrgManage.vue";
 import ImportData from "../views/ImportData.vue";
@@ -114,49 +110,9 @@ const router = createRouter({
       },
     },
     {
-      path: "/save-data-checkup",
-      name: "SaveDataCheckup",
-      component: SaveDataCheckup,
-      meta: {
-        title: "Checkup - Checkup Online",
-        requiresAuth: true,
-        roles: ["superadmin", "admin"],
-      },
-    },
-    {
-      path: "/save-data-condition",
-      name: "SaveDataCondition",
-      component: SaveDataCondition,
-      meta: {
-        title: "Checkup - Checkup Online",
-        requiresAuth: true,
-        roles: ["superadmin", "admin"],
-      },
-    },
-    {
-      path: "/save-data-detail",
-      name: "SaveDataDetail",
-      component: SaveDataDetail,
-      meta: {
-        title: "Checkup - Checkup Online",
-        requiresAuth: true,
-        roles: ["superadmin", "admin"],
-      },
-    },
-    {
       path: "/save-data-history",
       name: "SaveDataHistory",
       component: SaveDataHistory,
-      meta: {
-        title: "Checkup - Checkup Online",
-        requiresAuth: true,
-        roles: ["superadmin", "admin"],
-      },
-    },
-    {
-      path: "/save-data-image",
-      name: "SaveDataImage",
-      component: SaveDataImage,
       meta: {
         title: "Checkup - Checkup Online",
         requiresAuth: true,
@@ -288,16 +244,6 @@ router.beforeEach((to, from, next) => {
       return next();
     }
     return next(defaultPath);
-  }
-
-  // ── backward compat: ถ้ายังมี meta.role (ตัวเดิมที่ยังไม่ได้แก้)
-  if (user && to.meta.role && to.meta.role !== user.role) {
-    // superadmin ผ่านเข้าหน้า admin ได้
-    if (!(to.meta.role === "admin" && user.role === "superadmin")) {
-      const defaultPath = homePathFor(user.role);
-      if (to.path === defaultPath) return next();
-      return next(defaultPath);
-    }
   }
 
   // ── จัดการ Year ──
