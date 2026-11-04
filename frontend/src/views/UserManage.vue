@@ -341,17 +341,17 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-gray-100">
+    <div class="min-h-screen bg-mist">
         <div class="container mx-auto p-4">
             <div class="flex flex-wrap items-center justify-between gap-2 my-6">
-                <h1 class="text-green-800 text-3xl font-bold">จัดการผู้ใช้งาน</h1>
+                <h1 class="text-navy text-3xl font-bold">จัดการผู้ใช้งาน</h1>
                 <div class="flex gap-2">
                     <button type="button" @click="$router.push({ name: 'ManageHome' })"
-                        class="bg-gray-200 hover:bg-gray-300 rounded px-4 py-2 text-sm">
+                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-4 py-2 text-sm transition-colors">
                         กลับหน้าจัดการข้อมูล
                     </button>
                     <button type="button" @click="startCreate"
-                        class="bg-green-600 hover:bg-green-700 text-white rounded px-4 py-2 text-sm">
+                        class="bg-navy hover:bg-navy-deep text-white font-medium rounded-lg px-4 py-2 text-sm transition-colors">
                         เพิ่มผู้ใช้งาน
                     </button>
                 </div>
@@ -360,43 +360,43 @@ export default {
             <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
 
             <!-- ตัวกรอง -->
-            <div class="bg-white shadow-md rounded p-4 mb-4">
+            <div class="bg-white border border-line rounded-xl shadow-sm p-4 mb-4">
                 <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
                     <label class="block">
-                        <span class="text-sm text-gray-600">ค้นหา</span>
+                        <span class="text-sm text-slate-600">ค้นหา</span>
                         <input v-model="filters.search" @keyup.enter="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2" placeholder="รหัสพนักงาน ชื่อ อีเมล" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" placeholder="รหัสพนักงาน ชื่อ อีเมล" />
                     </label>
                     <label class="block">
-                        <span class="text-sm text-gray-600">ฝ่าย</span>
+                        <span class="text-sm text-slate-600">หน่วยงาน</span>
                         <select v-model="filters.orgid" @change="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2">
-                            <option value="">ทุกฝ่าย</option>
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
+                            <option value="">ทุกหน่วยงาน</option>
                             <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">{{ d.name }}</option>
                         </select>
                     </label>
                     <label class="block">
-                        <span class="text-sm text-gray-600">สิทธิ์</span>
+                        <span class="text-sm text-slate-600">สิทธิ์</span>
                         <select v-model="filters.role" @change="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">ทั้งหมด</option>
                             <option value="superadmin">ผู้ดูแลระบบ</option>
                             <option value="admin">ผู้ใช้งาน</option>
                         </select>
                     </label>
                     <label class="block">
-                        <span class="text-sm text-gray-600">สถานะบัญชี</span>
+                        <span class="text-sm text-slate-600">สถานะบัญชี</span>
                         <select v-model="filters.is_active" @change="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">ทั้งหมด</option>
                             <option value="1">ใช้งาน</option>
                             <option value="0">ปิดใช้งาน</option>
                         </select>
                     </label>
                     <label class="block">
-                        <span class="text-sm text-gray-600">มีสิทธิ์ใช้งานปี</span>
+                        <span class="text-sm text-slate-600">มีสิทธิ์ใช้งานปี</span>
                         <select v-model="filters.year" @change="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">ทุกปี</option>
                             <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
                         </select>
@@ -405,22 +405,22 @@ export default {
             </div>
 
             <!-- รายการ -->
-            <div class="bg-white shadow-md rounded p-4 mb-4">
-                <p v-if="loading" class="text-gray-500">กำลังโหลดข้อมูล...</p>
+            <div class="bg-white border border-line rounded-xl shadow-sm p-4 mb-4">
+                <p v-if="loading" class="text-slate-500">กำลังโหลดข้อมูล...</p>
 
                 <template v-else>
-                    <p class="text-sm text-gray-600 mb-2">
+                    <p class="text-sm text-slate-600 mb-2">
                         พบ {{ users.length }} คน (แสดงสูงสุด 500) ·
                         กดปุ่ม "แก้ไข" ในแถวเพื่อแก้ข้อมูล สิทธิ์ หรือสถานะบัญชี
                     </p>
 
                     <div class="overflow-x-auto max-h-96 overflow-y-auto">
                         <table class="min-w-full text-sm">
-                            <thead class="bg-orange-300 text-white sticky top-0">
+                            <thead class="bg-blue-200 text-navy border-b-2 sticky top-0">
                                 <tr>
-                                    <th class="text-left py-2 px-2">รหัสพนักงาน</th>
-                                    <th class="text-left py-2 px-2">ชื่อ-สกุล</th>
-                                    <th class="text-left py-2 px-2">สังกัด</th>
+                                    <th class="text-center py-2 px-2">รหัสพนักงาน</th>
+                                    <th class="text-center py-2 px-2">ชื่อ-สกุล</th>
+                                    <th class="text-center py-2 px-2">สังกัด</th>
                                     <th class="text-center py-2 px-2">สิทธิ์</th>
                                     <th class="text-center py-2 px-2">สถานะ</th>
                                     <th class="text-center py-2 px-2">การดำเนินการ</th>
@@ -428,8 +428,8 @@ export default {
                             </thead>
                             <tbody>
                                 <tr v-for="u in users" :key="u.user_id" @click="select(u)"
-                                    class="border-t cursor-pointer hover:bg-gray-100"
-                                    :class="{ 'bg-green-50': u.user_id === selectedId }">
+                                    class="border-t border-line cursor-pointer hover:bg-mist transition-colors"
+                                    :class="{ 'bg-gold/25': u.user_id === selectedId }">
                                     <td class="py-2 px-2">{{ u.usercode }}</td>
                                     <td class="py-2 px-2">{{ u.name }}</td>
                                     <td class="py-2 px-2">{{ orgLabel(u) }}</td>
@@ -444,17 +444,17 @@ export default {
                                     </td>
                                     <td class="text-center py-2 px-2 whitespace-nowrap">
                                         <button type="button" @click.stop="select(u)"
-                                            class="bg-gray-200 hover:bg-gray-300 rounded px-3 py-1 text-xs mr-1">
+                                            class="bg-white border border-line text-navy hover:bg-mist rounded-lg px-3 py-1 text-xs mr-1 transition-colors">
                                             ดู
                                         </button>
                                         <button type="button" @click.stop="editRow(u)"
-                                            class="bg-blue-600 hover:bg-blue-700 text-white rounded px-3 py-1 text-xs">
+                                            class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg px-3 py-1 text-xs transition-colors">
                                             แก้ไข
                                         </button>
                                     </td>
                                 </tr>
                                 <tr v-if="!users.length">
-                                    <td colspan="6" class="text-center py-4 text-gray-500">ไม่พบข้อมูล</td>
+                                    <td colspan="6" class="text-center py-4 text-slate-500">ไม่พบข้อมูล</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -463,13 +463,13 @@ export default {
             </div>
 
             <div v-if="!selectedId && mode !== 'create'"
-                class="bg-white shadow-md rounded p-6 text-center text-gray-500">
+                class="bg-white border border-line rounded-xl shadow-sm p-6 text-center text-slate-500">
                 เลือกผู้ใช้งานจากตารางด้านบน เพื่อดูรายละเอียด แก้ไขข้อมูล หรือจัดการสิทธิ์
             </div>
 
-            <div v-else ref="detailPanel" class="bg-white shadow-md rounded p-4">
+            <div v-else ref="detailPanel" class="bg-white border border-line rounded-xl shadow-sm p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <h2 class="font-bold text-lg">
+                    <h2 class="font-bold text-lg text-navy">
                         {{ mode === "create" ? "เพิ่มผู้ใช้งานใหม่" : "ข้อมูลผู้ใช้งาน" }}
                     </h2>
 
@@ -477,69 +477,69 @@ export default {
                         <span v-if="locked" class="text-xs bg-red-100 text-red-800 rounded px-2 py-1">
                             บัญชีถูกล็อกจากการใส่รหัสผิด
                         </span>
-                        <span class="text-xs text-gray-500">เคยลงนาม {{ signCount }} ครั้ง</span>
+                        <span class="text-xs text-slate-500">เคยลงนาม {{ signCount }} ครั้ง</span>
                         <button type="button" @click="mode = 'edit'"
-                            class="bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-2 text-sm">
+                            class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg px-4 py-2 text-sm transition-colors">
                             แก้ไข
                         </button>
                     </div>
 
                     <div v-else class="flex gap-2">
                         <button type="button" :disabled="saving" @click="save"
-                            class="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm">
+                            class="bg-navy hover:bg-navy-deep disabled:opacity-50 text-white font-medium rounded-lg px-4 py-2 text-sm transition-colors">
                             บันทึก
                         </button>
                         <button type="button" @click="cancel"
-                            class="bg-gray-200 hover:bg-gray-300 rounded px-4 py-2 text-sm">ยกเลิก</button>
+                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-4 py-2 text-sm transition-colors">ยกเลิก</button>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <label class="block">
-                        <span class="text-sm text-gray-600">รหัสพนักงาน</span>
+                        <span class="text-sm text-slate-600">รหัสพนักงาน</span>
                         <input v-model="draft.usercode" :readonly="readonly" maxlength="20"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
-                        <span v-if="!readonly" class="text-xs text-gray-500">ใช้เป็นชื่อผู้ใช้ตอนล็อกอิน</span>
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
+                        <span v-if="!readonly" class="text-xs text-slate-500">ใช้เป็นชื่อผู้ใช้ตอนล็อกอิน</span>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">ชื่อ-สกุล</span>
+                        <span class="text-sm text-slate-600">ชื่อ-สกุล</span>
                         <input v-model="draft.name" :readonly="readonly" maxlength="255"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">ตำแหน่ง</span>
+                        <span class="text-sm text-slate-600">ตำแหน่ง</span>
                         <input v-model="draft.position" :readonly="readonly" maxlength="255"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">อีเมล</span>
+                        <span class="text-sm text-slate-600">อีเมล</span>
                         <input v-model="draft.email" :readonly="readonly" maxlength="255"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
-                        <span v-if="!readonly" class="text-xs text-gray-500">ใช้ส่ง OTP ตั้งรหัสผ่าน (ข้อ 6)</span>
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
+                        <span v-if="!readonly" class="text-xs text-slate-500">ใช้ส่ง OTP ตั้งรหัสผ่าน (ข้อ 6)</span>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">เบอร์มือถือ</span>
+                        <span class="text-sm text-slate-600">เบอร์มือถือ</span>
                         <input v-model="draft.tel" :readonly="readonly" maxlength="20"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">สิทธิ์</span>
+                        <span class="text-sm text-slate-600">สิทธิ์</span>
                         <select v-model="draft.role" :disabled="readonly"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="admin">ผู้ใช้งาน (admin)</option>
                             <option value="superadmin">ผู้ดูแลระบบ (superadmin)</option>
                         </select>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">สถานะบัญชี</span>
+                        <span class="text-sm text-slate-600">สถานะบัญชี</span>
                         <select v-model.number="draft.is_active" :disabled="readonly"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option :value="1">ใช้งาน</option>
                             <option :value="0">ปิดใช้งาน</option>
                         </select>
@@ -550,32 +550,32 @@ export default {
                 </div>
 
                 <!-- สังกัด -->
-                <h3 class="font-medium mt-5 mb-2">สังกัด</h3>
+                <h3 class="font-medium text-navy mt-5 mb-2">สังกัด</h3>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <label class="block">
-                        <span class="text-sm text-gray-600">ฝ่าย</span>
+                        <span class="text-sm text-slate-600">ฝ่าย</span>
                         <select v-model="draft.orgid" :disabled="readonly" @change="onOrgChange"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">— เลือกฝ่าย —</option>
                             <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">{{ d.name }}</option>
                         </select>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">กอง (ไม่บังคับ)</span>
+                        <span class="text-sm text-slate-600">กอง (ไม่บังคับ)</span>
                         <select v-model.number="selectedSectionId" :disabled="readonly || !draft.orgid"
                             @change="onSectionChange"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option :value="null">— สังกัดระดับฝ่าย —</option>
                             <option v-for="s in sections" :key="s.unit_id" :value="s.unit_id">{{ s.name }}</option>
                         </select>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">แผนก (ไม่บังคับ)</span>
+                        <span class="text-sm text-slate-600">แผนก (ไม่บังคับ)</span>
                         <select :value="draft.unit_id !== selectedSectionId ? draft.unit_id : ''"
                             :disabled="readonly || !selectedSectionId" @change="onDepartmentChange"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">— สังกัดระดับกอง —</option>
                             <option v-for="d in departments" :key="d.unit_id" :value="d.unit_id">{{ d.name }}</option>
                         </select>
@@ -584,24 +584,24 @@ export default {
 
                 <!-- บัญชีและสิทธิ์รายปี -->
                 <template v-if="mode !== 'create'">
-                    <h3 class="font-medium mt-5 mb-2">บัญชีผู้ใช้</h3>
+                    <h3 class="font-medium text-navy mt-5 mb-2">บัญชีผู้ใช้</h3>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" @click="resetPassword"
-                            class="bg-orange-500 hover:bg-orange-600 text-white rounded px-4 py-2 text-sm">
+                            class="bg-white border-2 border-orange-500 text-orange-700 hover:bg-orange-50 font-semibold rounded-lg px-4 py-2 text-sm transition-colors">
                             ออกรหัสผ่านชั่วคราวใหม่
                         </button>
                         <button v-if="locked" type="button" @click="unlock"
-                            class="bg-red-600 hover:bg-red-700 text-white rounded px-4 py-2 text-sm">
+                            class="bg-red-600 hover:bg-red-700 text-white rounded-lg px-4 py-2 text-sm transition-colors">
                             ปลดล็อกบัญชี
                         </button>
                     </div>
 
-                    <h3 class="font-medium mt-5 mb-2">
+                    <h3 class="font-medium text-navy mt-5 mb-2">
                         สิทธิ์ใช้งานรายปี
-                        <span class="text-sm font-normal text-gray-500">· ปีปัจจุบันคือ {{ currentYear }}</span>
+                        <span class="text-sm font-normal text-slate-500">· ปีปัจจุบันคือ {{ currentYear }}</span>
                     </h3>
 
-                    <p v-if="!needsAccessYears" class="text-sm text-gray-600">
+                    <p v-if="!needsAccessYears" class="text-sm text-slate-600">
                         ผู้ดูแลระบบใช้งานได้ทุกปี ไม่ต้องให้สิทธิ์รายปี
                     </p>
 
@@ -609,7 +609,7 @@ export default {
                         <div v-if="accessYears.length" class="flex flex-wrap gap-2 mb-3">
                             <span v-for="y in accessYears" :key="y"
                                 class="inline-flex items-center gap-2 rounded px-3 py-1 text-sm"
-                                :class="y === currentYear ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'">
+                                :class="y === currentYear ? 'bg-green-100 text-green-800' : 'bg-mist text-navy'">
                                 {{ y }}
                                 <button type="button" @click="removeYear(y)"
                                     class="text-red-600 hover:text-red-800 font-bold">×</button>
@@ -621,12 +621,12 @@ export default {
 
                         <div class="flex flex-wrap items-end gap-2">
                             <label class="block">
-                                <span class="text-sm text-gray-600">เพิ่มสิทธิ์ปี</span>
+                                <span class="text-sm text-slate-600">เพิ่มสิทธิ์ปี</span>
                                 <input v-model.number="newYear" type="number" min="2500" max="2700"
-                                    class="mt-1 w-32 border rounded px-3 py-2" />
+                                    class="mt-1 w-32 bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
                             </label>
                             <button type="button" @click="addYear"
-                                class="bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-2 text-sm">
+                                class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg px-4 py-2 text-sm transition-colors">
                                 ให้สิทธิ์
                             </button>
                         </div>

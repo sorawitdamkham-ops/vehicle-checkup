@@ -267,17 +267,17 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-gray-100">
+    <div class="min-h-screen bg-mist">
         <div class="container mx-auto p-4">
             <div class="flex flex-wrap items-center justify-between gap-2 my-6">
-                <h1 class="text-green-800 text-3xl font-bold">จัดการยานพาหนะ</h1>
+                <h1 class="text-navy text-3xl font-bold">จัดการยานพาหนะ</h1>
                 <div class="flex gap-2">
                     <button type="button" @click="$router.push({ name: 'ManageHome' })"
-                        class="bg-gray-200 hover:bg-gray-300 rounded px-4 py-2 text-sm">
+                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-4 py-2 text-sm transition-colors">
                         กลับหน้าจัดการข้อมูล
                     </button>
                     <button type="button" @click="startCreate"
-                        class="bg-green-600 hover:bg-green-700 text-white rounded px-4 py-2 text-sm">
+                        class="bg-navy hover:bg-navy-deep text-white font-medium rounded-lg px-4 py-2 text-sm transition-colors">
                         เพิ่มยานพาหนะ
                     </button>
                 </div>
@@ -286,36 +286,36 @@ export default {
             <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
 
             <!-- ตัวกรอง -->
-            <div class="bg-white shadow-md rounded p-4 mb-4">
+            <div class="bg-white border border-line rounded-xl shadow-sm p-4 mb-4">
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <label class="block">
-                        <span class="text-sm text-gray-600">ค้นหา</span>
+                        <span class="text-sm text-slate-600">ค้นหา</span>
                         <input v-model="filters.search" @keyup.enter="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2"
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
                             placeholder="ทะเบียน เลข กฟผ. ยี่ห้อ เลขเครื่อง" />
                     </label>
                     <label class="block">
-                        <span class="text-sm text-gray-600">ฝ่าย</span>
+                        <span class="text-sm text-slate-600">หน่วยงาน</span>
                         <select v-model="filters.orgid" @change="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2">
-                            <option value="">ทุกฝ่าย</option>
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
+                            <option value="">ทุกหน่วยงาน</option>
                             <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">
-                                {{ d.name }}
+                                {{ d.abbr }}
                             </option>
                         </select>
                     </label>
                     <label class="block">
-                        <span class="text-sm text-gray-600">แบบตรวจ</span>
+                        <span class="text-sm text-slate-600">แบบตรวจ</span>
                         <select v-model="filters.form_id" @change="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">ทุกแบบ</option>
                             <option v-for="f in forms" :key="f.id" :value="f.id">{{ f.form_title }}</option>
                         </select>
                     </label>
                     <label class="block">
-                        <span class="text-sm text-gray-600">สถานะ</span>
+                        <span class="text-sm text-slate-600">สถานะ</span>
                         <select v-model="filters.status" @change="loadList"
-                            class="mt-1 w-full border rounded px-3 py-2">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">ทั้งหมด</option>
                             <option value="1">ใช้งาน</option>
                             <option value="2">จำหน่ายแล้ว</option>
@@ -323,38 +323,38 @@ export default {
                     </label>
                 </div>
                 <button type="button" @click="loadList"
-                    class="mt-3 bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-2 text-sm">
+                    class="mt-3 bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg px-4 py-2 text-sm transition-colors">
                     ค้นหา
                 </button>
             </div>
 
             <!-- รายการ -->
-            <div class="bg-white shadow-md rounded p-4 mb-4">
-                <p v-if="loading" class="text-gray-500">กำลังโหลดข้อมูล...</p>
+            <div class="bg-white border border-line rounded-xl shadow-sm p-4 mb-4">
+                <p v-if="loading" class="text-slate-500">กำลังโหลดข้อมูล...</p>
 
                 <template v-else>
-                    <p class="text-sm text-gray-600 mb-2">
+                    <p class="text-sm text-slate-600 mb-2">
                         พบ {{ vehicles.length }} คัน (แสดงสูงสุด 500) ·
                         กดปุ่ม "แก้ไข" ในแถวเพื่อแก้ข้อมูลหรือเปลี่ยนสถานะเป็นจำหน่ายแล้ว
                     </p>
 
                     <div class="overflow-x-auto max-h-96 overflow-y-auto">
                         <table class="min-w-full text-sm">
-                            <thead class="bg-orange-300 text-white sticky top-0">
+                            <thead class="bg-blue-200 text-navy border-b-2 sticky top-0">
                                 <tr>
-                                    <th class="text-left py-2 px-2">เลข กฟผ.</th>
-                                    <th class="text-left py-2 px-2">ทะเบียน</th>
-                                    <th class="text-left py-2 px-2">ยี่ห้อ</th>
-                                    <th class="text-left py-2 px-2">ลักษณะ/ประเภท</th>
-                                    <th class="text-left py-2 px-2">สังกัด</th>
+                                    <th class="text-center py-2 px-2">เลข กฟผ.</th>
+                                    <th class="text-center py-2 px-2">ทะเบียน</th>
+                                    <th class="text-center py-2 px-2">ยี่ห้อ</th>
+                                    <th class="text-center py-2 px-2">ลักษณะ/ประเภท</th>
+                                    <th class="text-center py-2 px-2">สังกัด</th>
                                     <th class="text-center py-2 px-2">สถานะ</th>
                                     <th class="text-center py-2 px-2">การดำเนินการ</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr v-for="v in vehicles" :key="v.vehicle_id" @click="select(v)"
-                                    class="border-t cursor-pointer hover:bg-gray-100"
-                                    :class="{ 'bg-green-50': v.vehicle_id === selectedId }">
+                                    class="border-t border-line cursor-pointer hover:bg-mist transition-colors"
+                                    :class="{ 'bg-gold/25': v.vehicle_id === selectedId }">
                                     <td class="py-2 px-2">{{ v.asset_no || "-" }}</td>
                                     <td class="py-2 px-2">{{ v.plate_no }} {{ v.plate_province }}</td>
                                     <td class="py-2 px-2">{{ v.brand || "-" }}</td>
@@ -368,17 +368,17 @@ export default {
                                     </td>
                                     <td class="text-center py-2 px-2 whitespace-nowrap">
                                         <button type="button" @click.stop="select(v)"
-                                            class="bg-gray-200 hover:bg-gray-300 rounded px-3 py-1 text-xs mr-1">
+                                            class="bg-white border border-line text-navy hover:bg-mist rounded-lg px-3 py-1 text-xs mr-1 transition-colors">
                                             ดู
                                         </button>
                                         <button type="button" @click.stop="editRow(v)"
-                                            class="bg-blue-600 hover:bg-blue-700 text-white rounded px-3 py-1 text-xs">
+                                            class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg px-3 py-1 text-xs transition-colors">
                                             แก้ไข
                                         </button>
                                     </td>
                                 </tr>
                                 <tr v-if="!vehicles.length">
-                                    <td colspan="7" class="text-center py-4 text-gray-500">ไม่พบข้อมูล</td>
+                                    <td colspan="7" class="text-center py-4 text-slate-500">ไม่พบข้อมูล</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -388,127 +388,127 @@ export default {
 
             <!-- รายละเอียด / ฟอร์ม -->
             <div v-if="!selectedId && mode !== 'create'"
-                class="bg-white shadow-md rounded p-6 text-center text-gray-500">
+                class="bg-white border border-line rounded-xl shadow-sm p-6 text-center text-slate-500">
                 เลือกยานพาหนะจากตารางด้านบน เพื่อดูรายละเอียด แก้ไขข้อมูล หรือเปลี่ยนสถานะ
             </div>
 
-            <div v-else ref="detailPanel" class="bg-white shadow-md rounded p-4">
+            <div v-else ref="detailPanel" class="bg-white border border-line rounded-xl shadow-sm p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <h2 class="font-bold text-lg">
+                    <h2 class="font-bold text-lg text-navy">
                         {{ mode === "create" ? "เพิ่มยานพาหนะใหม่" : "ข้อมูลยานพาหนะ" }}
                     </h2>
 
                     <div v-if="mode === 'view'" class="flex items-center gap-2">
-                        <span class="text-xs text-gray-500">อยู่ในแผนตรวจ {{ planCount }} แผน</span>
+                        <span class="text-xs text-slate-500">อยู่ในแผนตรวจ {{ planCount }} แผน</span>
                         <button type="button" @click="mode = 'edit'"
-                            class="bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-2 text-sm">
+                            class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg px-4 py-2 text-sm transition-colors">
                             แก้ไข
                         </button>
                     </div>
 
                     <div v-else class="flex gap-2">
                         <button type="button" :disabled="saving" @click="save"
-                            class="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm">
+                            class="bg-navy hover:bg-navy-deep disabled:opacity-50 text-white font-medium rounded-lg px-4 py-2 text-sm transition-colors">
                             บันทึก
                         </button>
                         <button type="button" @click="cancel"
-                            class="bg-gray-200 hover:bg-gray-300 rounded px-4 py-2 text-sm">ยกเลิก</button>
+                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-4 py-2 text-sm transition-colors">ยกเลิก</button>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <label class="block">
-                        <span class="text-sm text-gray-600">เลข กฟผ.</span>
+                        <span class="text-sm text-slate-600">เลข กฟผ.</span>
                         <input v-model="draft.asset_no" :readonly="readonly" @change="onAssetNoChange"
-                            maxlength="30" class="mt-1 w-full border rounded px-3 py-2"
-                            :class="{ 'bg-gray-100': readonly }" placeholder="เช่น 02-3066" />
-                        <span v-if="!readonly" class="text-xs text-gray-500">
+                            maxlength="30" class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
+                            :class="{ '!bg-gray-100': readonly }" placeholder="เช่น 02-3066" />
+                        <span v-if="!readonly" class="text-xs text-slate-500">
                             2 หลักหน้าใช้เดาแบบตรวจให้อัตโนมัติ
                         </span>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">ทะเบียนรถ</span>
+                        <span class="text-sm text-slate-600">ทะเบียนรถ</span>
                         <input v-model="draft.plate_no" :readonly="readonly" maxlength="20"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">จังหวัด</span>
+                        <span class="text-sm text-slate-600">จังหวัด</span>
                         <input v-model="draft.plate_province" :readonly="readonly" maxlength="50"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">ยี่ห้อ</span>
+                        <span class="text-sm text-slate-600">ยี่ห้อ</span>
                         <input v-model="draft.brand" :readonly="readonly" maxlength="100"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block md:col-span-2">
-                        <span class="text-sm text-gray-600">ลักษณะ/ประเภท</span>
+                        <span class="text-sm text-slate-600">ลักษณะ/ประเภท</span>
                         <input v-model="draft.vehicle_type" :readonly="readonly" list="vehicleTypeList"
-                            maxlength="150" class="mt-1 w-full border rounded px-3 py-2"
-                            :class="{ 'bg-gray-100': readonly }" placeholder="พิมพ์เองหรือเลือกจากรายการแนะนำ" />
+                            maxlength="150" class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
+                            :class="{ '!bg-gray-100': readonly }" placeholder="พิมพ์เองหรือเลือกจากรายการแนะนำ" />
                         <datalist id="vehicleTypeList">
                             <option v-for="t in vehicleTypes" :key="t" :value="t" />
                         </datalist>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">หมายเลขเครื่องยนต์</span>
+                        <span class="text-sm text-slate-600">หมายเลขเครื่องยนต์</span>
                         <input v-model="draft.engine_no" :readonly="readonly" maxlength="50"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">หมายเลขคัสซี</span>
+                        <span class="text-sm text-slate-600">หมายเลขคัสซี</span>
                         <input v-model="draft.chassis_no" :readonly="readonly" maxlength="50"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">วันจดทะเบียน</span>
+                        <span class="text-sm text-slate-600">วันจดทะเบียน</span>
                         <input v-model="draft.first_use_date" :readonly="readonly" type="date"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
-                        <span v-if="!readonly" class="text-xs text-gray-500">ใช้คำนวณอายุรถตอนให้คะแนน</span>
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
+                        <span v-if="!readonly" class="text-xs text-slate-500">ใช้คำนวณอายุรถตอนให้คะแนน</span>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">แบบตรวจ</span>
+                        <span class="text-sm text-slate-600">แบบตรวจ</span>
                         <select v-model.number="draft.form_id" :disabled="readonly"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">— เลือกแบบตรวจ —</option>
                             <option v-for="f in forms" :key="f.id" :value="f.id">{{ f.form_title }}</option>
                         </select>
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">เชื้อเพลิง</span>
+                        <span class="text-sm text-slate-600">เชื้อเพลิง</span>
                         <input v-model="draft.fuel_type" :readonly="readonly" maxlength="30"
-                            class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">สถานะ</span>
+                        <span class="text-sm text-slate-600">สถานะ</span>
                         <select v-model.number="draft.status" :disabled="readonly"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option :value="1">ใช้งาน</option>
                             <option :value="2">จำหน่ายแล้ว</option>
                         </select>
-                        <span v-if="!readonly" class="text-xs text-gray-500">
+                        <span v-if="!readonly" class="text-xs text-slate-500">
                             รถที่จำหน่ายแล้วจะไม่ถูกนำไปสร้างแผนตรวจ
                         </span>
                     </label>
                 </div>
 
                 <!-- สังกัด -->
-                <h3 class="font-medium mt-5 mb-2">สังกัด</h3>
+                <h3 class="font-medium text-navy mt-5 mb-2">สังกัด</h3>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <label class="block">
-                        <span class="text-sm text-gray-600">ฝ่าย</span>
+                        <span class="text-sm text-slate-600">ฝ่าย</span>
                         <select v-model="draft.orgid" :disabled="readonly" @change="onOrgChange"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">— เลือกฝ่าย —</option>
                             <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">
                                 {{ d.name }}
@@ -517,10 +517,10 @@ export default {
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">กอง (ไม่บังคับ)</span>
+                        <span class="text-sm text-slate-600">กอง (ไม่บังคับ)</span>
                         <select v-model.number="selectedSectionId" :disabled="readonly || !draft.orgid"
                             @change="onSectionChange"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option :value="null">— สังกัดระดับฝ่าย —</option>
                             <option v-for="s in sections" :key="s.unit_id" :value="s.unit_id">
                                 {{ s.name }}
@@ -529,10 +529,10 @@ export default {
                     </label>
 
                     <label class="block">
-                        <span class="text-sm text-gray-600">แผนก (ไม่บังคับ)</span>
+                        <span class="text-sm text-slate-600">แผนก (ไม่บังคับ)</span>
                         <select :value="draft.unit_id !== selectedSectionId ? draft.unit_id : ''"
                             :disabled="readonly || !selectedSectionId" @change="onDepartmentChange"
-                            class="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100">
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">— สังกัดระดับกอง —</option>
                             <option v-for="d in departments" :key="d.unit_id" :value="d.unit_id">
                                 {{ d.name }}
@@ -542,9 +542,9 @@ export default {
                 </div>
 
                 <label class="block mt-3">
-                    <span class="text-sm text-gray-600">หมายเหตุ</span>
+                    <span class="text-sm text-slate-600">หมายเหตุ</span>
                     <input v-model="draft.note" :readonly="readonly" maxlength="255"
-                        class="mt-1 w-full border rounded px-3 py-2" :class="{ 'bg-gray-100': readonly }" />
+                        class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                 </label>
             </div>
         </div>
