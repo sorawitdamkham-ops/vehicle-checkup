@@ -116,11 +116,32 @@ const fmtScore = (n) =>
 // 140000 -> 140,000
 const num = (v) => Number(v).toLocaleString("en-US");
 
+// ภาษาไทยเขียนติดกัน จะตัดบรรทัดตามช่องว่างอย่างเดียวไม่ได้
+// ให้เบราว์เซอร์แบ่งคำให้ ถ้าเบราว์เซอร์เก่าไม่รองรับ ค่อยตัดตามช่องว่าง
+function splitWords(text) {
+  if (typeof Intl.Segmenter === "function") {
+    const segmenter = new Intl.Segmenter("th", { granularity: "word" });
+    return Array.from(segmenter.segment(text), (part) => part.segment);
+  }
+  return text.split(/(\s+)/).filter(Boolean);
+}
+
+// สระบนล่าง วรรณยุกต์ และสระอำ ต้องอยู่ติดกับพยัญชนะตัวหน้า ห้ามตัดบรรทัดคั่น
+const THAI_MARK = /[\u0E31\u0E33-\u0E3A\u0E47-\u0E4E]/;
+
+// หาส่วนหน้าของคำที่ยาวเกินบรรทัด โดยไม่ตัดกลางตัวอักษรที่มีสระหรือวรรณยุกต์
+function fitPrefix(font, word, room, size) {
+  let end = word.length;
+  while (end > 1 && font.widthOfTextAtSize(word.slice(0, end), size) > room) end -= 1;
+  while (end > 1 && THAI_MARK.test(word[end])) end -= 1;
+  return word.slice(0, end);
+}
+
 // ตัดข้อความยาวลงหลายบรรทัดตามความกว้างที่แต่ละบรรทัดมี
-// ตัดที่ช่องว่างก่อน ถ้าคำเดียวยาวเกินบรรทัดก็ตัดกลางคำ
+// คำที่ยาวเกินบรรทัดจะแบ่งส่วนที่เหลือไปบรรทัดถัดไป ข้อความจึงไม่หาย
 // บรรทัดสุดท้ายถ้าไม่พอจะเติม ... ให้รู้ว่ายังมีต่อ
 function wrapLines(font, value, size, lines, maxX) {
-  const words = String(value).split(/\s+/).filter(Boolean);
+  const words = splitWords(String(value).replace(/\s+/g, " ").trim());
   const out = [];
   let i = 0;
 
@@ -130,10 +151,16 @@ function wrapLines(font, value, size, lines, maxX) {
     let line = "";
 
     while (i < words.length) {
-      const next = line ? `${line} ${words[i]}` : words[i];
+      // ช่องว่างที่ตกมาขึ้นต้นบรรทัดไม่ต้องพิมพ์
+      if (!line && !words[i].trim()) { i += 1; continue; }
+
+      const next = line + words[i];
       if (font.widthOfTextAtSize(next, size) <= room) { line = next; i += 1; continue; }
-      // คำเดียวยาวเกินบรรทัดว่างๆ ต้องตัดกลางคำ ไม่งั้นจะวนไม่จบ
-      if (!line) { line = clipText(font, words[i], room, size); i += 1; }
+
+      if (!line) {
+        line = fitPrefix(font, words[i], room, size);
+        words[i] = words[i].slice(line.length);
+      }
       break;
     }
 
@@ -141,7 +168,7 @@ function wrapLines(font, value, size, lines, maxX) {
       line = clipText(font, `${line} ...`, room, size);
       i = words.length;
     }
-    out.push(line);
+    if (line) out.push(line.trimEnd());
   }
   return out;
 }

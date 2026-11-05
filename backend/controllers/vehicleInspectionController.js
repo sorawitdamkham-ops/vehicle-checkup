@@ -22,6 +22,12 @@ const STATUS_SAVED = 3; // บันทึกผล
 const STATUS_RETURNED = 7; // ส่งกลับแก้ไข
 const STATUS_DONE = 6; // เสร็จสิ้น (คนที่ 3 ลงนามแล้ว = ปิดงาน)
 
+// หมายเหตุทุกข้อถูกนำไปต่อกันในกล่อง "ข้อบกพร่องที่ตรวจพบ" 7 บรรทัดของรายงาน PDF
+// วัดด้วยฟอนต์จริงได้ประมาณ 700 ตัวอักษร จึงตั้งยอดรวมเผื่อการตัดบรรทัดไว้ที่ 650
+// หน้าเว็บอ่านค่าจาก getOne ตัวเลขจึงมีที่เดียว
+const REMARK_MAX = 100;
+const REMARK_TOTAL_MAX = 650;
+
 // ข้อความคำรับรองเก็บไว้ที่ฝั่งเซิร์ฟเวอร์ ไม่รับจากหน้าเว็บ
 // เพราะถ้ารับมาจากหน้าเว็บ จะส่งข้อความอะไรมาเก็บเป็นหลักฐานก็ได้
 // หน้าเว็บอ่านค่านี้ไปแสดงผ่าน getOne จึงแสดงข้อความเดียวกับที่จะถูกบันทึกแน่นอน
@@ -159,6 +165,7 @@ exports.getOne = async (req, res) => {
       },
       // ข้อความที่หน้าเว็บต้องเอาไปแสดงข้างช่องติ๊ก ให้ตรงกับที่จะถูกบันทึกจริง
       certification_text: CERTIFICATION_TEXT,
+      remark_limits: { per_item: REMARK_MAX, total: REMARK_TOTAL_MAX },
       plan: { id: plan.id, year: plan.year, orgid: plan.orgid, statusid: plan.statusid },
       vehicle: {
         vehicle_id: vehicle.vehicle_id,
@@ -285,6 +292,28 @@ exports.save = async (req, res) => {
     const flag01 = (v) => (v === 1 || v === "1" ? 1 : v === 0 || v === "0" ? 0 : null);
     const sectionOf = (itemId) => result.sections.find((s) => s.item_id === itemId);
 
+    // หมายเหตุของข้อที่ไม่ปกติ เรียงแบบเดียวกับที่จะพิมพ์ลงรายงาน
+    const abnormal = template.items
+      .flatMap((item) => item.subitems)
+      .map((sub) => ({ name: sub.subitem_name, answer: cleanAnswers[sub.subitem_id] }))
+      .filter(({ answer }) => answer && flag01(answer.result) === 0)
+      .map(({ name, answer }) => ({ name, remark: String(answer.remark || "").trim() }));
+
+    // บังคับทั้งร่างและส่งผล เพราะยาวเกินคือข้อมูลที่หน้าเว็บปกติส่งมาไม่ได้
+    // ยอดรวมบังคับเฉพาะตอนส่งผล ระหว่างทำร่างยังกรอกครบก่อนแล้วค่อยย่อได้
+    const longRemarks = abnormal.filter((a) => a.remark.length > REMARK_MAX);
+    if (longRemarks.length) {
+      return res.status(400).json({
+        message: `หมายเหตุแต่ละข้อต้องไม่เกิน ${REMARK_MAX} ตัวอักษร`,
+        code: "REMARK_TOO_LONG",
+        issues: longRemarks.map((a) => ({
+          message: `หมายเหตุของข้อ "${a.name}" ยาวเกิน ${REMARK_MAX} ตัวอักษร`,
+        })),
+      });
+    }
+
+    const remarkTotal = abnormal.map((a) => a.remark).join(", ").length;
+
     // ── การดัดแปลงรถ และคำรับรองของผู้บันทึก ──────────────────
     //
     // ทั้งสองเรื่องไม่มีผลต่อคะแนน ด่านตรวจจึงอยู่ที่นี่ ไม่ได้อยู่ใน services/scoring.js
@@ -303,6 +332,13 @@ exports.save = async (req, res) => {
 
     if (submit) {
       const extraIssues = [];
+
+      // เกินกล่องในรายงานแล้วข้อความท้าย ๆ จะหาย บนเอกสารที่ต้องลงนาม
+      if (remarkTotal > REMARK_TOTAL_MAX) {
+        extraIssues.push({
+          message: `หมายเหตุรวมกันยาวเกินพื้นที่ในรายงาน (${remarkTotal}/${REMARK_TOTAL_MAX} ตัวอักษร) กรุณาย่อข้อความ`,
+        });
+      }
 
       // คะแนนหมวดอายุ/ระยะทางเลือกค่าที่ต่ำกว่า ถ้าเว้นเลขไมล์ รถที่วิ่งเยอะจะหลบการหักคะแนนได้
       // ด่านนี้อยู่ตรงนี้ ไม่อยู่ใน scoring.js เพราะการลงนามและรายงานก็คิดคะแนนด้วยตัวเดียวกัน

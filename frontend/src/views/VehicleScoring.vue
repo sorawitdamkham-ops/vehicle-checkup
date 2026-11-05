@@ -44,6 +44,9 @@ export default {
             isModified: null,
             modifyNote: "",
             modifyPhotoCount: 0,
+            // เพดานหมายเหตุมาจากเซิร์ฟเวอร์ ซึ่งเป็นผู้บังคับจริงตอนบันทึก
+            remarkMax: 0,
+            remarkTotalMax: 0,
             // คำรับรอง เริ่มที่ไม่ติ๊กทุกครั้งที่เปิดหน้า เพราะต้องรับรองข้อมูลชุดที่ส่งจริง
             // ไม่ใช่สืบทอดการติ๊กครั้งก่อนมา
             certified: false,
@@ -90,6 +93,25 @@ export default {
                 required: sum((s) => s.required),
                 incomplete,
             };
+        },
+        // หมายเหตุของข้อที่ไม่ปกติ เรียงตามแบบตรวจ เหมือนที่จะพิมพ์ลงรายงาน
+        abnormalRemarks() {
+            return this.checklistItems
+                .flatMap((item) => item.subitems)
+                .map((sub) => this.answers[sub.subitem_id])
+                .filter((answer) => answer && answer.result === 0)
+                .map((answer) => String(answer.remark || "").trim());
+        },
+        // นับลูกน้ำคั่นด้วย เพราะรายงานต่อข้อความแบบนี้ ตัวเลขจึงตรงกับที่เซิร์ฟเวอร์ตรวจ
+        remarkTotalUsed() {
+            return this.abnormalRemarks.join(", ").length;
+        },
+        remarkTotalPercent() {
+            if (!this.remarkTotalMax) return 0;
+            return Math.min(100, Math.round((this.remarkTotalUsed / this.remarkTotalMax) * 100));
+        },
+        remarkTotalOver() {
+            return this.remarkTotalUsed > this.remarkTotalMax;
         },
         checklistScoreText() {
             return this.fmt(this.checklistSummary.score);
@@ -219,6 +241,8 @@ export default {
                 // ข้อความคำรับรองมาจากเซิร์ฟเวอร์ ไม่เขียนไว้ที่หน้าเว็บ
                 // เพื่อให้ข้อความที่ผู้ใช้เห็นเป็นข้อความเดียวกับที่จะถูกบันทึกเป็นหลักฐาน
                 this.certificationText = data.certification_text || "";
+                this.remarkMax = data.remark_limits.per_item;
+                this.remarkTotalMax = data.remark_limits.total;
                 this.certifiedAt = ins.certified_at || null;
                 this.certifiedName = ins.certified_name || "";
                 this.certified = false;
@@ -356,6 +380,9 @@ export default {
         remarkMissing(id) {
             const a = this.answerOf(id);
             return a.result === 0 && !String(a.remark || "").trim();
+        },
+        remarkLength(id) {
+            return String(this.answerOf(id).remark || "").trim().length;
         },
         btnClass(id, value) {
             const base = "px-4 py-1.5 rounded border text-sm font-medium ";
@@ -586,6 +613,23 @@ export default {
                                 </div>
                             </div>
 
+                            <!-- หมายเหตุทุกข้อไปรวมอยู่ในกล่องเดียวของรายงาน PDF
+                                 เกินแล้วส่งผลไม่ได้ แต่ยังบันทึกฉบับร่างได้ -->
+                            <div v-if="abnormalRemarks.length" class="px-4 pt-3">
+                                <div class="flex flex-wrap justify-between gap-2 text-xs mb-1"
+                                    :class="remarkTotalOver ? 'text-red-600 font-semibold' : 'text-slate-600'">
+                                    <span>พื้นที่ในการกรอกข้อบกพร่อง</span>
+                                    <span>{{ remarkTotalUsed }}/{{ remarkTotalMax }} ตัวอักษร</span>
+                                </div>
+                                <div class="w-full h-2 bg-gray-200 rounded">
+                                    <div class="h-2 rounded" :class="remarkTotalOver ? 'bg-red-600' : 'bg-navy'"
+                                        :style="{ width: remarkTotalPercent + '%' }"></div>
+                                </div>
+                                <p v-if="remarkTotalOver" class="text-xs text-red-600 mt-1">
+                                    ยาวเกินพื้นที่ในรายงาน กรุณาย่อข้อความก่อนส่งผลการตรวจ
+                                </p>
+                            </div>
+
                             <div v-for="(item, idx) in checklistItems" :key="item.item_id"
                                 class="p-4" :class="idx > 0 ? 'border-t-4 border-gray-100' : ''">
                             <div class="flex items-center justify-between mb-2">
@@ -632,12 +676,18 @@ export default {
                                     </div>
                                 </div>
                                 <div v-if="answerOf(sub.subitem_id).result === 0" class="mt-2">
-                                    <textarea v-model="answers[sub.subitem_id].remark" rows="2"
+                                    <textarea v-model="answers[sub.subitem_id].remark" rows="2" :maxlength="remarkMax"
                                         placeholder="ระบุว่าไม่ปกติอย่างไร (จำเป็นต้องกรอก)"
                                         class="w-full border rounded px-3 py-2 text-sm"
                                         :class="remarkMissing(sub.subitem_id) ? 'border-red-500' : 'border-gray-300'"></textarea>
-                                    <p v-if="remarkMissing(sub.subitem_id)" class="text-xs text-red-600 mt-1">
-                                        กรุณาระบุหมายเหตุ</p>
+                                    <div class="flex justify-between gap-2 mt-1 text-xs">
+                                        <span class="text-red-600">
+                                            {{ remarkMissing(sub.subitem_id) ? "กรุณาระบุหมายเหตุ" : "" }}
+                                        </span>
+                                        <span :class="remarkLength(sub.subitem_id) >= remarkMax ? 'text-red-600' : 'text-slate-500'">
+                                            {{ remarkLength(sub.subitem_id) }}/{{ remarkMax }}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                             </div>
