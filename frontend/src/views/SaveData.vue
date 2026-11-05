@@ -353,7 +353,7 @@ export default {
 
         this.loading = true;
 
-        const response = await api.get("/plan/machine", {
+        const response = await api.get("/plan/vehicles", {
           params: {
             year: this.selectedYear,
           },

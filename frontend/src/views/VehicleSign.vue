@@ -392,9 +392,10 @@ export default {
                             </thead>
                             <tbody>
                                 <!-- แถวที่ลงนามแล้วคงพื้นเขียวอ่อนไว้ เพราะเป็นข้อมูล ไม่ใช่การตกแต่ง
-                                     ผู้ลงนามคนถัดไปต้องกวาดตาเห็นได้ทันทีว่าใครลงนามไปแล้ว -->
+                                     ผู้ลงนามคนถัดไปต้องกวาดตาเห็นได้ทันทีว่าใครลงนามไปแล้ว
+                                     ส่วนแถวสีทองเห็นเฉพาะเจ้าของคิว ใช้ my_turn ตัวเดียวกับปุ่มลงนาม -->
                                 <tr v-for="s in signInfo.signers" :key="s.order_approve" class="border-t border-line"
-                                    :class="s.signed ? 'bg-green-50' : ''">
+                                    :class="signInfo.my_turn && s.order_approve === signInfo.next_order ? 'bg-gold/20' : ''">
                                     <td class="text-center py-2 px-2">
                                         {{ s.order_approve }}
                                         <span class="block text-xs text-slate-500">{{ orderLabel(s.order_approve) }}</span>
@@ -418,7 +419,7 @@ export default {
                     </div>
 
                     <!-- ถึงคิวของคนที่เปิดดูอยู่ -->
-                    <div v-if="signInfo.my_turn" class="mt-4 pt-3 border-t border-line max-w-md space-y-2">
+                    <div v-if="signInfo.my_turn" class="mt-4 pt-3 border-t border-line max-w-md mx-auto space-y-2">
                         <label v-if="needTorScore" class="block">
                             <span class="text-sm text-slate-600">
                                 คะแนน ตรอ. (0-{{ signInfo.tor_max }}) · ต้องกรอกก่อนลงนามปิดงาน
@@ -442,7 +443,7 @@ export default {
                     <p v-else class="mt-4 text-sm text-green-700 font-medium">ลงนามครบทุกคนแล้ว</p>
 
                     <!-- ตีกลับ: เฉพาะผู้ดูแลระบบ -->
-                    <div v-if="canReturn" class="mt-4 pt-3 border-t border-line max-w-md">
+                    <div v-if="canReturn" class="mt-4 pt-3 border-t border-line max-w-md mx-auto text-center">
                         <button type="button" @click="showReturn = !showReturn"
                             class="text-sm text-red-700 hover:underline">
                             ตีกลับให้ผู้ตรวจแก้ไข

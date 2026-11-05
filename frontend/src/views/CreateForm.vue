@@ -245,7 +245,7 @@ export default {
                 <td class="text-center py-2">{{ index + 1 }}</td>
                 <td class="text-center py-2">{{ plan.year }}</td>
                 <td class="text-center py-2">
-                  {{ plan.organization?.name || "-" }}
+                  {{ plan.organization?.abbr || plan.organization?.name || "-" }}
                 </td>
                 <td class="text-center py-2">{{ plan.vehicleCount }}</td>
                 <td class="text-center py-2">

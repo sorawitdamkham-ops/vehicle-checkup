@@ -9,12 +9,12 @@ export default {
   },
 
   computed: {
-    receivedmachineid() {
-      return this.$route.query.machineid;
+    receivedVehicleId() {
+      return this.$route.query.vehicleId;
     },
 
     iframeUrl() {
-      return `https://logistic.egat.co.th/app/vehicle/detail.php?detail=${this.receivedmachineid}`;
+      return `https://logistic.egat.co.th/app/vehicle/detail.php?detail=${this.receivedVehicleId}`;
     },
   },
 
@@ -43,7 +43,7 @@ export default {
           <h1 class="text-3xl font-bold text-green-800">ประวัติการตรวจสภาพ</h1>
 
           <p class="text-gray-500 mt-2">
-            แสดงข้อมูล {{ receivedmachineid }} จากระบบค้นหาข้อมูลเครื่องจักรกล
+            แสดงข้อมูล {{ receivedVehicleId }} จากระบบค้นหาข้อมูลเครื่องจักรกล
           </p>
         </div>
 

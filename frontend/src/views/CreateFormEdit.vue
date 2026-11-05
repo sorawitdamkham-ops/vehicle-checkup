@@ -145,7 +145,7 @@ export default {
   methods: {
     async fetchData() {
       try {
-        const response = await api.get("/plan/data/machine", {
+        const response = await api.get("/plan/data/vehicles", {
           params: {
             year: this.receivedYear,
             orgid: this.receivedOrg,
@@ -189,7 +189,7 @@ export default {
           return;
         }
 
-        const response = await api.delete("/plan/delete-machines", {
+        const response = await api.delete("/plan/delete-selected", {
           params: {
             id: planIds,
           },

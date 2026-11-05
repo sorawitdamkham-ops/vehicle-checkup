@@ -85,25 +85,24 @@ export default {
         const actualResponse = await api.get(
           `/plan/status?statusid=6&year=${this.year}`,
         );
-        const actualData = actualResponse.data.machines;
+        const actualData = actualResponse.data.vehicles;
 
         // "item.organization.name" และ "item.vehicleCount"
         // ตัวแปร organization และ vehicleCount ถูกกำหนดที่ planController
-        const plannedLabels = plannedData.map((item) => item.organization.name);
+        const plannedLabels = plannedData.map((item) => item.organization.abbr);
         const plannedCounts = plannedData.map((item) => item.vehicleCount);
 
         const actualCountsByOrg = {};
         actualData.forEach((item) => {
-          const orgName = item.organization.name;
-          if (actualCountsByOrg[orgName]) {
-            actualCountsByOrg[orgName]++;
+          if (actualCountsByOrg[item.orgid]) {
+            actualCountsByOrg[item.orgid]++;
           } else {
-            actualCountsByOrg[orgName] = 1;
+            actualCountsByOrg[item.orgid] = 1;
           }
         });
 
-        const actualCounts = plannedLabels.map(
-          (label) => actualCountsByOrg[label] || 0,
+        const actualCounts = plannedData.map(
+          (item) => actualCountsByOrg[item.orgid] || 0,
         );
 
         this.chartData = {

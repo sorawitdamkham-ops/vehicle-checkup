@@ -553,11 +553,11 @@ export default {
                 <h3 class="font-medium text-navy mt-5 mb-2">สังกัด</h3>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <label class="block">
-                        <span class="text-sm text-slate-600">ฝ่าย</span>
+                        <span class="text-sm text-slate-600">หน่ยงาน</span>
                         <select v-model="draft.orgid" :disabled="readonly" @change="onOrgChange"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-                            <option value="">— เลือกฝ่าย —</option>
-                            <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">{{ d.name }}</option>
+                            <option value="">— เลือกหน่วยงาน —</option>
+                            <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">{{ d.abbr }}</option>
                         </select>
                     </label>
 
@@ -566,8 +566,8 @@ export default {
                         <select v-model.number="selectedSectionId" :disabled="readonly || !draft.orgid"
                             @change="onSectionChange"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-                            <option :value="null">— สังกัดระดับฝ่าย —</option>
-                            <option v-for="s in sections" :key="s.unit_id" :value="s.unit_id">{{ s.name }}</option>
+                            <option :value="null">— สังกัดกอง —</option>
+                            <option v-for="s in sections" :key="s.unit_id" :value="s.unit_id">{{ s.abbr }}</option>
                         </select>
                     </label>
 
@@ -576,8 +576,8 @@ export default {
                         <select :value="draft.unit_id !== selectedSectionId ? draft.unit_id : ''"
                             :disabled="readonly || !selectedSectionId" @change="onDepartmentChange"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-                            <option value="">— สังกัดระดับกอง —</option>
-                            <option v-for="d in departments" :key="d.unit_id" :value="d.unit_id">{{ d.name }}</option>
+                            <option value="">— สังกัดแผนก —</option>
+                            <option v-for="d in departments" :key="d.unit_id" :value="d.unit_id">{{ d.abbr }}</option>
                         </select>
                     </label>
                 </div>

@@ -145,7 +145,7 @@ exports.findbyyear = async (req, res) => {
         {
           model: ChkOrganize,
           as: "organization",
-          attributes: ["costctr", "name"],
+          attributes: ["costctr", "name", "abbr"],
         },
       ],
 
@@ -154,6 +154,7 @@ exports.findbyyear = async (req, res) => {
         "ChkCheckupplan.orgid",
         "organization.costctr",
         "organization.name",
+        "organization.abbr",
       ],
 
       order: [
@@ -180,7 +181,7 @@ exports.findbyyear = async (req, res) => {
   }
 };
 
-exports.findmachine = async (req, res) => {
+exports.findVehiclePlans = async (req, res) => {
   try {
     const { year } = req.query;
     const user = req.user;
@@ -294,13 +295,13 @@ exports.updatestatus = async (req, res) => {
   }
 };
 
-exports.deleteSelectedMachines = async (req, res) => {
+exports.deleteSelectedPlans = async (req, res) => {
   try {
     const { id } = req.query;
     if (!id || id.length === 0) {
       return res
         .status(400)
-        .json({ error: "No machines selected for deletion." });
+        .json({ error: "No plans selected for deletion." });
     }
 
     await Chkplan.destroy({
@@ -311,9 +312,9 @@ exports.deleteSelectedMachines = async (req, res) => {
 
     res
       .status(200)
-      .json({ message: "Selected machines deleted successfully." });
+      .json({ message: "Selected plans deleted successfully." });
   } catch (error) {
-    console.error("Error deleting machines:", error);
+    console.error("Error deleting plans:", error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -346,7 +347,7 @@ exports.findbystatus = async (req, res) => {
       whereCondition.orgid = requestedOrgid;
     }
 
-    const machines = await Chkplan.findAll({
+    const vehicles = await Chkplan.findAll({
       include: [
         {
           model: ChkStatus,
@@ -381,8 +382,8 @@ exports.findbystatus = async (req, res) => {
     });
 
     return res.status(200).json({
-      machines,
-      count: machines.length,
+      vehicles,
+      count: vehicles.length,
     });
   } catch (error) {
     console.error("findbystatus error:", error);

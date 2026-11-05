@@ -68,6 +68,14 @@ test("ใช้ค่าที่น้อยกว่าระหว่าง�
     assert.equal(sec(r, "AGE_MILE").score, 20);
 });
 
+// ด่านบังคับเลขไมล์อยู่ที่ save() ส่วนตัวคำนวณต้องคิดคะแนนต่อได้
+// เพราะการลงนามและรายงานคำนวณงานเดิมที่ส่งไปแล้วโดยไม่มีเลขไมล์ด้วยตัวนี้
+test("เลขไมล์ว่างยังคิดคะแนนจากอายุได้ เพื่อให้งานเดิมปิดงานได้", () => {
+    const r = scoreInspection(car, input({ ageManual: { years: 5, months: 0 } }));
+    assert.equal(r.mileage.value, null);
+    assert.equal(sec(r, "AGE_MILE").score, 30);
+});
+
 test("เกณฑ์ ตรอ.: รถยนต์เกิน 7 ปี จักรยานยนต์เกิน 5 ปี", () => {
     const req = (t, y, m) => scoreInspection(t, input({ ageManual: { years: y, months: m } })).tor.required;
     assert.deepEqual([req(car, 7, 0), req(car, 7, 1), req(moto, 5, 0), req(moto, 5, 1)], [false, true, false, true]);

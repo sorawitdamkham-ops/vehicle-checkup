@@ -11,8 +11,8 @@ export default {
   // กำหนดตัวแปรข้อมูลที่จะใช้ให้ computed จำไว้
   data() {
     return {
-      machines: [],
-      searchmachines: "",
+      vehicles: [],
+      searchVehicles: "",
       years: [],
       loading: true,
 
@@ -31,7 +31,7 @@ export default {
     await this.fetchOrgs();
 
     if (this.selectedYear) {
-      await this.fetchMachine();
+      await this.fetchVehicles();
     } else {
       this.loading = false;
     }
@@ -58,21 +58,18 @@ export default {
           })
           .catch(() => {});
 
-        this.fetchMachine();
+        this.fetchVehicles();
       },
     },
 
-    filteredMachines() {
-      const searchQuery = this.searchmachines.toLowerCase().trim();
+    filteredVehicles() {
+      const searchQuery = this.searchVehicles.toLowerCase().trim();
 
-      return this.machines
+      return this.vehicles
         .filter((item) => {
           const plateNo = item.detail?.plate_no?.toLowerCase() || "";
 
-          const orgName =
-            item.organization?.name?.toLowerCase() ||
-            item.detail?.newdept?.toLowerCase() ||
-            "";
+          const orgName = item.organization?.name?.toLowerCase() || "";
 
           const matchedSearch =
             plateNo.includes(searchQuery) || orgName.includes(searchQuery);
@@ -188,25 +185,25 @@ export default {
       }
     },
 
-    async fetchMachine() {
+    async fetchVehicles() {
       try {
         if (!this.selectedYear) {
-          this.machines = [];
+          this.vehicles = [];
           return;
         }
 
         this.loading = true;
 
-        const response = await api.get("/plan/machine", {
+        const response = await api.get("/plan/vehicles", {
           params: {
             year: this.selectedYear,
           },
         });
 
-        this.machines = Array.isArray(response.data) ? response.data : [];
+        this.vehicles = Array.isArray(response.data) ? response.data : [];
       } catch (error) {
-        console.error("Error fetching machine data:", error);
-        this.machines = [];
+        console.error("Error fetching vehicle data:", error);
+        this.vehicles = [];
       } finally {
         this.loading = false;
       }
@@ -355,7 +352,7 @@ export default {
 
         <div class="flex justify-center items-center">
           <input
-            v-model="searchmachines"
+            v-model="searchVehicles"
             type="text"
             placeholder="ค้นหายานพาหนะ"
             class="bg-mist border border-line text-navy rounded-lg text-center py-2 px-4 mb-4 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
@@ -381,14 +378,14 @@ export default {
                   กำลังโหลดข้อมูล...
                 </td>
               </tr>
-              <tr v-else-if="filteredMachines.length === 0">
+              <tr v-else-if="filteredVehicles.length === 0">
                 <td colspan="6" class="text-center py-4 text-slate-500">
                   ไม่พบข้อมูล
                 </td>
               </tr>
               <!--วนลูปในการสร้างรายการข้อมูล-->
               <tr
-                v-for="(item, index) in filteredMachines"
+                v-for="(item, index) in filteredVehicles"
                 v-else
                 :key="item.id"
                 class="even:bg-mist/40 hover:bg-mist transition-colors"
@@ -402,7 +399,7 @@ export default {
                 </td>
 
                 <td class="text-center py-2">
-                  {{ item.organization?.name || item.detail?.newdept || "-" }}
+                  {{ item.organization?.name || "-" }}
                 </td>
 
                 <td class="text-center py-2">

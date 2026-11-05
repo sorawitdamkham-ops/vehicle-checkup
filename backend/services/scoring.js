@@ -173,7 +173,7 @@ function scoreInspection(template, input) {
             // เลือกค่าที่น้อยกว่าระหว่างคะแนนอายุกับคะแนนระยะทาง
             const candidates = [ageScoreH, mileScoreH].filter((x) => x !== null);
             if (candidates.length) scoreH = Math.min(...candidates);
-            else pending("AGE_MILEAGE_MISSING", "กรอกเลขไมล์หรืออายุรถอย่างน้อยหนึ่งอย่าง");
+            else pending("AGE_MILEAGE_MISSING", "กรอกเลขไมล์และอายุรถ");
         } else if (item.item_type === "TOR") {
             if (torRequired === null) {
                 pending("AGE_UNKNOWN", "ต้องทราบอายุรถก่อน จึงจะรู้ว่าต้องตรวจ ตรอ. หรือไม่");

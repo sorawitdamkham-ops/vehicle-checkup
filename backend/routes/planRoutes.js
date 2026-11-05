@@ -7,8 +7,8 @@ const planController = require("../controllers/plancontroller");
 router.get("/plan/status", planController.findbystatus);
 router.get("/plan/year", planController.getDistinctYears);
 router.get("/plan/data", planController.findbyyear);
-router.get("/plan/data/machine", planController.findbydept);
-router.get("/plan/machine", planController.findmachine);
+router.get("/plan/data/vehicles", planController.findbydept);
+router.get("/plan/vehicles", planController.findVehiclePlans);
 
 // Update
 router.put("/plan/updatestatus/:id", planController.updatestatus);
@@ -17,7 +17,7 @@ router.put("/plan/updatestatus/:id", planController.updatestatus);
 router.post("/plan/addplan", planController.addPlan);
 
 // Delete
-router.delete("/plan/delete-machines", planController.deleteSelectedMachines);
+router.delete("/plan/delete-selected", planController.deleteSelectedPlans);
 
 /* Form */
 // Get
