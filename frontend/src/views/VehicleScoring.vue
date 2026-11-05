@@ -4,6 +4,7 @@ import api from "@/services/api";
 import InspectionSigners from "@/components/InspectionSigners.vue";
 import InspectionPhotos from "@/components/InspectionPhotos.vue";
 import InspectionAttachments from "@/components/InspectionAttachments.vue";
+import InspectionGuide from "@/components/InspectionGuide.vue";
 
 function todayYmd() {
     const d = new Date();
@@ -13,7 +14,7 @@ function todayYmd() {
 
 export default {
     name: "VehicleScoring",
-    components: { InspectionSigners, InspectionPhotos, InspectionAttachments },
+    components: { InspectionSigners, InspectionPhotos, InspectionAttachments, InspectionGuide },
     data() {
         return {
             selectedVehicle: null, // มาจากรอบตรวจที่เปิดอยู่
@@ -49,6 +50,7 @@ export default {
             certificationText: "",
             certifiedAt: null,
             certifiedName: "",
+            guideTopic: null, // คู่มือที่เปิดอยู่: age, tor, checklist, summary หรือ null
         };
     },
     computed: {
@@ -306,6 +308,12 @@ export default {
         onModifyPhotoCount(count) {
             this.modifyPhotoCount = count;
         },
+        // ใช้กับตอนผู้ใช้เลือกเองเท่านั้น ไม่ใช้ watch เพราะจะไปดึงเคอร์เซอร์
+        // ทุกครั้งที่เปิดรอบตรวจที่เคยตอบว่ามีการดัดแปลงไว้แล้ว
+        // ต้องรอ nextTick เพราะช่องกรอกอยู่ใน v-if ยังไม่ถูกสร้างตอนที่ค่าเพิ่งเปลี่ยน
+        focusModifyNote() {
+            this.$nextTick(() => this.$refs.modifyNoteInput?.focus());
+        },
 
         buildPayload() {
             const blank = (v) => (v === "" ? null : v);
@@ -429,10 +437,15 @@ export default {
                         <section class="bg-white border border-line rounded-xl shadow-sm overflow-hidden">
                             <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <h2 class="font-bold text-lg">
-                                        1. อายุหรือระยะทาง
-                                        
-                                    </h2>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h2 class="font-bold text-lg">
+                                            1. อายุหรือระยะทาง
+                                        </h2>
+                                        <button type="button" @click="guideTopic = 'age'"
+                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                            ดูคู่มือการตรวจ
+                                        </button>
+                                    </div>
             
                                     <div class="text-xl font-bold">
                                         {{ result ? sectionScoreText(result.sections[0].item_id) : "—" }} / 40
@@ -494,10 +507,15 @@ export default {
                         <section class="bg-white border border-line rounded-xl shadow-sm overflow-hidden">
                             <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <h2 class="font-bold text-lg">
-                                        2. ตรอ./กรมขนส่งทางบก
-                                        
-                                    </h2>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h2 class="font-bold text-lg">
+                                            2. ตรอ./กรมขนส่งทางบก
+                                        </h2>
+                                        <button type="button" @click="guideTopic = 'tor'"
+                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                            ดูคู่มือการตรวจ
+                                        </button>
+                                    </div>
                                     <div class="text-xl font-bold">
                                         {{ result ? sectionScoreText(result.sections[1].item_id) : "—" }} / 20
                                     </div>
@@ -553,10 +571,15 @@ export default {
                             class="bg-white border border-line rounded-xl shadow-sm overflow-hidden">
                             <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <h2 class="font-bold text-lg">
-                                        3. ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ
-                                        
-                                    </h2>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h2 class="font-bold text-lg">
+                                            3. ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ
+                                        </h2>
+                                        <button type="button" @click="guideTopic = 'checklist'"
+                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                            ดูคู่มือการตรวจ
+                                        </button>
+                                    </div>
                                     <div class="text-xl font-bold">
                                         {{ checklistScoreText }} / {{ checklistTotalScore }}
                                     </div>
@@ -638,7 +661,8 @@ export default {
                             <span>ไม่มีการดัดแปลง</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" :value="1" v-model="isModified" :disabled="!editable" />
+                            <input type="radio" :value="1" v-model="isModified" :disabled="!editable"
+                                @change="focusModifyNote" />
                             <span>มีการดัดแปลง</span>
                         </label>
                     </div>
@@ -659,7 +683,7 @@ export default {
                             <label class="block text-sm font-semibold mb-1">
                                 ดัดแปลงอะไรไป <span class="text-red-600">*</span>
                             </label>
-                            <textarea v-model="modifyNote" :disabled="!editable" rows="2" maxlength="512"
+                            <textarea ref="modifyNoteInput" v-model="modifyNote" :disabled="!editable" rows="2" maxlength="512"
                                 placeholder="อธิบายการดัดแปลงโดยสรุป"
                                 class="bg-mist border border-line text-navy rounded-lg px-2 py-1 w-full text-sm disabled:bg-gray-100 focus:outline-none focus:bg-white focus:border-navy"></textarea>
                         
@@ -706,6 +730,12 @@ export default {
                                 <span :class="verdictClass"
                                     class="inline-block mt-2 px-3 py-1 rounded-full text-sm font-semibold">{{
                                         verdictText }}</span>
+                                <div class="mt-2">
+                                    <button type="button" @click="guideTopic = 'summary'"
+                                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                        วิธีสรุปผล
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="mt-4">
@@ -782,5 +812,8 @@ export default {
 
 
         </div>
+
+        <InspectionGuide mode="drawer" :topic="guideTopic" :template="template" :result="result"
+            @close="guideTopic = null" />
     </div>
 </template>

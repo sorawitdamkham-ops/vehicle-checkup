@@ -3,9 +3,11 @@
 <script>
 import Swal from "sweetalert2";
 import api from "@/services/api";
+import InspectionGuide from "@/components/InspectionGuide.vue";
 
 export default {
     name: "VehicleSign",
+    components: { InspectionGuide },
     data() {
         return {
             inspectionId: "",
@@ -18,6 +20,7 @@ export default {
             saving: false,
             error: "",
             message: "",
+            guideTopic: null, // คู่มือที่เปิดอยู่: age, tor, checklist, summary หรือ null
         };
     },
     computed: {
@@ -55,6 +58,7 @@ export default {
                 if (!checklistIds.has(s.item_id)) {
                     rows.push({
                         key: `item-${s.item_id}`,
+                        guide: s.item_type === "AGE_MILE" ? "age" : "tor",
                         name: s.item_name,
                         score: s.score,
                         max: s.max,
@@ -67,6 +71,7 @@ export default {
                 if (!collapsed) {
                     collapsed = {
                         key: "checklist",
+                        guide: "checklist",
                         name: "ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ",
                         score: 0,
                         max: 0,
@@ -315,6 +320,7 @@ export default {
                                 <th class="text-center py-2 px-2">หมวดการตรวจ</th>
                                 <th class="text-center py-2 px-2">คะแนน</th>
                                 <th class="text-center py-2 px-2">เต็ม</th>
+                                <th class="text-center py-2 px-2">คู่มือ</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -329,6 +335,12 @@ export default {
                                 </td>
                                 <td class="text-center py-2 px-2 font-medium">{{ fmt(row.score) }}</td>
                                 <td class="text-center py-2 px-2 text-slate-500">{{ row.max }}</td>
+                                <td class="text-center py-2 px-2">
+                                    <button type="button" @click="guideTopic = row.guide"
+                                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                        ดูคู่มือ
+                                    </button>
+                                </td>
                             </tr>
                         </tbody>
                         <tfoot>
@@ -336,6 +348,7 @@ export default {
                                 <td class="py-2 px-2">รวม</td>
                                 <td class="text-center py-2 px-2">{{ fmt(result.total) }}</td>
                                 <td class="text-center py-2 px-2">{{ result.total_max }}</td>
+                                <td></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -352,6 +365,10 @@ export default {
                                     ? "คะแนนต่ำกว่าเกณฑ์ " + fmt(result.unfit_threshold)
                                     : "คะแนนไม่ต่ำกว่าเกณฑ์" }}
                         </span>
+                        <button type="button" @click="guideTopic = 'summary'"
+                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                            วิธีสรุปผล
+                        </button>
                         <span class="text-sm text-slate-500">สถานะ: {{ signInfo.statusid === 7 ? "ส่งกลับแก้ไข" : "" }}</span>
                     </div>
 
@@ -473,5 +490,8 @@ export default {
                 </div>
             </template>
         </div>
+
+        <InspectionGuide mode="modal" :topic="guideTopic" :template="detail ? detail.template : null" :result="result"
+            @close="guideTopic = null" />
     </div>
 </template>
