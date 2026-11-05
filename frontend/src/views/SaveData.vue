@@ -504,7 +504,7 @@ export default {
 
     async inspectionCreate(plan_id) {
       try {
-        const response = await api.post("/inspection/create", {
+        const response = await api.post("/vehicle-inspection/create", {
           plan_id,
         });
 
@@ -517,17 +517,17 @@ export default {
 
     async createForm(form_id, inspection_id) {
       try {
-        const itemdata = await api.get(`/inspection/item/${form_id}`);
+        const itemdata = await api.get(`/vehicle-inspection/form-items/${form_id}`);
 
         for (const item of itemdata.data) {
-          await api.post("/inspection/form/create", {
+          await api.post("/vehicle-inspection/details/create", {
             inspection_id,
             item_id: item.item_id,
           });
         }
 
         // เพิ่มบรรทัดนี้: สร้างแถว chk_inspecsubdetails ให้ครบทุก detail ที่เพิ่งสร้างไป
-        await api.post("/inspection/subitem/create", {
+        await api.post("/vehicle-inspection/subdetails/create", {
           inspection_id,
         });
 

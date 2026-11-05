@@ -7,6 +7,7 @@ const vehicleManageController = require("../controllers/vehicleManageController"
 const { requireRole } = require("../middlewares/authMiddleware");
 const scoringController = require("../controllers/scoringController");
 const vehicleInspectionController = require("../controllers/vehicleInspectionController");
+const vehicleInspectionStartController = require("../controllers/vehicleInspectionStartController");
 const vehicleSignController = require("../controllers/vehicleSignController");
 const vehicleInspectionFileController = require("../controllers/vehicleInspectionFileController");
 
@@ -114,6 +115,12 @@ router.post("/scoring/preview", scoringController.preview);
 // ต้องประกาศก่อน "/vehicle-inspection/:inspection_id" ไม่งั้น express จะจับคำว่า
 // pending-signatures ไปเป็นค่าของ :inspection_id
 router.get("/vehicle-inspection/pending-signatures", vehicleSignController.pendingSignatures);
+
+// ปุ่ม "เริ่มตรวจ" ในหน้า SaveData
+router.get("/vehicle-inspection/form-items/:form_id", vehicleInspectionStartController.getFormItems);
+router.post("/vehicle-inspection/create", vehicleInspectionStartController.createInspection);
+router.post("/vehicle-inspection/details/create", vehicleInspectionStartController.createDetails);
+router.post("/vehicle-inspection/subdetails/create", vehicleInspectionStartController.createSubDetails);
 
 // บันทึกผลการตรวจสภาพ (สคีมาใหม่)
 router.get("/vehicle-inspection/:inspection_id", vehicleInspectionController.getOne);

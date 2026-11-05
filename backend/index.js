@@ -16,7 +16,6 @@ const { BASE, PORT, frontendBaseUrl } = require("./config/env");
 const authRoutes = require("./routes/authRoutes");
 const chkOrganizeRoutes = require("./routes/organizeRoutes");
 const planRoutes = require("./routes/planRoutes");
-const inspectionRoute = require("./routes/inspectionRoutes");
 const vehicleCheckupRoutes = require("./routes/vehicleCheckupRoutes");
 const userManageRoutes = require("./routes/userManageRoutes");
 const reportRoutes = require("./routes/reportRoutes");
@@ -72,7 +71,6 @@ app.use(BASE, reportRoutes);
 app.use(BASE, importRoutes);
 app.use(BASE, chkOrganizeRoutes);
 app.use(BASE, planRoutes);
-app.use(BASE, inspectionRoute);
 
 // Uploads
 app.use(`${BASE}/uploads`, express.static(path.join(__dirname, "uploads")));

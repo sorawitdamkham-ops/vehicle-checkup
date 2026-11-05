@@ -1,12 +1,18 @@
+// ขั้นตอนของปุ่ม "เริ่มตรวจ" ในหน้า SaveData
+// หน้าเว็บเรียกเรียงกันเพื่อสร้างรอบตรวจและแถวคำตอบไว้รอให้ผู้ตรวจกรอก
+//   1. POST /vehicle-inspection/create             สร้างรอบตรวจ
+//   2. GET  /vehicle-inspection/form-items/:form_id ดึงหมวดของแบบตรวจ
+//   3. POST /vehicle-inspection/details/create     สร้างแถวคะแนนของแต่ละหมวด
+//   4. POST /vehicle-inspection/subdetails/create  สร้างแถวคำตอบของข้อย่อย
+
 const inspectionitems = require("../models/chk_inspectionitem.js");
 const inspectionsubitems = require("../models/chk_inspectionsubitem.js");
 const inspectiondetail = require("../models/chk_inspectiondetail.js");
 const inspections = require("../models/chk_inspection.js");
 const inspectionsubdetail = require("../models/chk_inspecsubdetail");
 
-// GET /inspection/item/:form_id - ดึงหมวดการตรวจ (items) ของแบบฟอร์มนั้น
-// สคีมาใหม่ chk_inspectionitems ผูกกับ form_id (คอลัมน์ machinetype_id เดิมถูกตัดออกแล้ว)
-exports.findBytype = async (req, res) => {
+// GET /vehicle-inspection/form-items/:form_id - ดึงหมวดการตรวจ (items) ของแบบฟอร์มนั้น
+exports.getFormItems = async (req, res) => {
   try {
     const { form_id } = req.params;
 
@@ -65,7 +71,7 @@ exports.createInspection = async (req, res) => {
   }
 };
 
-exports.createForm = async (req, res) => {
+exports.createDetails = async (req, res) => {
   const { inspection_id } = req.body;
   const { item_id } = req.body;
 
@@ -87,7 +93,7 @@ exports.createForm = async (req, res) => {
   }
 };
 
-exports.createSubInspection = async (req, res) => {
+exports.createSubDetails = async (req, res) => {
   const { inspection_id } = req.body;
 
   try {
