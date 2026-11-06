@@ -322,6 +322,17 @@ export default {
             const [y, m, d] = ymd.split("-").map(Number);
             return new Date(y, m - 1, d).toLocaleDateString("th-TH", { year: "numeric", month: "long", day: "numeric" });
         },
+        // เวลาจาก API เป็น UTC ต้องแปลงก่อนแสดง จะตัดข้อความมาแสดงตรงๆ ไม่ได้
+        thaiDateTime(value) {
+            if (!value) return "-";
+            return new Date(value).toLocaleString("th-TH", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+        },
         schedulePreview() {
             if (!this.selectedVehicle) return;
             clearTimeout(this.timer);
@@ -829,7 +840,7 @@ export default {
 
                                 <p v-if="certifiedAt" class="text-xs text-slate-500">
                                     รับรองครั้งล่าสุดโดย {{ certifiedName || "-" }}
-                                    เมื่อ {{ String(certifiedAt).replace("T", " ").slice(0, 16) }}
+                                    เมื่อ {{ thaiDateTime(certifiedAt) }}
                                     · ส่งผลใหม่ต้องติ๊กรับรองอีกครั้ง
                                 </p>
 

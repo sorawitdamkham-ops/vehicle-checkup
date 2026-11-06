@@ -2,9 +2,10 @@
 //
 //   หน้า 1  โหลดแบบฟอร์มต้นแบบ (vehicle_form.pdf ใบเดียวใช้ทุกแบบตรวจ)
 //           แล้วพ่นข้อมูลลงตามพิกัดใน vehicleFormTemplate.js
-//   หน้า 2  สร้างเอง: รูปถ่ายประกอบการตรวจ 6 ช่อง
+//   ถัดไป   สร้างเอง: รายละเอียดการดัดแปลง เฉพาะรถที่ตอบว่า "มี"
+//   ท้ายสุด สร้างเอง: รูปถ่ายประกอบการตรวจ 6 ช่อง
 //
-// ข้อมูลทั้งหมดมาจาก 3 endpoint ที่มีอยู่แล้ว ไม่ต้องมี API เฉพาะสำหรับ PDF
+// ข้อมูลทั้งหมดมาจาก endpoint ที่มีอยู่แล้ว ไม่ต้องมี API เฉพาะสำหรับ PDF
 
 import { PDFDocument, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
@@ -110,6 +111,22 @@ function thaiDate(value) {
   return `${d}/${m}/${Number(y) + 543}`;
 }
 
+// เวลารับรองเก็บเป็นเวลาสากล ต้องแปลงเป็นเวลาไทยเสมอ ไม่ขึ้นกับเครื่องที่เปิด
+// 2026-11-06T07:30:00.000Z -> 6 พ.ย. 2569 เวลา 14:30 น.
+function thaiDateTime(value) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return "-";
+
+  const timeZone = "Asia/Bangkok";
+  const day = date.toLocaleDateString("th-TH", {
+    day: "numeric", month: "short", year: "numeric", timeZone,
+  });
+  const time = date.toLocaleTimeString("th-TH", {
+    hour: "2-digit", minute: "2-digit", hour12: false, timeZone,
+  });
+  return `${day} เวลา ${time} น.`;
+}
+
 const fmtScore = (n) =>
   n === null || n === undefined ? "-" : Number(n).toFixed(2).replace(/\.00$/, "");
 
@@ -175,16 +192,22 @@ function wrapLines(font, value, size, lines, maxX) {
 
 // ───────────────────────── ดึงข้อมูล ─────────────────────────
 async function fetchReportData(inspectionId) {
-  const [detailRes, signRes, fileRes] = await Promise.all([
+  const [detailRes, signRes, fileRes, modifyPhotoRes, modifyDocRes] = await Promise.all([
     api.get(`/vehicle-inspection/${inspectionId}`),
     api.get(`/vehicle-inspection/${inspectionId}/signers`),
     api.get(`/vehicle-inspection/${inspectionId}/files`),
+    api.get(`/vehicle-inspection/${inspectionId}/files/kind/modify_photo`),
+    api.get(`/vehicle-inspection/${inspectionId}/files/kind/modify_doc`),
   ]);
+
+  const uploaded = (res) => (res.data.items || []).filter((item) => item.file_path);
 
   return {
     detail: detailRes.data,
     signers: signRes.data.signers || [],
     slots: fileRes.data.slots || [],
+    modifyPhotos: uploaded(modifyPhotoRes),
+    modifyDocs: uploaded(modifyDocRes),
   };
 }
 
@@ -225,6 +248,10 @@ function drawTick(page, spot, scale = 1) {
   line({ x: spot.x, y: spot.y + 3.5 * s }, { x: spot.x + 3 * s, y: spot.y });
   line({ x: spot.x + 3 * s, y: spot.y }, { x: spot.x + 8.5 * s, y: spot.y + 8 * s });
 }
+
+// ข้อมูล modify_* มีความหมายเฉพาะเมื่อ is_modified = 1
+// ตอบ "ไม่มี" แล้วข้อมูลเดิมยังค้างในฐานข้อมูลได้ จึงห้ามดูจากการมีไฟล์หรือข้อความ
+const isModified = (inspection) => Number(inspection.is_modified) === 1;
 
 function drawFirstPage(page, font, data, issues) {
   const { detail, signers } = data;
@@ -367,6 +394,33 @@ function drawFirstPage(page, font, data, issues) {
     });
   }
 
+  // ---------- การดัดแปลงยานพาหนะ ----------
+  // ต้องเทียบแบบเจาะจง เพราะ Number(null) ได้ 0 รอบที่ยังไม่ตอบจะกลายเป็น "ไม่มี"
+  const M = T.modification;
+  if (isModified(inspection)) drawTick(page, M.yes, M.scale);
+  else if (inspection.is_modified !== null && inspection.is_modified !== undefined) {
+    drawTick(page, M.none, M.scale);
+  }
+
+  // ---------- คำรับรองของผู้ตรวจ ----------
+  // ยังไม่รับรองก็พิมพ์ข้อความไว้ ไม่ให้เหลือช่องเปล่าที่ไม่รู้ว่าคืออะไร แต่ไม่ติ๊ก
+  const C = T.certification;
+  const certifyText = inspection.certified_text || detail.certification_text;
+  if (certifyText) {
+    text(
+      clipText(font, certifyText, C.text.maxX - C.text.x, C.text.size),
+      C.text.x, C.text.y, C.text.size,
+    );
+  }
+  if (inspection.certified_at) {
+    drawTick(page, C.tick, C.tickScale);
+    const certifier = `รับรองโดย ${safe(inspection.certified_name)} เมื่อ ${thaiDateTime(inspection.certified_at)}`;
+    text(
+      clipText(font, certifier, C.certifier.maxX - C.certifier.x, C.certifier.size),
+      C.certifier.x, C.certifier.y, C.certifier.size,
+    );
+  }
+
   // ---------- ตารางผู้ลงนาม ----------
   const G = T.signers;
   const lift = G.onDots ? DOT_LIFT : 0;
@@ -407,75 +461,186 @@ function startAttachmentPage(pdfDoc, font, title, subtitle) {
   return page;
 }
 
-// ───────────────────────── หน้า 2: รูปถ่าย ─────────────────────────
+// วาดรูป 1 ช่องพร้อมชื่อใต้กรอบ ใช้ร่วมกันทั้งหน้ารูปถ่ายและหน้าการดัดแปลง
+async function drawPhotoCell(page, font, cell, filePath, loadImage) {
+  const { x, top, width, boxHeight, captionHeight, caption } = cell;
+
+  page.drawRectangle({
+    x,
+    y: top - boxHeight,
+    width,
+    height: boxHeight,
+    borderColor: GREY,
+    borderWidth: 0.7,
+  });
+
+  // ชื่อภาพผู้ตรวจตั้งเองได้ ยาวแค่ไหนก็ได้ ต้องตัดไม่ให้ล้นไปทับช่องข้างๆ
+  page.drawText(clipText(font, caption, width, A.text.body), {
+    x,
+    y: top - boxHeight - captionHeight + 5,
+    size: A.text.body,
+    font,
+    color: BLACK,
+  });
+
+  const note = (message) =>
+    page.drawText(message, {
+      x: x + (width - font.widthOfTextAtSize(message, A.text.body)) / 2,
+      y: top - boxHeight / 2,
+      size: A.text.body,
+      font,
+      color: GREY,
+    });
+
+  if (!filePath) {
+    note("ไม่มีภาพ");
+    return;
+  }
+
+  // รูปเสียหรือโหลดไม่ได้ ต้องบอกให้เห็น ไม่ใช่ปล่อยกรอบว่างเงียบๆ
+  const image = await loadImage(filePath);
+  if (!image) {
+    note("โหลดภาพไม่สำเร็จ");
+    return;
+  }
+
+  const size = fitIntoBox(image.width, image.height, width - 8, boxHeight - 8);
+  page.drawImage(image, {
+    x: x + (width - size.w) / 2,
+    y: top - boxHeight + (boxHeight - size.h) / 2,
+    width: size.w,
+    height: size.h,
+  });
+}
+
+// ───────────────────────── หน้ารายละเอียดการดัดแปลง ─────────────────────────
+// ลำดับ: คำอธิบาย -> เอกสารแนบ -> รูป
+// ความยาวขึ้นกับข้อมูล จึงวางต่อกันลงมาแล้วขึ้นหน้าใหม่เองเมื่อที่ไม่พอ
+async function drawModifyPages(pdfDoc, font, data, subtitle, loadImage) {
+  const { lineHeight, sectionGap, headingHeight, dotDrop, photoGrid: grid } = A.modifyPage;
+  const title = "รายละเอียดการดัดแปลงยานพาหนะ";
+  const left = A.margin;
+  const contentW = A.size[0] - A.margin * 2;
+
+  let page = startAttachmentPage(pdfDoc, font, title, subtitle);
+  let y = A.contentTopY;
+
+  const newPage = () => {
+    page = startAttachmentPage(pdfDoc, font, `${title} (ต่อ)`, subtitle);
+    y = A.contentTopY;
+  };
+  const roomLeft = () => y - A.bottomY;
+
+  const drawLine = (message) => {
+    page.drawText(message, { x: left, y: y - 11, size: A.text.body, font, color: BLACK });
+    y -= lineHeight;
+  };
+  // ข้อความที่ระบบเติมมีเส้นประรองรับ ให้ดูเหมือนช่องกรอกบนหน้าแบบฟอร์ม
+  const drawAnswer = (message) => {
+    const dotY = y - 11 - dotDrop;
+    page.drawLine({
+      start: { x: left, y: dotY },
+      end: { x: left + contentW, y: dotY },
+      thickness: 0.6,
+      color: BLACK,
+      dashArray: [1, 2],
+    });
+    drawLine(message);
+  };
+  const drawHeading = (message) => {
+    page.drawText(message, { x: left, y: y - 13, size: A.text.body, font, color: BLACK });
+    y -= headingHeight;
+  };
+
+  // --- คำอธิบาย ---
+  drawHeading("รายละเอียดการดัดแปลง");
+  const noteRows = Array(Math.floor(roomLeft() / lineHeight)).fill({ x: left });
+  wrapLines(font, safe(data.detail.inspection?.modify_note), A.text.body, noteRows, left + contentW)
+    .forEach(drawAnswer);
+  y -= sectionGap;
+
+  // --- เอกสารแนบ แสดงเฉพาะชื่อ เนื้อหาเปิดจากไฟล์ในระบบ ---
+  const docs = data.modifyDocs;
+  drawHeading(docs.length ? `เอกสารแนบ (${docs.length} รายการ)` : "เอกสารแนบ");
+  if (!docs.length) drawAnswer("ไม่มีเอกสารแนบ");
+  docs.forEach((doc, i) => {
+    if (roomLeft() < lineHeight) {
+      newPage();
+      drawHeading("เอกสารแนบ (ต่อ)");
+    }
+    // ระบุว่าเป็นชื่อไฟล์ เผื่อผู้แนบไม่ได้เปลี่ยนชื่อ คนอ่านจะได้ไม่งงกับชื่ออย่าง IMG_1234
+    const name = doc.file_title || `เอกสารที่ ${i + 1}`;
+    drawAnswer(clipText(font, `${i + 1}. ชื่อไฟล์ : ${name}`, contentW, A.text.body));
+  });
+  y -= sectionGap;
+
+  // --- รูป ปิดท้าย ---
+  const photos = data.modifyPhotos;
+  const cellW = (contentW - grid.gap * (grid.cols - 1)) / grid.cols;
+  const rowHeight = grid.boxHeight + grid.captionHeight + grid.rowGap;
+
+  if (roomLeft() < headingHeight + rowHeight) newPage();
+  drawHeading(photos.length ? `รูปจุดที่ดัดแปลง (${photos.length} รูป)` : "รูปจุดที่ดัดแปลง");
+  if (!photos.length) drawLine("ไม่มีรูปจุดที่ดัดแปลง");
+
+  let rowsOnPage = 0;
+  for (let i = 0; i < photos.length; i += grid.cols) {
+    if (rowsOnPage === grid.rowsPerPage || roomLeft() < rowHeight) {
+      newPage();
+      drawHeading("รูปจุดที่ดัดแปลง (ต่อ)");
+      rowsOnPage = 0;
+    }
+
+    const row = photos.slice(i, i + grid.cols);
+    for (let col = 0; col < row.length; col += 1) {
+      await drawPhotoCell(
+        page,
+        font,
+        {
+          x: left + col * (cellW + grid.gap),
+          top: y,
+          width: cellW,
+          boxHeight: grid.boxHeight,
+          captionHeight: grid.captionHeight,
+          caption: `${i + col + 1}. ${row[col].file_title || "ไม่ระบุชื่อภาพ"}`,
+        },
+        row[col].file_path,
+        loadImage,
+      );
+    }
+    y -= rowHeight;
+    rowsOnPage += 1;
+  }
+}
+
+// ───────────────────────── หน้ารูปถ่ายประกอบการตรวจ ─────────────────────────
 async function drawPhotoPage(pdfDoc, font, data, subtitle, loadImage) {
   const page = startAttachmentPage(pdfDoc, font, "ภาพถ่ายประกอบการตรวจสภาพ", subtitle);
 
   const { cols, rows, gap, captionHeight } = A.photoGrid;
   const usableW = A.size[0] - A.margin * 2;
   const cellW = (usableW - gap * (cols - 1)) / cols;
-  const cellH = (A.contentTopY - 70 - gap * (rows - 1)) / rows;
+  const cellH = (A.contentTopY - A.bottomY - gap * (rows - 1)) / rows;
 
   for (let i = 0; i < cols * rows; i += 1) {
     const slot = data.slots[i] || {};
     const col = i % cols;
     const row = Math.floor(i / cols);
-    const x = A.margin + col * (cellW + gap);
-    const top = A.contentTopY - row * (cellH + gap);
-    const boxH = cellH - captionHeight;
 
-    page.drawRectangle({
-      x,
-      y: top - boxH,
-      width: cellW,
-      height: boxH,
-      borderColor: GREY,
-      borderWidth: 0.7,
-    });
-
-    // ชื่อภาพผู้ตรวจตั้งเองได้ ยาวแค่ไหนก็ได้ ต้องตัดไม่ให้ล้นไปทับช่องข้างๆ
-    const caption = clipText(
+    await drawPhotoCell(
+      page,
       font,
-      `${i + 1}. ${slot.file_title || "ไม่ระบุชื่อภาพ"}`,
-      cellW,
-      A.text.body,
+      {
+        x: A.margin + col * (cellW + gap),
+        top: A.contentTopY - row * (cellH + gap),
+        width: cellW,
+        boxHeight: cellH - captionHeight,
+        captionHeight,
+        caption: `${i + 1}. ${slot.file_title || "ไม่ระบุชื่อภาพ"}`,
+      },
+      slot.file_path,
+      loadImage,
     );
-    page.drawText(caption, {
-      x,
-      y: top - cellH + 5,
-      size: A.text.body,
-      font,
-      color: BLACK,
-    });
-
-    const note = (message) =>
-      page.drawText(message, {
-        x: x + (cellW - font.widthOfTextAtSize(message, A.text.body)) / 2,
-        y: top - boxH / 2,
-        size: A.text.body,
-        font,
-        color: GREY,
-      });
-
-    if (!slot.file_path) {
-      note("ไม่มีภาพ");
-      continue;
-    }
-
-    // รูปเสียหรือโหลดไม่ได้ ต้องบอกให้เห็น ไม่ใช่ปล่อยกรอบว่างเงียบๆ
-    const image = await loadImage(slot.file_path);
-    if (!image) {
-      note("โหลดภาพไม่สำเร็จ");
-      continue;
-    }
-
-    const size = fitIntoBox(image.width, image.height, cellW - 8, boxH - 8);
-    page.drawImage(image, {
-      x: x + (cellW - size.w) / 2,
-      y: top - boxH + (boxH - size.h) / 2,
-      width: size.w,
-      height: size.h,
-    });
   }
 }
 
@@ -503,7 +668,11 @@ export async function generatePdf(inspectionId) {
   // แบบฟอร์มใหม่ไม่มีช่องรูปในหน้าแรกแล้ว รูปทั้งหมดไปอยู่หน้าแนบ
   const loadImage = createImageLoader(pdfDoc);
 
-  // หน้าแนบมีแค่หน้ารูปถ่าย
+  // หน้าการดัดแปลงต้องอยู่ถัดจากหน้า 1 เพราะฟอร์มพิมพ์ว่า "ดูรายละเอียดในหน้าถัดไป"
+  if (isModified(data.detail.inspection || {})) {
+    await drawModifyPages(pdfDoc, font, data, subtitle, loadImage);
+  }
+
   // หน้าตารางรายละเอียดข้อไม่ปกติถูกตัดออก เพราะหน้าแรกมีช่อง
   // "ข้อบกพร่องที่ตรวจพบ" รวมหมายเหตุทุกข้ออยู่แล้ว
   await drawPhotoPage(pdfDoc, font, data, subtitle, loadImage);

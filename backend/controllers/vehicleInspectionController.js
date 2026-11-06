@@ -162,6 +162,8 @@ exports.getOne = async (req, res) => {
         // คำรับรองครั้งก่อน ถ้าว่างแปลว่ายังไม่เคยรับรอง หรือถูกล้างเพราะถูกตีกลับ
         certified_at: inspection.certified_at,
         certified_name: inspection.certified_name,
+        // ใบรายงานต้องแสดงข้อความที่รับรองไว้จริงในรอบนี้ ไม่ใช่ข้อความปัจจุบัน
+        certified_text: inspection.certified_text,
       },
       // ข้อความที่หน้าเว็บต้องเอาไปแสดงข้างช่องติ๊ก ให้ตรงกับที่จะถูกบันทึกจริง
       certification_text: CERTIFICATION_TEXT,
