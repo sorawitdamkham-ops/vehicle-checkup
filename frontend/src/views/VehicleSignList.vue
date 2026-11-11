@@ -31,7 +31,7 @@ export default {
                 rows = rows.filter((i) => {
                     const v = i.vehicle || {};
                     const org = i.organization || {};
-                    return [v.plate_no, v.brand, v.model, org.name]
+                    return [v.plate_no, v.brand, v.model, org.name, org.abbr]
                         .map((x) => String(x || "").toLowerCase())
                         .some((x) => x.includes(keyword));
                 });
@@ -160,7 +160,7 @@ export default {
                                 <td class="text-center py-2">
                                     {{ [item.vehicle?.brand, item.vehicle?.model].filter(Boolean).join(" ") || "-" }}
                                 </td>
-                                <td class="text-center py-2">{{ item.organization?.name || "-" }}</td>
+                                <td class="text-center py-2">{{ item.organization?.abbr || "-" }}</td>
                                 <td class="text-center py-2">{{ thaiDate(item.inspection_date) }}</td>
                                 <td class="text-center py-2">
                                     {{ fmt(item.summary_score) }}

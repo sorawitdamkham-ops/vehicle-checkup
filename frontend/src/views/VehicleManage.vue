@@ -252,10 +252,10 @@ export default {
         },
 
         orgLabel(v) {
-            const parts = [v.organization ? v.organization.name : v.orgid];
+            const parts = [v.organization ? v.organization.abbr : v.orgid];
             if (v.unit) {
-                if (v.unit.parent) parts.push(v.unit.parent.name);
-                parts.push(v.unit.name);
+                if (v.unit.parent) parts.push(v.unit.parent.abbr);
+                parts.push(v.unit.abbr);
             }
             return parts.join(" · ");
         },
@@ -300,7 +300,7 @@ export default {
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">ทุกหน่วยงาน</option>
                             <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">
-                                {{ d.abbr }}
+                                {{ d.abbr }} ({{ d.costctr }})
                             </option>
                         </select>
                     </label>
@@ -346,7 +346,7 @@ export default {
                                     <th class="text-center py-2 px-2">ทะเบียน</th>
                                     <th class="text-center py-2 px-2">ยี่ห้อ</th>
                                     <th class="text-center py-2 px-2">ลักษณะ/ประเภท</th>
-                                    <th class="text-center py-2 px-2">สังกัด</th>
+                                    <th class="text-center py-2 px-2">หน่วยงาน</th>
                                     <th class="text-center py-2 px-2">สถานะ</th>
                                     <th class="text-center py-2 px-2">การดำเนินการ</th>
                                 </tr>
@@ -511,7 +511,7 @@ export default {
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">— เลือกฝ่าย —</option>
                             <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">
-                                {{ d.name }}
+                                {{ d.abbr }} ({{ d.costctr }})
                             </option>
                         </select>
                     </label>

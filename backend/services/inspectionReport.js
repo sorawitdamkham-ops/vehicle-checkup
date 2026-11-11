@@ -234,7 +234,7 @@ async function buildReport({ year, orgid, verdict }) {
       inspectionId: row.inspection_id,
       seq,
       year: row.year,
-      orgName: row.org_name || row.plan_orgid,
+      orgName: row.org_abbr || row.org_name || row.plan_orgid,
       // รถสังกัดได้ถึงระดับกองหรือแผนก ถ้าเป็นแผนกจะมีกองเป็นแม่
       division,
       section,

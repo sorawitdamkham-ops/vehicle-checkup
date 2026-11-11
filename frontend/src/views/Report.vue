@@ -68,11 +68,11 @@ export default {
       return this.vehicles
         .filter((item) => {
           const plateNo = item.detail?.plate_no?.toLowerCase() || "";
-
           const orgName = item.organization?.name?.toLowerCase() || "";
+          const orgabbr = item.organization?.abbr?.toLowerCase() || "";
 
           const matchedSearch =
-            plateNo.includes(searchQuery) || orgName.includes(searchQuery);
+            plateNo.includes(searchQuery) || orgName.includes(searchQuery) || orgabbr.includes(searchQuery);
 
             // แสดงเฉพาะรายการที่สถานะ "หน่วยงานลงนาม" และ "เสร็จสิ้น" เท่านั้น
           return (
@@ -316,7 +316,7 @@ export default {
               >
                 <option value="">ทุกฝ่าย</option>
                 <option v-for="org in orgs" :key="org.costctr" :value="org.costctr">
-                  {{ org.name }}
+                  {{ org.abbr }}
                 </option>
               </select>
             </div>
@@ -354,7 +354,7 @@ export default {
           <input
             v-model="searchVehicles"
             type="text"
-            placeholder="ค้นหายานพาหนะ"
+            placeholder="ค้นหาทะเบียน, หน่วยงาน"
             class="bg-mist border border-line text-navy rounded-lg text-center py-2 px-4 mb-4 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
           />
         </div>
@@ -399,7 +399,7 @@ export default {
                 </td>
 
                 <td class="text-center py-2">
-                  {{ item.organization?.name || "-" }}
+                  {{ item.organization?.abbr || "-" }}
                 </td>
 
                 <td class="text-center py-2">

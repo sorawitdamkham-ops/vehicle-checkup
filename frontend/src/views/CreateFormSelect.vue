@@ -271,7 +271,7 @@ export default {
                     <td class="text-center py-2">{{ vehicle.brand || "-" }}</td>
                     <td class="text-center py-2">{{ vehicle.model || "-" }}</td>
                     <td class="text-center py-2">
-                      {{ vehicle.organization?.name || "-" }}
+                      {{ vehicle.organization?.abbr || vehicle.organization?.name }}
                     </td>
 
                     <td class="text-center py-2">

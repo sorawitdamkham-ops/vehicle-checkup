@@ -305,7 +305,7 @@ function drawFirstPage(page, font, data, issues) {
   atSpot(I.chassisNo, safe(vehicle.chassis_no), I.size, I.onDots);
   atSpot(I.ageYears, result.age?.years ?? "-", I.size, I.onDots);
   // หน่วยงานเจ้าของรถ ใส่ระดับฝ่ายไปก่อน (อนาคตอาจเปลี่ยนเป็นสังกัดเต็ม)
-  atSpot(I.orgName, safe(vehicle.organization?.name || vehicle.orgid), I.size, I.onDots);
+  atSpot(I.orgName, safe(vehicle.organization?.abbr || vehicle.orgid), I.size, I.onDots);
   // ช่อง "สี" เว้นว่างไว้ ฐานข้อมูลไม่ได้เก็บสีรถ
 
   // ---------- ตารางคะแนน ----------

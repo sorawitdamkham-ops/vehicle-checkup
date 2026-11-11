@@ -456,7 +456,7 @@ export default {
                             <div>ทะเบียน: <b>{{ selectedVehicle.plate_no }} {{ selectedVehicle.plate_province }}</b>
                             </div>
                             <div>ยี่ห้อ/รุ่น: <b>{{ selectedVehicle.brand }} {{ selectedVehicle.model }}</b></div>
-                            <div>หน่วยงาน: <b>{{ selectedVehicle.organization ? selectedVehicle.organization.name : ""
+                            <div>หน่วยงาน: <b>{{ selectedVehicle.organization ? selectedVehicle.organization.abbr : ""
                             }}</b></div>
                             <div>แบบตรวจ: <b>{{ selectedVehicle.form ? selectedVehicle.form.form_title : "" }}</b></div>
                             <div>

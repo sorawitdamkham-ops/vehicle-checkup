@@ -24,7 +24,7 @@ const includeRefs = [
     model: ChkOrgUnit,
     as: "unit",
     attributes: ["unit_id", "unit_type", "name", "abbr", "parent_unit_id"],
-    include: [{ model: ChkOrgUnit, as: "parent", attributes: ["unit_id", "name"] }],
+    include: [{ model: ChkOrgUnit, as: "parent", attributes: ["unit_id", "name", "abbr"] }],
   },
 ];
 
@@ -86,7 +86,11 @@ exports.list = async (req, res) => {
         { usercode: { [Op.like]: `%${search}%` } },
         { name: { [Op.like]: `%${search}%` } },
         { email: { [Op.like]: `%${search}%` } },
+        { "$organization.abbr$": { [Op.like]: `%${search}%` } },
+        { "$unit.abbr$": { [Op.like]: `%${search}%` } },
+        { "$unit.parent.abbr$": { [Op.like]: `%${search}%` } },
       ];
+      
     }
 
     // กรองเฉพาะคนที่มีสิทธิ์ใช้งานในปีที่เลือก
@@ -111,6 +115,7 @@ exports.list = async (req, res) => {
       include,
       order: [["usercode", "ASC"]],
       limit: 500,
+      subQuery: false,
     });
 
     return res.json({ users, count: users.length, current_year: currentAccessYear() });

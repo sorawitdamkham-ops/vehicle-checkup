@@ -45,7 +45,7 @@ async function loadContext(inspectionId) {
 
   const vehicle = await ChkVehicle.findByPk(plan.vehicle_id, {
     include: [
-      { model: ChkOrganize, as: "organization", attributes: ["costctr", "name"] },
+      { model: ChkOrganize, as: "organization", attributes: ["costctr", "name", "abbr"] },
       { model: ChkForm, as: "form", attributes: ["id", "form_title"] },
       {
         model: ChkOrgUnit,

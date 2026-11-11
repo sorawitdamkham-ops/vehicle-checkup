@@ -58,6 +58,9 @@ exports.list = async (req, res) => {
         { vehicle_type: { [Op.like]: `%${search}%` } },
         { chassis_no: { [Op.like]: `%${search}%` } },
         { engine_no: { [Op.like]: `%${search}%` } },
+        { "$organization.abbr$": { [Op.like]: `%${search}%` } },
+        { "$unit.abbr$": { [Op.like]: `%${search}%` } },
+        { "$unit.parent.abbr$": { [Op.like]: `%${search}%` } },
       ];
     }
 

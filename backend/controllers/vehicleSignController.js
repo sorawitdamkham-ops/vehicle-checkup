@@ -295,7 +295,7 @@ exports.pendingSignatures = async (req, res) => {
       attributes: ["id", "year", "orgid", "vehicle_id", "statusid"],
       include: [
         { model: ChkStatus, as: "status", attributes: ["status"] },
-        { model: ChkOrganize, as: "organization", attributes: ["costctr", "name"] },
+        { model: ChkOrganize, as: "organization", attributes: ["costctr", "name", "abbr"] },
         {
           model: ChkVehicle,
           as: "detail",

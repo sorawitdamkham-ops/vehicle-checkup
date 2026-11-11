@@ -107,7 +107,7 @@
                 </td>
 
                 <td class="text-center py-2">
-                  {{ item.organization?.name || "-" }}
+                  {{ item.organization?.abbr || "-" }}
                 </td>
 
                 <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
@@ -294,12 +294,14 @@ export default {
           const brand = item.detail?.brand?.toLowerCase() || "";
           const model = item.detail?.model?.toLowerCase() || "";
           const orgName = item.organization?.name?.toLowerCase() || "";
+          const orgabbr = item.organization?.abbr?.toLowerCase() || "";
 
           return (
             plateNo.includes(searchQuery) ||
             brand.includes(searchQuery) ||
             model.includes(searchQuery) ||
-            orgName.includes(searchQuery)
+            orgName.includes(searchQuery) ||
+            orgabbr.includes(searchQuery)
           );
         });
       }

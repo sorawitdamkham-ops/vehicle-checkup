@@ -391,8 +391,14 @@ export default {
           {{ loginLoading ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ" }}
         </button>
 
-        <button type="button" class="btn-link" @click="openForgot">สร้างรหัสผ่านครั้งแรก หรือลืมรหัสผ่าน</button>
       </form>
+
+      <!-- แยกออกจากฟอร์มล็อกอิน และทำเป็นปุ่มเต็มความกว้าง ให้คนที่ยังไม่มีรหัสผ่านเห็นทันที
+           ใช้ปุ่มขอบกรมท่าพื้นขาว เพื่อไม่ให้แย่งความสำคัญกับปุ่มเข้าสู่ระบบ -->
+      <div class="first-time">
+        <p class="first-time-text">สร้างรหัสผ่านสำหรับการใช้งานครั้งแรก หรือลืมรหัสผ่าน</p>
+        <button type="button" class="btn-first-time" @click="openForgot">สร้างรหัสผ่านใหม่</button>
+      </div>
     </div>
   </div>
 </template>
@@ -613,5 +619,44 @@ export default {
 .btn-login:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+/* ── ส่วนสร้างรหัสผ่านใหม่ ใต้ฟอร์มล็อกอิน ── */
+.first-time {
+  margin-top: 1.25em;
+  padding-top: 1em;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+
+.first-time-text {
+  margin: 0;
+  color: var(--navy);
+  font-size: 0.9em;
+  text-align: center;
+}
+
+.btn-first-time {
+  padding: 0.7em;
+  background: #fff;
+  color: var(--navy);
+  border: 1.5px solid var(--navy);
+  border-radius: 0.5em;
+  font-size: 1em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.btn-first-time:hover {
+  background: var(--navy);
+  color: #fff;
+}
+
+.btn-first-time:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 </style>

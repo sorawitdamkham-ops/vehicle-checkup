@@ -208,7 +208,7 @@ exports.findVehiclePlans = async (req, res) => {
         {
           model: ChkOrganize,
           as: "organization",
-          attributes: ["costctr", "name"],
+          attributes: ["costctr", "name", "abbr"],
         },
         {
           model: ChkInspection,

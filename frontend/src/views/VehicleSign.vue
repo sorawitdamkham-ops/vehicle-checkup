@@ -308,7 +308,7 @@ export default {
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm mb-4">
                         <div class="text-left">ทะเบียน: <b>{{ vehicle.plate_no }} {{ vehicle.plate_province }}</b></div>
                         <div class="text-left">ยี่ห้อ/รุ่น: <b>{{ vehicle.brand }} {{ vehicle.model }}</b></div>
-                        <div class="text-left">หน่วยงาน: <b>{{ vehicle.organization ? vehicle.organization.name : "-" }}</b></div>
+                        <div class="text-left">หน่วยงาน: <b>{{ vehicle.organization ? vehicle.organization.abbr : vehicle.organization.name }}</b></div>
                         <div class="text-left">แบบตรวจ: <b>{{ vehicle.form ? vehicle.form.form_title : "-" }}</b></div>
                         <div class="text-left">วันที่ตรวจ: <b>{{ thaiDate(detail.inspection.inspection_date) }}</b></div>
                         <div class="text-left">เลขไมล์: <b>{{ detail.inspection.mile !== null ? detail.inspection.mile : "-" }}</b></div>
@@ -421,7 +421,7 @@ export default {
                                     <td class="py-2 px-2 text-center">{{ s.name || "-" }}</td>
                                     <td class="py-2 px-2 text-center">{{ s.position || "-" }}</td>
                                     <td class="text-center py-2 px-2">{{ s.tel || "-" }}</td>
-                                    <td class="py-2 px-2 text-center">{{ s.orgname || "-" }}</td>
+                                    <td class="py-2 px-2 text-center">{{ s.orgabbr || "-" }}</td>
                                     <td class="text-center py-2 px-2">
                                         <span class="px-2 py-1 rounded text-xs whitespace-nowrap"
                                             :class="s.signed ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700'">

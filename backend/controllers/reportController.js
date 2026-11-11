@@ -25,7 +25,7 @@ const INT_FORMAT = "#,##0";
 const SUMMARY_COLUMNS = [
   { header: "ลำดับ", key: "seq", width: 7 },
   { header: "ปี", key: "year", width: 7 },
-  { header: "ฝ่าย", key: "orgName", width: 26 },
+  { header: "หน่วยงาน", key: "orgName", width: 26 },
   { header: "กอง", key: "division", width: 20 },
   { header: "แผนก", key: "section", width: 20 },
   { header: "เลขครุภัณฑ์ (กฟผ.)", key: "assetNo", width: 18 },
@@ -60,7 +60,7 @@ const SUMMARY_COLUMNS = [
 
 const DEFECT_COLUMNS = [
   { header: "ปี", key: "year", width: 7 },
-  { header: "ฝ่าย", key: "org", width: 14 },
+  { header: "หน่วยงาน", key: "org", width: 14 },
   { header: "เลขครุภัณฑ์ (กฟผ.)", key: "assetNo", width: 18 },
   { header: "หมายเลขทะเบียน", key: "plate", width: 15 },
   { header: "หมวดการตรวจ", key: "section", width: 28 },
@@ -131,7 +131,7 @@ function buildWorkbook({ summary, defects }, meta) {
   [
     ["รายงาน", "ผลการตรวจสภาพยานพาหนะ"],
     ["ปีของแผนตรวจ", String(meta.year)],
-    ["ฝ่าย", meta.orgLabel],
+    ["หน่วยงาน", meta.orgLabel],
     ["ผลการตรวจ", meta.verdictLabel],
     ["เงื่อนไข", "เฉพาะรอบตรวจที่ลงนามครบและปิดงานแล้ว (สถานะเสร็จสิ้น)"],
     ["จำนวนรายการ", `${summary.length} คัน`],

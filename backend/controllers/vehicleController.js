@@ -55,7 +55,7 @@ exports.listAvailable = async (req, res) => {
         {
           model: ChkOrganize,
           as: "organization",
-          attributes: ["costctr", "name"],
+          attributes: ["costctr", "name", "abbr"],
         },
         { model: ChkForm, as: "form", attributes: ["id", "form_title"] },
       ],

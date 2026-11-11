@@ -88,7 +88,7 @@ export default {
     // ไม่ใส่ชื่อเต็มเพราะชื่อหน่วยงานของ กฟผ. ยาวจนขอบทะลุกล่อง
     // และคนเรียกกันด้วยตัวย่อมากกว่า ชื่อเต็มเอาไปไว้ใน title แทน
     labelOf(option) {
-      return `${option.abbr} (${option.available})`;
+      return `${option.abbr} (${option.orgid}) (${option.available})`;
     },
 
     titleOf(option) {
