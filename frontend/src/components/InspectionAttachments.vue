@@ -1,4 +1,4 @@
-<!--ไฟล์แนบแบบ "โหมดรายการ" ใช้กับรูปจุดที่ดัดแปลงและเอกสารแนบ-->
+<!--ไฟล์แนบแบบ "โหมดรายการ" ใช้กับรูปจุดที่ดัดแปลง เอกสารแนบ และรูปจุดชำรุด-->
 <!--
   ต่างจาก InspectionPhotos.vue ที่เป็นรูปสภาพรถ 6 ช่องตายตัว
     ช่องตายตัว  กล่องเกิดก่อนรูป  วาดกล่องว่างรอไว้ 6 กล่อง อ้างแถวด้วยเลขช่อง
@@ -37,6 +37,18 @@ const CONFIG = {
         accept: "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.heic,.heif",
         captionPlaceholder: "คำอธิบายเอกสาร",
         hint: "",
+    },
+    // แยกจากรูป 6 ช่องหลัก เพื่อให้ 6 ช่องเป็นมาตรฐานเดียวกันทุกคัน
+    // แต่ยังมีที่ให้แนบหลักฐานของข้อบกพร่องที่พบ
+    defect_photo: {
+        title: "รูปจุดชำรุดที่พบ (ถ้ามี)",
+        noun: "รูป",
+        addLabel: "เพิ่มรูป",
+        required: false,
+        preview: true,
+        accept: "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif",
+        captionPlaceholder: "ชำรุดอะไร เช่น กันชนหน้าแตก",
+        hint: "แนบเพิ่มเมื่อพบจุดชำรุด ไม่บังคับ และจะแสดงในหน้าแนบท้ายใบรายงาน",
     },
 };
 

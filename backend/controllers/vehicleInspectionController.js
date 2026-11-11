@@ -15,6 +15,7 @@ const {
   InspectionFile,
 } = require("../models");
 const { loadTemplate } = require("../services/templateService");
+const { photoSlotsFor, cleanMissingReasons, parseMissingReasons } = require("../services/photoSlots");
 const { scoreInspection, sanitizeAnswers } = require("../services/scoring");
 const { notifyNextSigner } = require("../services/signerNotify");
 
@@ -170,10 +171,13 @@ exports.getOne = async (req, res) => {
         asset_no_snapshot: inspection.asset_no_snapshot,
         org_abbr_snapshot: inspection.org_abbr_snapshot,
         org_name_snapshot: inspection.org_name_snapshot,
+        photo_missing_reasons: parseMissingReasons(inspection.photo_missing_reasons),
       },
       // ข้อความที่หน้าเว็บต้องเอาไปแสดงข้างช่องติ๊ก ให้ตรงกับที่จะถูกบันทึกจริง
       certification_text: CERTIFICATION_TEXT,
       remark_limits: { per_item: REMARK_MAX, total: REMARK_TOTAL_MAX },
+      // ชื่อและคำแนะนำของรูป 6 ช่อง ตามประเภทรถ (services/photoSlots.js)
+      photo_slots: photoSlotsFor(vehicle.form_id),
       plan: { id: plan.id, year: plan.year, orgid: plan.orgid, statusid: plan.statusid },
       vehicle: {
         vehicle_id: vehicle.vehicle_id,
@@ -338,6 +342,18 @@ exports.save = async (req, res) => {
     });
     const modifyPhotoCount = modifyPhotos.filter((row) => row.file_path).length;
 
+    // รูปประกอบการตรวจ 6 ช่อง: ทุกช่องต้องมีรูป หรือมีเหตุผลว่าทำไมถ่ายไม่ได้
+    // เหตุผลเก็บทั้งตอนร่างและตอนส่ง ส่วนด่านตรวจทำเฉพาะตอนส่งผล
+    const photoSlots = photoSlotsFor(vehicle.form_id);
+    const photoMissingReasons = cleanMissingReasons(body.photo_missing_reasons, photoSlots);
+    const conditionPhotos = await InspectionFile.findAll({
+      where: { inspection_id: inspectionId, file_kind: "condition" },
+      attributes: ["file_index", "file_path"],
+    });
+    const photoFilled = new Set(
+      conditionPhotos.filter((row) => row.file_path).map((row) => Number(row.file_index)),
+    );
+
     if (submit) {
       const extraIssues = [];
 
@@ -369,6 +385,16 @@ exports.save = async (req, res) => {
         if (modifyPhotoCount === 0) {
           extraIssues.push({ message: "กรุณาแนบรูปจุดที่ดัดแปลงอย่างน้อย 1 รูป" });
         }
+      }
+
+      photoSlots.forEach(({ index, name }) => {
+        if (!photoFilled.has(index) && !photoMissingReasons[index]) {
+          extraIssues.push({ message: `กรุณาแนบรูป "${name}" หรือระบุเหตุผลที่ถ่ายไม่ได้` });
+        }
+      });
+      // ระบุเหตุผลแทนรูปครบทุกช่องไม่ได้ ใบรายงานต้องมีภาพประกอบอย่างน้อย 1 รูป
+      if (photoFilled.size === 0) {
+        extraIssues.push({ message: "กรุณาแนบรูปประกอบการตรวจอย่างน้อย 1 รูป" });
       }
 
       if (!certified) {
@@ -464,6 +490,7 @@ exports.save = async (req, res) => {
           // ใครจะอ่านไปใช้ (รายงาน Excel, หน้า PDF) ต้องเช็ก is_modified ก่อนเสมอ
           is_modified: isModified,
           modify_note: modifyNote || null,
+          photo_missing_reasons: photoMissingReasons,
           ...certification,
           ...unitSnapshot,
         },

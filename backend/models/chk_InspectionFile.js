@@ -16,7 +16,8 @@ const InspectionFile = sequelize.define(
     // ชนิดไฟล์ ต้องระบุใน where ของทุกคิวรีที่หาแถวในตารางนี้
     // ถ้าลืม การอัปโหลดรูปดัดแปลงจะไปทับรูปสภาพรถช่องเดียวกันแล้วลบไฟล์เก่าทิ้ง
     file_kind: {
-      type: DataTypes.ENUM("condition", "modify_photo", "modify_doc"),
+      // ต้องตรงกับ ENUM ในฐานข้อมูล (migration 020) และ KINDS ใน vehicleInspectionFileController.js
+      type: DataTypes.ENUM("condition", "modify_photo", "modify_doc", "defect_photo"),
       allowNull: false,
       defaultValue: "condition",
     },

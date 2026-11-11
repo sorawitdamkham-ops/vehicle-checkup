@@ -24,6 +24,8 @@ const ChkInspection = sequelize.define(
     orgid_snapshot: { type: DataTypes.STRING(8), allowNull: true },
     org_name_snapshot: { type: DataTypes.STRING(128), allowNull: true },
     org_abbr_snapshot: { type: DataTypes.STRING(20), allowNull: true },
+    // เหตุผลที่ถ่ายรูปประกอบการตรวจไม่ได้ รายช่อง (migration 019) เช่น {"6": "..."}
+    photo_missing_reasons: { type: DataTypes.JSON, allowNull: true },
     // สำเนาสังกัดระดับกอง/แผนก ณ ตอนส่งผล (migration 015)
     // เก็บทั้ง id และชื่อ เพราะ id ตอบว่า "หน่วยไหน" ส่วนชื่อตอบว่า "ตอนนั้นเรียกว่าอะไร"
     // ซึ่งต่างกันจริง เพราะ กฟผ. เปลี่ยนชื่อและควบหน่วยงานได้

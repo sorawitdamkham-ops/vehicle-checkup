@@ -210,12 +210,13 @@ function wrapLines(font, value, size, lines, maxX) {
 
 // ───────────────────────── ดึงข้อมูล ─────────────────────────
 async function fetchReportData(inspectionId) {
-  const [detailRes, signRes, fileRes, modifyPhotoRes, modifyDocRes] = await Promise.all([
+  const [detailRes, signRes, fileRes, modifyPhotoRes, modifyDocRes, defectPhotoRes] = await Promise.all([
     api.get(`/vehicle-inspection/${inspectionId}`),
     api.get(`/vehicle-inspection/${inspectionId}/signers`),
     api.get(`/vehicle-inspection/${inspectionId}/files`),
     api.get(`/vehicle-inspection/${inspectionId}/files/kind/modify_photo`),
     api.get(`/vehicle-inspection/${inspectionId}/files/kind/modify_doc`),
+    api.get(`/vehicle-inspection/${inspectionId}/files/kind/defect_photo`),
   ]);
 
   const uploaded = (res) => (res.data.items || []).filter((item) => item.file_path);
@@ -226,6 +227,7 @@ async function fetchReportData(inspectionId) {
     slots: fileRes.data.slots || [],
     modifyPhotos: uploaded(modifyPhotoRes),
     modifyDocs: uploaded(modifyDocRes),
+    defectPhotos: uploaded(defectPhotoRes),
   };
 }
 
@@ -482,7 +484,7 @@ function startAttachmentPage(pdfDoc, font, title, subtitle) {
 
 // วาดรูป 1 ช่องพร้อมชื่อใต้กรอบ ใช้ร่วมกันทั้งหน้ารูปถ่ายและหน้าการดัดแปลง
 async function drawPhotoCell(page, font, cell, filePath, loadImage) {
-  const { x, top, width, boxHeight, captionHeight, caption } = cell;
+  const { x, top, width, boxHeight, captionHeight, caption, emptyText } = cell;
 
   page.drawRectangle({
     x,
@@ -502,17 +504,24 @@ async function drawPhotoCell(page, font, cell, filePath, loadImage) {
     color: BLACK,
   });
 
-  const note = (message) =>
-    page.drawText(message, {
-      x: x + (width - font.widthOfTextAtSize(message, A.text.body)) / 2,
-      y: top - boxHeight / 2,
-      size: A.text.body,
-      font,
-      color: GREY,
+  // ข้อความกลางกรอบ ตัดบรรทัดได้ เพราะเหตุผลที่ถ่ายไม่ได้ยาวได้ถึง 200 ตัวอักษร
+  const note = (message) => {
+    const lineHeight = A.text.body + 3;
+    const rows = wrapLines(font, message, A.text.body, Array(6).fill({ x: 0 }), width - 16);
+    const firstY = top - boxHeight / 2 + ((rows.length - 1) * lineHeight) / 2;
+    rows.forEach((row, i) => {
+      page.drawText(row, {
+        x: x + (width - font.widthOfTextAtSize(row, A.text.body)) / 2,
+        y: firstY - i * lineHeight,
+        size: A.text.body,
+        font,
+        color: GREY,
+      });
     });
+  };
 
   if (!filePath) {
-    note("ไม่มีภาพ");
+    note(emptyText || "ไม่มีภาพ");
     return;
   }
 
@@ -641,8 +650,14 @@ async function drawPhotoPage(pdfDoc, font, data, subtitle, loadImage) {
   const cellW = (usableW - gap * (cols - 1)) / cols;
   const cellH = (A.contentTopY - A.bottomY - gap * (rows - 1)) / rows;
 
+  // ชื่อช่องตายตัวตามประเภทรถ รอบตรวจเดิมที่ผู้ตรวจตั้งชื่อไว้เองยังใช้ชื่อเดิม
+  const slotDefs = data.detail.photo_slots || [];
+  const reasons = data.detail.inspection?.photo_missing_reasons || {};
+
   for (let i = 0; i < cols * rows; i += 1) {
     const slot = data.slots[i] || {};
+    const def = slotDefs[i] || {};
+    const reason = reasons[i + 1];
     const col = i % cols;
     const row = Math.floor(i / cols);
 
@@ -655,11 +670,49 @@ async function drawPhotoPage(pdfDoc, font, data, subtitle, loadImage) {
         width: cellW,
         boxHeight: cellH - captionHeight,
         captionHeight,
-        caption: `${i + 1}. ${slot.file_title || "ไม่ระบุชื่อภาพ"}`,
+        caption: `${i + 1}. ${slot.file_title || def.name || "ไม่ระบุชื่อภาพ"}`,
+        emptyText: reason ? `ถ่ายไม่ได้: ${reason}` : "ไม่มีภาพ",
       },
       slot.file_path,
       loadImage,
     );
+  }
+}
+
+// ───────────────────────── หน้ารูปจุดชำรุด ─────────────────────────
+// ไม่บังคับ ออกเฉพาะเมื่อมีรูป และใช้ขนาดรูปเดียวกับหน้าการดัดแปลง (หน้าละ 4 รูป)
+async function drawDefectPages(pdfDoc, font, data, subtitle, loadImage) {
+  const photos = data.defectPhotos;
+  if (!photos.length) return;
+
+  const grid = A.modifyPage.photoGrid;
+  const perPage = grid.cols * grid.rowsPerPage;
+  const contentW = A.size[0] - A.margin * 2;
+  const cellW = (contentW - grid.gap * (grid.cols - 1)) / grid.cols;
+  const rowHeight = grid.boxHeight + grid.captionHeight + grid.rowGap;
+  const title = "ภาพจุดชำรุดที่พบ";
+
+  for (let start = 0; start < photos.length; start += perPage) {
+    const page = startAttachmentPage(pdfDoc, font, start === 0 ? title : `${title} (ต่อ)`, subtitle);
+
+    const chunk = photos.slice(start, start + perPage);
+    for (let k = 0; k < chunk.length; k += 1) {
+      const n = start + k;
+      await drawPhotoCell(
+        page,
+        font,
+        {
+          x: A.margin + (k % grid.cols) * (cellW + grid.gap),
+          top: A.contentTopY - Math.floor(k / grid.cols) * rowHeight,
+          width: cellW,
+          boxHeight: grid.boxHeight,
+          captionHeight: grid.captionHeight,
+          caption: `${n + 1}. ${chunk[k].file_title || "ไม่ระบุชื่อภาพ"}`,
+        },
+        chunk[k].file_path,
+        loadImage,
+      );
+    }
   }
 }
 
@@ -696,6 +749,7 @@ export async function generatePdf(inspectionId) {
   // หน้าตารางรายละเอียดข้อไม่ปกติถูกตัดออก เพราะหน้าแรกมีช่อง
   // "ข้อบกพร่องที่ตรวจพบ" รวมหมายเหตุทุกข้ออยู่แล้ว
   await drawPhotoPage(pdfDoc, font, data, subtitle, loadImage);
+  await drawDefectPages(pdfDoc, font, data, subtitle, loadImage);
 
   const out = await pdfDoc.save();
   const plateTag = String(id.plateNo || vehicle.vehicle_id).replace(/\s+/g, "");

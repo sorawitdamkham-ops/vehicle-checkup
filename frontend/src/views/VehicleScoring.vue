@@ -44,6 +44,10 @@ export default {
             isModified: null,
             modifyNote: "",
             modifyPhotoCount: 0,
+            // ชื่อ 6 ช่องของรูปประกอบการตรวจ มาจากเซิร์ฟเวอร์ตามประเภทรถ
+            photoSlots: [],
+            // เหตุผลที่ถ่ายไม่ได้ รายช่อง { 6: "..." } บันทึกพร้อมปุ่มบันทึกผล
+            photoMissingReasons: {},
             // เพดานหมายเหตุมาจากเซิร์ฟเวอร์ ซึ่งเป็นผู้บังคับจริงตอนบันทึก
             remarkMax: 0,
             remarkTotalMax: 0,
@@ -237,6 +241,8 @@ export default {
 
                 this.isModified = ins.is_modified === null ? null : Number(ins.is_modified);
                 this.modifyNote = ins.modify_note || "";
+                this.photoSlots = data.photo_slots || [];
+                this.photoMissingReasons = { ...(ins.photo_missing_reasons || {}) };
 
                 // ข้อความคำรับรองมาจากเซิร์ฟเวอร์ ไม่เขียนไว้ที่หน้าเว็บ
                 // เพื่อให้ข้อความที่ผู้ใช้เห็นเป็นข้อความเดียวกับที่จะถูกบันทึกเป็นหลักฐาน
@@ -272,7 +278,7 @@ export default {
             try {
                 // buildPayload() ใส่ค่าที่ใช้คำนวณคะแนนมาแล้ว ใช้ชุดเดียวกับการคำนวณพรีวิว
                 //
-                // ฟิลด์ 3 ตัวล่างนี้ใส่ตรงนี้ ไม่ใส่ใน buildPayload() โดยตั้งใจ
+                // ฟิลด์ด้านล่างนี้ใส่ตรงนี้ ไม่ใส่ใน buildPayload() โดยตั้งใจ
                 // เพราะมันไม่มีผลต่อคะแนน จึงไม่ควรถูกส่งไปที่ /scoring/preview
                 // เป็นเส้นแบ่งเดียวกับที่ฝั่ง backend แยกระหว่าง scoring.js กับ save()
                 const res = await api.put(`/vehicle-inspection/${this.planInspectionId}`, {
@@ -280,6 +286,7 @@ export default {
                     is_modified: this.isModified,
                     modify_note: this.modifyNote,
                     certified: this.certified,
+                    photo_missing_reasons: this.photoMissingReasons,
                     submit,
                 });
 
@@ -761,7 +768,13 @@ export default {
                 <!-- ภาพถ่ายประกอบการตรวจ อยู่ในคอลัมน์ซ้ายเช่นกัน
                      กริดรูปจึงลดเหลือ 2 คอลัมน์ให้พอดีความกว้างที่แคบลง -->
                 <InspectionPhotos :key="`photos-${signersKey}`" class="block mt-4"
-                    :inspection-id="planInspectionId" />
+                    :inspection-id="planInspectionId" :slot-defs="photoSlots"
+                    v-model="photoMissingReasons" />
+
+                <section class="bg-white rounded-lg shadow p-4 mt-4">
+                    <InspectionAttachments :key="`dp-${signersKey}`" :inspection-id="planInspectionId"
+                        kind="defect_photo" />
+                </section>
                 </div>
 
                 <!-- ============ ฝั่งขวา: สรุปคะแนน ============ -->

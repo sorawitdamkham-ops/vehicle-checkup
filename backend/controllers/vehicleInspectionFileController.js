@@ -1,8 +1,13 @@
-// ไฟล์แนบของรอบตรวจสภาพ มี 3 ชนิด เก็บในตาราง chk_inspectionfiles ตารางเดียว
+// ไฟล์แนบของรอบตรวจสภาพ มี 4 ชนิด เก็บในตาราง chk_inspectionfiles ตารางเดียว
 //
 //   condition     รูปสภาพรถ        6 ช่องตายตัว อ้างแถวด้วย file_index 1-6
+//                                   ชื่อช่องอยู่ที่ services/photoSlots.js
 //   modify_photo  รูปจุดที่ดัดแปลง  โหมดรายการ อ้างแถวด้วย id
 //   modify_doc    เอกสารแนบ        โหมดรายการ อ้างแถวด้วย id
+//   defect_photo  รูปจุดชำรุด      โหมดรายการ อ้างแถวด้วย id ไม่บังคับ
+//
+// เพิ่มชนิดใหม่ใน KINDS ต้องขยาย ENUM ของคอลัมน์ file_kind ด้วยเสมอ
+// (migration ใหม่ + models/chk_InspectionFile.js) ไม่งั้นอัปโหลดจะพังที่ฐานข้อมูล
 //
 // ความต่างของสองโหมด
 //   ช่องตายตัว  กล่องเกิดก่อนรูป  -> list คืน 6 ช่องเสมอ ช่องว่างก็ส่งไป
@@ -40,6 +45,7 @@ const KINDS = {
   condition: { mode: "slots", maxSlots: MAX_SLOTS, noun: "รูป", label: "รูปสภาพรถ" },
   modify_photo: { mode: "list", noun: "รูป", label: "รูปจุดที่ดัดแปลง" },
   modify_doc: { mode: "list", noun: "เอกสาร", label: "เอกสารแนบ" },
+  defect_photo: { mode: "list", noun: "รูป", label: "รูปจุดชำรุด" },
 };
 
 const DEFAULT_KIND = "condition";
