@@ -63,6 +63,26 @@ export default {
 
       return this.filteredVehicles.slice(start, end);
     },
+
+    // ช่อง "ทั้งหมด" ดูรถที่ตรงกับคำค้นทุกหน้า ไม่ใช่แค่หน้าที่เปิดอยู่
+    // เพราะเป้าหมายคือสร้างแผนให้รถทั้งหน่วยงานได้ในคลิกเดียว
+    filteredIds() {
+      return this.filteredVehicles.map((v) => v.vehicle_id);
+    },
+
+    selectedFilteredCount() {
+      const selected = new Set(this.selectedVehicles);
+      return this.filteredIds.filter((id) => selected.has(id)).length;
+    },
+
+    allFilteredSelected() {
+      return this.filteredIds.length > 0 && this.selectedFilteredCount === this.filteredIds.length;
+    },
+
+    // เลือกไว้บางคัน ให้ช่อง "ทั้งหมด" แสดงขีดกลาง จะได้ไม่เข้าใจผิดว่ายังไม่ได้เลือกอะไร
+    someFilteredSelected() {
+      return this.selectedFilteredCount > 0 && !this.allFilteredSelected;
+    },
   },
 
   watch: {
@@ -108,6 +128,17 @@ export default {
       const age = this.currentThaiYear - useYear;
 
       return age >= 100 || age < 0 ? "-" : age;
+    },
+
+    // ติ๊ก = เพิ่มรถทุกคันที่ตรงกับคำค้น / เอาติ๊กออก = ถอดเฉพาะรถที่ตรงกับคำค้น
+    // รถที่เลือกไว้ก่อนค้นหาคำอื่นยังอยู่ ไม่ถูกล้างไปด้วย
+    toggleAll(checked) {
+      const ids = new Set(this.filteredIds);
+      if (checked) {
+        this.selectedVehicles = [...new Set([...this.selectedVehicles, ...this.filteredIds])];
+      } else {
+        this.selectedVehicles = this.selectedVehicles.filter((id) => !ids.has(id));
+      }
     },
 
     prevPage() {
@@ -237,7 +268,18 @@ export default {
               <table class="min-w-full bg-white">
                 <thead class="bg-blue-200 text-navy border-b-2">
                   <tr>
-                    <th class="w-1/12 text-center py-2">เลือก</th>
+                    <th class="w-1/12 text-center py-2">
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          :checked="allFilteredSelected"
+                          :indeterminate="someFilteredSelected"
+                          :disabled="filteredIds.length === 0"
+                          @change="toggleAll($event.target.checked)"
+                        />
+                        ทั้งหมด
+                      </label>
+                    </th>
                     <th class="w-2/12 text-center py-2">ทะเบียน</th>
                     <th class="w-2/12 text-center py-2">ยี่ห้อ</th>
                     <th class="w-2/12 text-center py-2">รุ่น</th>
@@ -305,6 +347,11 @@ export default {
                 Next
               </button>
             </div>
+
+            <p v-if="paginatedVehicles.length !== 0" class="text-navy">
+              เลือกแล้ว <b>{{ selectedVehicles.length }}</b> คัน
+              จากทั้งหมด {{ vehicles.length }} คัน
+            </p>
 
             <button
               v-if="paginatedVehicles.length !== 0"
