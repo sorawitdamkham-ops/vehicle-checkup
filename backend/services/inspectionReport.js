@@ -67,7 +67,12 @@ async function buildReport({ year, orgid, verdict }) {
         i.tor_required, i.tor_result, i.summary_score, i.is_unfit,
         i.unit_id_snapshot, i.division_snapshot, i.section_snapshot,
         p.id AS plan_id, p.year, p.orgid AS plan_orgid,
-        v.vehicle_id, v.asset_no, v.plate_no, v.plate_province, v.brand, v.model,
+        v.vehicle_id,
+        -- เลขที่ระบุตัวรถใช้สำเนาตอนส่งผลก่อน เพราะเลขในตารางรถเปลี่ยนได้หลังตรวจ
+        COALESCE(i.asset_no_snapshot, v.asset_no) AS asset_no,
+        COALESCE(i.plate_snapshot, v.plate_no) AS plate_no,
+        COALESCE(i.plate_province_snapshot, v.plate_province) AS plate_province,
+        v.brand, v.model,
         v.vehicle_type, v.first_use_date, v.form_id, v.orgid AS vehicle_orgid,
         o.name AS org_name, o.abbr AS org_abbr,
         f.form_title,
@@ -81,7 +86,7 @@ async function buildReport({ year, orgid, verdict }) {
      LEFT JOIN chk_orgunit unit ON unit.unit_id = v.unit_id
      LEFT JOIN chk_orgunit parent ON parent.unit_id = unit.parent_unit_id
      WHERE ${where.join(" AND ")}
-     ORDER BY p.orgid, v.asset_no, v.plate_no`,
+     ORDER BY p.orgid, asset_no, plate_no`,
     { replacements: params },
   );
 

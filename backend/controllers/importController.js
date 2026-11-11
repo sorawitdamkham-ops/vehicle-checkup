@@ -51,12 +51,14 @@ function toResponse({ source, plan, existingCount }) {
     missing_truncated: plan.missing.length > 500,
 
     notes: {
-      no_asset_no: take(plan.notes.noAssetNo, NOTE_LIMIT),
+      no_chassis: take(plan.notes.noChassis, NOTE_LIMIT),
       duplicate_in_file: take(plan.notes.duplicateInFile, NOTE_LIMIT),
       unknown_org: take(plan.notes.unknownOrg, NOTE_LIMIT),
       invalid: take(plan.notes.invalid, NOTE_LIMIT),
       plate_taken: take(plan.notes.plateTaken, NOTE_LIMIT),
-      reactivated: take(plan.notes.reactivated, NOTE_LIMIT),
+      asset_taken: take(plan.notes.assetTaken, NOTE_LIMIT),
+      identity_changed: take(plan.notes.identityChanged, NOTE_LIMIT),
+      paused_but_in_file: take(plan.notes.pausedButInFile, NOTE_LIMIT),
       disposed_but_in_file: take(plan.notes.disposedButInFile, NOTE_LIMIT),
     },
   };

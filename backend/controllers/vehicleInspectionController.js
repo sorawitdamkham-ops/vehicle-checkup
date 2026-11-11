@@ -164,6 +164,12 @@ exports.getOne = async (req, res) => {
         certified_name: inspection.certified_name,
         // ใบรายงานต้องแสดงข้อความที่รับรองไว้จริงในรอบนี้ ไม่ใช่ข้อความปัจจุบัน
         certified_text: inspection.certified_text,
+        // เลขที่ระบุตัวรถ ณ ตอนส่งผล ใบรายงานใช้ค่านี้ก่อน ถ้าว่างค่อยใช้ของตัวรถ
+        plate_snapshot: inspection.plate_snapshot,
+        plate_province_snapshot: inspection.plate_province_snapshot,
+        asset_no_snapshot: inspection.asset_no_snapshot,
+        org_abbr_snapshot: inspection.org_abbr_snapshot,
+        org_name_snapshot: inspection.org_name_snapshot,
       },
       // ข้อความที่หน้าเว็บต้องเอาไปแสดงข้างช่องติ๊ก ให้ตรงกับที่จะถูกบันทึกจริง
       certification_text: CERTIFICATION_TEXT,
@@ -405,9 +411,20 @@ exports.save = async (req, res) => {
     // บันทึกฉบับร่างไม่แตะ (ส่ง object ว่าง คอลัมน์จึงไม่เข้า SET)
     // ต่างจากคำรับรองที่ต้องล้าง เพราะคำรับรองเป็นคำยืนยันของคน
     // ส่วนสำเนาสังกัดเป็นข้อเท็จจริงของผลที่ประกาศไว้ล่าสุด
+    //
+    // เลขที่ระบุตัวรถ (ทะเบียน จังหวัด เลข กฟผ.) ใช้กฎเดียวกัน
+    // เพราะตัวนำเข้าอัปเดตเลขเหล่านี้บนรถคันเดิมได้ ใบรายงานย้อนหลังต้องแสดงเลขตอนตรวจ
+    // (เดิม plate_snapshot เขียนทุกครั้งที่บันทึก รวมฉบับร่าง เปลี่ยนมาเขียนตอนส่งผลอย่างเดียว)
     const unit = vehicle.unit;
     const unitSnapshot = submit
       ? {
+          plate_snapshot: vehicle.plate_no,
+          plate_province_snapshot: vehicle.plate_province || null,
+          asset_no_snapshot: vehicle.asset_no || null,
+          // ฝ่ายเก็บทุกคัน ส่วนกองและแผนกเก็บเฉพาะรถที่สังกัดลงไปถึงระดับนั้น
+          orgid_snapshot: vehicle.orgid,
+          org_name_snapshot: vehicle.organization ? vehicle.organization.name : null,
+          org_abbr_snapshot: vehicle.organization ? vehicle.organization.abbr : null,
           unit_id_snapshot: unit ? unit.unit_id : null,
           // แผนกจะเก็บชื่อกองแม่ไว้ในช่อง division ส่วนกองเก็บชื่อตัวเองที่ช่องนั้น
           division_snapshot: unit
@@ -439,7 +456,6 @@ exports.save = async (req, res) => {
               : "คะแนนไม่ต่ำกว่าเกณฑ์"
             : null,
           is_unfit: result.is_unfit === null ? null : result.is_unfit ? 1 : 0,
-          plate_snapshot: vehicle.plate_no,
           update_by: req.user.usercode || req.user.name || null,
           // ไม่ล้าง modify_note และไม่ลบไฟล์แนบเมื่อสลับไปตอบว่า "ไม่มี"
           // เพราะไม่ควรทำลายสิ่งที่ผู้ใช้กรอกไว้เพราะกดผิดครั้งเดียว สลับกลับมาก็ได้ของเดิม

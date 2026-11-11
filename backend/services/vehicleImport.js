@@ -14,10 +14,14 @@
 //   A ลำดับ | B สังกัด | C เลข กฟผ. | D ทะเบียนรถ | E จังหวัด
 //   F ชื่อรถ | G หมายเลขเครื่องยนต์ | H หมายเลขคัสซี | I ลักษณะ/ประเภท | J วันจดทะเบียน
 //
-// กุญแจจับคู่ตอนนำเข้าซ้ำคือ asset_no (เลข กฟผ.) ซึ่งเป็น UNIQUE ในตาราง
-// เพราะเป็นเลขทรัพย์สินที่ระบุ "ตัวรถ" ไม่ใช่ระบุสังกัดหรือทะเบียนที่เปลี่ยนได้
-// ผลคือรถที่ย้ายสังกัดจะถูก UPDATE บนแถวเดิม vehicle_id ไม่เปลี่ยน
-// ประวัติการตรวจที่เกาะอยู่กับ chk_checkupplan.vehicle_id จึงอยู่ครบทุกรอบ
+// กุญแจจับคู่ตอนนำเข้าซ้ำคือ chassis_no (หมายเลขคัสซี)
+// เพราะเป็นเลขที่ติดมากับตัวรถ ไม่ซ้ำและไม่เปลี่ยน
+// ส่วนเลข กฟผ. และทะเบียนเปลี่ยนได้จริง (เดิมจับคู่ด้วยเลข กฟผ. พอเลขเปลี่ยน
+// รถคันเดิมจะถูกสร้างเป็นคันใหม่ ประวัติการตรวจแยกไปอยู่คนละแถว)
+// ผลคือรถที่ย้ายสังกัด เปลี่ยนทะเบียน หรือเปลี่ยนเลข กฟผ. จะถูก UPDATE บนแถวเดิม
+// vehicle_id ไม่เปลี่ยน ประวัติการตรวจที่เกาะอยู่กับ chk_checkupplan.vehicle_id จึงอยู่ครบ
+//
+// แถวที่ไม่มีหมายเลขคัสซีจะถูกข้าม และแจ้งในขั้นตรวจไฟล์ ให้ผู้ใช้ไปแก้ไฟล์ก่อน
 const ExcelJS = require("exceljs");
 const sequelize = require("../config/database");
 const { ChkVehicle, ChkOrganize, ChkOrgUnit } = require("../models");
@@ -91,8 +95,9 @@ async function readSheet(buffer) {
       vehicle_type: cellText(row, COL.vehicleType),
       first_use_date: cellText(row, COL.registerDate),
     };
-    // แถวที่ไม่มีทั้งเลข กฟผ. และทะเบียน ถือว่าเป็นแถวว่าง/แถวท้ายตาราง
-    if (item.asset_no || item.plate_no) rows.push(item);
+    // แถวที่ไม่มีทั้งเลข กฟผ. ทะเบียน และหมายเลขคัสซี ถือว่าเป็นแถวว่าง/แถวท้ายตาราง
+    // แถวที่มีข้อมูลแต่ไม่มีคัสซีต้องเก็บไว้ เพื่อไปแจ้งผู้ใช้ว่าถูกข้าม
+    if (item.asset_no || item.plate_no || item.chassis_no) rows.push(item);
   }
 
   return { sheetName: ws.name, totalRows: ws.rowCount, rows };
@@ -142,88 +147,88 @@ async function loadOrgIndex() {
 
 const plateKey = (plate, province) => `${plate}|${province}`;
 
+// เทียบหมายเลขคัสซีแบบไม่สนตัวพิมพ์เล็กใหญ่และช่องว่าง
+// ไฟล์ Excel ที่คนพิมพ์มักมีช่องว่างหรือพิมพ์เล็กปนมา แต่เป็นรถคันเดียวกัน
+const chassisKey = (value) => String(value || "").toUpperCase().replace(/\s+/g, "");
+
+const plateText = (v) => `${v.plate_no || ""} ${v.plate_province || ""}`.trim();
+
 /**
  * ตัดสินใจว่าแต่ละแถวจะเพิ่ม อัปเดต หรือข้าม และรวบรวมเรื่องที่ต้องเตือน
  * ไม่เขียนฐานข้อมูลเลย ใช้ได้ทั้งตอนพรีวิวและตอนยืนยัน
  *
- * @param {boolean} retireMissing ผู้ใช้ติ๊กสั่งให้ตั้งรถที่ไม่อยู่ในไฟล์เป็นพักการตรวจ
+ * @param {boolean} retireMissing ผู้ใช้ติ๊กสั่งให้ตั้งรถที่ไม่อยู่ในไฟล์เป็นระงับการใช้งานชั่วคราว
  */
 function buildPlan(rows, orgIndex, existing, { retireMissing = false } = {}) {
-  const byAsset = new Map();
-  const byPlate = new Map();
+  const byChassis = new Map();
   existing.forEach((v) => {
-    if (v.asset_no) byAsset.set(v.asset_no, v);
-    byPlate.set(plateKey(v.plate_no, v.plate_province), v);
+    const key = chassisKey(v.chassis_no);
+    if (key) byChassis.set(key, v);
   });
 
-  const inserts = [];
-  const updates = [];
   const notes = {
-    noAssetNo: [],
+    noChassis: [],
     duplicateInFile: [],
     unknownOrg: [],
     invalid: [],
     plateTaken: [],
-    reactivated: [],
+    assetTaken: [],
+    identityChanged: [],
+    pausedButInFile: [],
     disposedButInFile: [],
   };
 
-  const seenAsset = new Set();
+  const seenChassis = new Set();
+  const candidates = [];
 
+  // ── รอบที่ 1: ตรวจทีละแถว ──
   rows.forEach((row) => {
-    // ไม่มีเลข กฟผ. = จับคู่ตอนนำเข้าซ้ำไม่ได้ ข้ามไว้ให้คนไปใส่เองในเมนูจัดการรถ
-    if (!row.asset_no) {
-      notes.noAssetNo.push({ excelRow: row.excelRow, plate_no: row.plate_no });
+    const key = chassisKey(row.chassis_no);
+
+    // ไม่มีคัสซี = จับคู่กับรถในระบบไม่ได้ ข้ามไว้ให้ผู้ใช้ไปแก้ไฟล์
+    if (!key) {
+      notes.noChassis.push({ excelRow: row.excelRow, asset_no: row.asset_no, plate: plateText(row) });
       return;
     }
 
-    if (seenAsset.has(row.asset_no)) {
-      notes.duplicateInFile.push({ excelRow: row.excelRow, asset_no: row.asset_no });
+    if (seenChassis.has(key)) {
+      notes.duplicateInFile.push({ excelRow: row.excelRow, asset_no: row.asset_no, chassis_no: row.chassis_no });
       return;
     }
-    seenAsset.add(row.asset_no);
+    seenChassis.add(key);
 
     const org = orgIndex.get(row.orgAbbr);
     if (!org) {
       // ไม่เดาสังกัดให้ ปล่อยให้คนตัดสินทีละแถว เพราะตัวย่อของ กฟผ. เปลี่ยนได้
-      notes.unknownOrg.push({
-        excelRow: row.excelRow,
-        asset_no: row.asset_no,
-        orgAbbr: row.orgAbbr,
-      });
+      notes.unknownOrg.push({ excelRow: row.excelRow, asset_no: row.asset_no, orgAbbr: row.orgAbbr });
       return;
     }
 
-    const current = byAsset.get(row.asset_no);
+    const current = byChassis.get(key);
 
     // สถานะ: ไม่เอาจากไฟล์ (ไฟล์ไม่มีคอลัมน์นี้) แต่คำนวณจากสถานะเดิม
-    //   ไม่มีในฐานข้อมูล -> ใช้งาน
-    //   พักการตรวจ       -> กลับเป็นใช้งาน เพราะกลับมาอยู่ในบัญชีแล้ว
-    //   จำหน่าย          -> ไม่แตะ เพราะคนเป็นคนบันทึกไว้
-    //                       กระบวนการอัตโนมัติห้ามลบล้างการตัดสินใจของคน
-    //   ใช้งาน           -> คงเดิม
+    //   ไม่มีในฐานข้อมูล       -> ใช้งาน
+    //   ระงับการใช้งานชั่วคราว -> ไม่แตะ เพราะผู้ดูแลอาจตั้งเอง เช่น รถเข้าอู่
+    //   จำหน่าย                -> ไม่แตะ เพราะคนเป็นคนบันทึกไว้
+    //   ใช้งาน                 -> คงเดิม
+    // กระบวนการอัตโนมัติห้ามลบล้างการตัดสินใจของคน จึงแค่แจ้งให้เห็น
     let status = VEHICLE_STATUS.ACTIVE;
     if (current) {
-      if (current.status === VEHICLE_STATUS.PAUSED) {
-        status = VEHICLE_STATUS.ACTIVE;
-        notes.reactivated.push({ asset_no: row.asset_no, plate_no: row.plate_no });
-      } else if (current.status === VEHICLE_STATUS.DISPOSED) {
-        status = VEHICLE_STATUS.DISPOSED;
-        notes.disposedButInFile.push({ asset_no: row.asset_no, plate_no: row.plate_no });
-      } else {
-        status = current.status;
-      }
+      status = current.status;
+      const brief = { asset_no: row.asset_no, plate: plateText(row) };
+      if (current.status === VEHICLE_STATUS.PAUSED) notes.pausedButInFile.push(brief);
+      if (current.status === VEHICLE_STATUS.DISPOSED) notes.disposedButInFile.push(brief);
     }
 
     const input = {
       ...row,
       orgid: org.orgid,
       unit_id: org.unit_id,
-      form_id: guessFormId(row.asset_no),
+      // เดาแบบตรวจจากเลข กฟผ. ถ้าเดาไม่ได้ให้คงแบบเดิมของรถ ไม่ใช่ปล่อยให้ว่าง
+      form_id: guessFormId(row.asset_no) || (current ? current.form_id : null),
       status,
       // ต้องส่ง vehicle_id ไปด้วยเมื่อเป็นการแก้ไข เพราะ validateVehicle
       // ตรวจว่า "ไม่พบรหัสรถที่จะแก้ไข" ถ้าไม่มี
-      // ถ้าลืมส่ง ทุกแถวที่เป็นรถเดิมจะถูกข้ามทั้งหมด = นำเข้าซ้ำไม่ได้เลย
       vehicle_id: current ? current.vehicle_id : undefined,
     };
 
@@ -233,49 +238,107 @@ function buildPlan(rows, orgIndex, existing, { retireMissing = false } = {}) {
       return;
     }
 
-    // ทะเบียน+จังหวัดเป็น UNIQUE ถ้าค่าใหม่ไปตรงกับรถคันอื่น INSERT/UPDATE จะพัง
-    // ต้องจับได้ตอนนี้ ไม่ใช่ปล่อยให้พังตอนเขียนจริง
-    const owner = byPlate.get(plateKey(row.plate_no, row.plate_province));
-    if (owner && (!current || owner.vehicle_id !== current.vehicle_id)) {
-      notes.plateTaken.push({
-        excelRow: row.excelRow,
-        asset_no: row.asset_no,
-        plate: `${row.plate_no} ${row.plate_province}`,
-        ownerAsset: owner.asset_no,
-      });
+    candidates.push({ row, current, data: toVehicleRow(input) });
+  });
+
+  // ── รอบที่ 2: ทะเบียนและเลข กฟผ. ต้องไม่ชนกับรถคันอื่น ──
+  // ทั้งสองค่าเป็น UNIQUE ในตาราง ต้องจับได้ตอนนี้ ไม่ใช่ปล่อยให้พังตอนเขียนจริง
+  //
+  // เทียบกับ "สภาพหลังนำเข้า" ไม่ใช่สภาพปัจจุบัน
+  // เพราะรถสองคันในไฟล์อาจสลับทะเบียนหรือเลข กฟผ. กันได้ ถ้าเทียบกับของเดิม
+  // จะเข้าใจผิดว่าชนกันทั้งที่หลังนำเข้าครบแล้วไม่ชน
+  //
+  // แถวที่ถูกตัดทิ้งทำให้รถคันนั้นคงค่าเดิม ซึ่งอาจไปชนกับแถวอื่นต่อ
+  // จึงวนตรวจซ้ำจนไม่มีแถวถูกตัดเพิ่ม
+  let accepted = candidates;
+  for (;;) {
+    const changing = new Set(accepted.filter((c) => c.current).map((c) => c.current.vehicle_id));
+    const plateOwner = new Map();
+    const assetOwner = new Map();
+
+    // รถที่ไฟล์นี้ไม่แตะ ถือค่าเดิมต่อไป
+    existing.forEach((v) => {
+      if (changing.has(v.vehicle_id)) return;
+      plateOwner.set(plateKey(v.plate_no, v.plate_province), v);
+      if (v.asset_no) assetOwner.set(v.asset_no, v);
+    });
+
+    const keep = [];
+    const rejected = [];
+    accepted.forEach((c) => {
+      const pk = plateKey(c.data.plate_no, c.data.plate_province);
+      const plateHolder = plateOwner.get(pk);
+      const assetHolder = c.data.asset_no ? assetOwner.get(c.data.asset_no) : null;
+
+      if (plateHolder) {
+        rejected.push(c);
+        notes.plateTaken.push({
+          excelRow: c.row.excelRow,
+          asset_no: c.row.asset_no,
+          plate: plateText(c.data),
+          ownerAsset: plateHolder.asset_no || plateHolder.chassis_no || "-",
+        });
+        return;
+      }
+      if (assetHolder) {
+        rejected.push(c);
+        notes.assetTaken.push({
+          excelRow: c.row.excelRow,
+          asset_no: c.row.asset_no,
+          detail: `เลข กฟผ. นี้เป็นของรถทะเบียน ${plateText(assetHolder) || "-"}`,
+        });
+        return;
+      }
+
+      plateOwner.set(pk, c.data);
+      if (c.data.asset_no) assetOwner.set(c.data.asset_no, c.data);
+      keep.push(c);
+    });
+
+    accepted = keep;
+    // ไม่มีแถวถูกตัดเพิ่ม = สภาพนิ่งแล้ว
+    // ถ้ามีแถวของรถเดิมถูกตัด รถคันนั้นกลับไปถือค่าเดิม ต้องตรวจใหม่อีกรอบ
+    if (!rejected.some((c) => c.current)) break;
+  }
+
+  const inserts = [];
+  const updates = [];
+  accepted.forEach(({ current, data }) => {
+    if (!current) {
+      inserts.push({ data });
       return;
     }
 
-    const data = toVehicleRow(input);
-
-    if (current) {
-      updates.push({
-        vehicle_id: current.vehicle_id,
-        data,
-        before: {
-          orgid: current.orgid,
-          unit_id: current.unit_id,
-          status: current.status,
-        },
-        movedOrg: current.orgid !== data.orgid || current.unit_id !== data.unit_id,
-      });
-    } else {
-      inserts.push({ data });
+    const plateChanged = plateKey(current.plate_no, current.plate_province) !== plateKey(data.plate_no, data.plate_province);
+    const assetChanged = (current.asset_no || null) !== (data.asset_no || null);
+    if (plateChanged || assetChanged) {
+      const parts = [];
+      if (plateChanged) parts.push(`ทะเบียน ${plateText(current) || "-"} → ${plateText(data) || "-"}`);
+      if (assetChanged) parts.push(`เลข กฟผ. ${current.asset_no || "-"} → ${data.asset_no || "-"}`);
+      notes.identityChanged.push({ asset_no: data.asset_no, text: parts.join(" · ") });
     }
+
+    updates.push({
+      vehicle_id: current.vehicle_id,
+      data,
+      before: { orgid: current.orgid, unit_id: current.unit_id, status: current.status },
+      movedOrg: current.orgid !== data.orgid || current.unit_id !== data.unit_id,
+      identityChanged: plateChanged || assetChanged,
+    });
   });
 
   // รถในฐานข้อมูลที่ไม่อยู่ในไฟล์
   //
   // "ไม่อยู่ในไฟล์" ไม่ใช่หลักฐานว่าถูกจำหน่าย ไฟล์อาจเป็นบัญชีบางส่วน
   // จึงไม่เปลี่ยนสถานะเองเด็ดขาด รายงานออกไปให้คนเห็นรายชื่อก่อนตัดสินใจ
-  // และนับเฉพาะรถที่สถานะใช้งาน เพราะรถที่จำหน่ายหรือพักอยู่แล้วไม่ต้องทำอะไร
+  // และนับเฉพาะรถที่สถานะใช้งาน เพราะรถที่จำหน่ายหรือระงับอยู่แล้วไม่ต้องทำอะไร
   const missing = existing
     .filter((v) => v.status === VEHICLE_STATUS.ACTIVE)
-    .filter((v) => !v.asset_no || !seenAsset.has(v.asset_no))
+    .filter((v) => !seenChassis.has(chassisKey(v.chassis_no)))
     .map((v) => ({
       vehicle_id: v.vehicle_id,
       asset_no: v.asset_no,
-      plate: `${v.plate_no} ${v.plate_province}`.trim(),
+      plate: plateText(v),
       orgid: v.orgid,
     }));
 
@@ -290,15 +353,16 @@ function buildPlan(rows, orgIndex, existing, { retireMissing = false } = {}) {
       willInsert: inserts.length,
       willUpdate: updates.length,
       movedOrg: updates.filter((u) => u.movedOrg).length,
+      identityChanged: notes.identityChanged.length,
       skipped:
-        notes.noAssetNo.length +
+        notes.noChassis.length +
         notes.duplicateInFile.length +
         notes.unknownOrg.length +
         notes.invalid.length +
-        notes.plateTaken.length,
+        notes.plateTaken.length +
+        notes.assetTaken.length,
       missingCount: missing.length,
       willRetire: retireMissing ? missing.length : 0,
-      reactivated: notes.reactivated.length,
     },
   };
 }
@@ -309,14 +373,23 @@ function buildPlan(rows, orgIndex, existing, { retireMissing = false } = {}) {
 
 /**
  * เขียนตามแผนใน transaction เดียว พังกลางทางคือ rollback หมด ไม่เหลือครึ่ง ๆ
+ *
+ * รถที่เปลี่ยนทะเบียนหรือเลข กฟผ. เขียน 2 จังหวะ
+ *   1) ปลดค่าเดิมออกก่อน (ทะเบียนชั่วคราวที่ไม่ซ้ำใคร / เลข กฟผ. เป็นค่าว่าง)
+ *   2) ค่อยใส่ค่าใหม่
+ * เพราะถ้ารถสองคันสลับทะเบียนกัน การเขียนทีละคันจะชน UNIQUE ตั้งแต่คันแรก
+ * ทั้งที่ผลสุดท้ายไม่ชน (buildPlan ตรวจสภาพสุดท้ายไว้แล้ว)
+ * รถใหม่เพิ่มหลังสุด เผื่อทะเบียนที่ใช้เป็นของรถเดิมที่เพิ่งเปลี่ยนไป
  */
 async function writePlan(plan) {
   const stats = { inserted: 0, updated: 0, retired: 0 };
 
   await sequelize.transaction(async (t) => {
-    for (const item of plan.inserts) {
-      await ChkVehicle.create(item.data, { transaction: t });
-      stats.inserted += 1;
+    for (const item of plan.updates.filter((u) => u.identityChanged)) {
+      await ChkVehicle.update(
+        { plate_no: `~tmp${item.vehicle_id}`, asset_no: null },
+        { where: { vehicle_id: item.vehicle_id }, transaction: t },
+      );
     }
 
     for (const item of plan.updates) {
@@ -327,7 +400,12 @@ async function writePlan(plan) {
       stats.updated += 1;
     }
 
-    // ตั้งเป็นพักการตรวจเฉพาะเมื่อผู้ใช้ติ๊กสั่งเท่านั้น
+    for (const item of plan.inserts) {
+      await ChkVehicle.create(item.data, { transaction: t });
+      stats.inserted += 1;
+    }
+
+    // ตั้งเป็นระงับการใช้งานชั่วคราวเฉพาะเมื่อผู้ใช้ติ๊กสั่งเท่านั้น
     if (plan.retireMissing && plan.missing.length) {
       await ChkVehicle.update(
         { status: VEHICLE_STATUS.PAUSED },
@@ -355,7 +433,10 @@ async function analyze(buffer, { retireMissing = false } = {}) {
   const source = await readSheet(buffer);
   const orgIndex = await loadOrgIndex();
   const existing = await ChkVehicle.findAll({
-    attributes: ["vehicle_id", "asset_no", "plate_no", "plate_province", "orgid", "unit_id", "status"],
+    attributes: [
+      "vehicle_id", "chassis_no", "asset_no", "plate_no", "plate_province",
+      "orgid", "unit_id", "form_id", "status",
+    ],
   });
 
   const plan = buildPlan(source.rows, orgIndex, existing, { retireMissing });
@@ -369,6 +450,7 @@ module.exports = {
   buildPlan,
   writePlan,
   analyze,
+  chassisKey,
   VEHICLE_STATUS_LABEL,
   COL,
   FIRST_DATA_ROW,

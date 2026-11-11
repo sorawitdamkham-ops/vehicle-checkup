@@ -23,6 +23,15 @@ const emptyVehicle = () => ({
     note: "",
 });
 
+// สถานะรถ ตรงกับ VEHICLE_STATUS ใน backend/services/vehicleRules.js
+// 3 คือสถานะเดียวกับ "พักการตรวจ" ที่ตัวนำเข้าใช้ เปลี่ยนแค่ชื่อที่แสดง
+const STATUS_LABEL = { 1: "ใช้งาน", 2: "จำหน่ายแล้ว", 3: "ระงับการใช้งานชั่วคราว" };
+const STATUS_CLASS = {
+    1: "bg-green-100 text-green-800",
+    2: "bg-gray-200 text-gray-600",
+    3: "bg-amber-100 text-amber-800",
+};
+
 export default {
     name: "VehicleManage",
     data() {
@@ -260,7 +269,10 @@ export default {
             return parts.join(" · ");
         },
         statusLabel(status) {
-            return status === 2 ? "จำหน่ายแล้ว" : "ใช้งาน";
+            return STATUS_LABEL[status] || "ใช้งาน";
+        },
+        statusClass(status) {
+            return STATUS_CLASS[status] || STATUS_CLASS[1];
         },
     },
 };
@@ -318,6 +330,7 @@ export default {
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option value="">ทั้งหมด</option>
                             <option value="1">ใช้งาน</option>
+                            <option value="3">ระงับการใช้งานชั่วคราว</option>
                             <option value="2">จำหน่ายแล้ว</option>
                         </select>
                     </label>
@@ -362,7 +375,7 @@ export default {
                                     <td class="py-2 px-2">{{ orgLabel(v) }}</td>
                                     <td class="text-center py-2 px-2">
                                         <span class="text-xs px-2 py-1 rounded"
-                                            :class="v.status === 1 ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-600'">
+                                            :class="statusClass(v.status)">
                                             {{ statusLabel(v.status) }}
                                         </span>
                                     </td>
@@ -494,10 +507,12 @@ export default {
                         <select v-model.number="draft.status" :disabled="readonly"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option :value="1">ใช้งาน</option>
+                            <option :value="3">ระงับการใช้งานชั่วคราว</option>
                             <option :value="2">จำหน่ายแล้ว</option>
                         </select>
                         <span v-if="!readonly" class="text-xs text-slate-500">
-                            รถที่จำหน่ายแล้วจะไม่ถูกนำไปสร้างแผนตรวจ
+                            รถที่ระงับชั่วคราวหรือจำหน่ายแล้วจะไม่ถูกนำไปสร้างแผนตรวจ
+                            · รถที่ระงับชั่วคราวเปลี่ยนกลับเป็นใช้งานได้
                         </span>
                     </label>
                 </div>

@@ -142,6 +142,11 @@ exports.create = async (req, res) => {
       });
     }
 
+    const duplicateChassis = await ChkVehicle.findOne({ where: { chassis_no: row.chassis_no } });
+    if (duplicateChassis) {
+      return res.status(409).json({ message: `มีหมายเลขคัสซี ${row.chassis_no} อยู่แล้ว` });
+    }
+
     if (row.asset_no) {
       const duplicateAsset = await ChkVehicle.findOne({ where: { asset_no: row.asset_no } });
       if (duplicateAsset) {
@@ -185,6 +190,13 @@ exports.update = async (req, res) => {
       return res.status(409).json({
         message: `มีทะเบียน ${row.plate_no} ${row.plate_province} อยู่แล้ว`,
       });
+    }
+
+    const duplicateChassis = await ChkVehicle.findOne({
+      where: { chassis_no: row.chassis_no, vehicle_id: { [Op.ne]: vehicle.vehicle_id } },
+    });
+    if (duplicateChassis) {
+      return res.status(409).json({ message: `มีหมายเลขคัสซี ${row.chassis_no} อยู่แล้ว` });
     }
 
     if (row.asset_no) {

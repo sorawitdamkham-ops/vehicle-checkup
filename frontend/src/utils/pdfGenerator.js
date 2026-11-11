@@ -127,6 +127,24 @@ function thaiDateTime(value) {
   return `${day} เวลา ${time} น.`;
 }
 
+// เลขที่ระบุตัวรถ ใช้สำเนา ณ ตอนส่งผลก่อน ถ้ายังไม่มี (ยังไม่ส่งผล) ค่อยใช้ของตัวรถ
+// เพราะทะเบียนและเลข กฟผ. เปลี่ยนได้หลังตรวจ ใบรายงานย้อนหลังต้องตรงกับตอนตรวจ
+function vehicleIdentity(detail) {
+  const vehicle = detail.vehicle || {};
+  const inspection = detail.inspection || {};
+  const pick = (snapshot, live) => (snapshot !== null && snapshot !== undefined && snapshot !== "" ? snapshot : live);
+  return {
+    plateNo: pick(inspection.plate_snapshot, vehicle.plate_no),
+    province: pick(inspection.plate_province_snapshot, vehicle.plate_province),
+    assetNo: pick(inspection.asset_no_snapshot, vehicle.asset_no),
+    // ฝ่ายตอนส่งผล ถ้าสำเนาไม่มีตัวย่อ ใช้ชื่อ ถ้ายังไม่ส่งผลใช้ฝ่ายปัจจุบันของรถ
+    orgLabel: pick(
+      inspection.org_abbr_snapshot || inspection.org_name_snapshot,
+      vehicle.organization?.abbr || vehicle.orgid,
+    ),
+  };
+}
+
 const fmtScore = (n) =>
   n === null || n === undefined ? "-" : Number(n).toFixed(2).replace(/\.00$/, "");
 
@@ -289,11 +307,12 @@ function drawFirstPage(page, font, data, issues) {
 
   // ---------- ข้อมูลรถ ----------
   const I = T.info;
-  const plate = [vehicle.plate_no, vehicle.plate_province].filter(Boolean).join(" ");
+  const id = vehicleIdentity(detail);
+  const plate = [id.plateNo, id.province].filter(Boolean).join(" ");
   const mile = inspection.mile;
 
   atSpot(I.brand, safe(vehicle.brand), I.size, I.onDots); // ชื่อรถ = ยี่ห้อ ไม่เอารุ่น
-  atSpot(I.assetNo, safe(vehicle.asset_no), I.size, I.onDots);
+  atSpot(I.assetNo, safe(id.assetNo), I.size, I.onDots);
   atSpot(I.plateNo, plate || "-", I.size, I.onDots);
   atSpot(
     I.mileage,
@@ -305,7 +324,7 @@ function drawFirstPage(page, font, data, issues) {
   atSpot(I.chassisNo, safe(vehicle.chassis_no), I.size, I.onDots);
   atSpot(I.ageYears, result.age?.years ?? "-", I.size, I.onDots);
   // หน่วยงานเจ้าของรถ ใส่ระดับฝ่ายไปก่อน (อนาคตอาจเปลี่ยนเป็นสังกัดเต็ม)
-  atSpot(I.orgName, safe(vehicle.organization?.abbr || vehicle.orgid), I.size, I.onDots);
+  atSpot(I.orgName, safe(id.orgLabel), I.size, I.onDots);
   // ช่อง "สี" เว้นว่างไว้ ฐานข้อมูลไม่ได้เก็บสีรถ
 
   // ---------- ตารางคะแนน ----------
@@ -660,8 +679,9 @@ export async function generatePdf(inspectionId) {
 
   drawFirstPage(pdfDoc.getPages()[0], font, data, issues);
 
-  const plate = `${vehicle.plate_no || ""} ${vehicle.plate_province || ""}`.trim();
-  const subtitle = `ทะเบียน ${plate} · เลข กฟผ. ${safe(vehicle.asset_no)} · วันที่ตรวจ ${thaiDate(
+  const id = vehicleIdentity(data.detail);
+  const plate = `${id.plateNo || ""} ${id.province || ""}`.trim();
+  const subtitle = `ทะเบียน ${plate} · เลข กฟผ. ${safe(id.assetNo)} · วันที่ตรวจ ${thaiDate(
     data.detail.inspection?.inspection_date,
   )}`;
 
@@ -678,7 +698,7 @@ export async function generatePdf(inspectionId) {
   await drawPhotoPage(pdfDoc, font, data, subtitle, loadImage);
 
   const out = await pdfDoc.save();
-  const plateTag = String(vehicle.plate_no || vehicle.vehicle_id).replace(/\s+/g, "");
+  const plateTag = String(id.plateNo || vehicle.vehicle_id).replace(/\s+/g, "");
   const fileName = `vcr_${plateTag}_${inspectionId}.pdf`;
   const blob = new Blob([out], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);

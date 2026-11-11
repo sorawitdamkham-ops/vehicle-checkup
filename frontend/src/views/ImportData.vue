@@ -31,18 +31,26 @@ export default {
             if (!this.result) return [];
             const n = this.result.notes;
             return [
-                { label: "ไม่มีเลข กฟผ. จึงจับคู่ตอนนำเข้าซ้ำไม่ได้", rows: n.no_asset_no },
-                { label: "เลข กฟผ. ซ้ำกันในไฟล์", rows: n.duplicate_in_file },
+                {
+                    label: "ไม่มีหมายเลขคัสซี จึงจับคู่กับยานพาหนะในระบบไม่ได้ กรุณาเติมในไฟล์แล้วตรวจสอบใหม่",
+                    rows: n.no_chassis,
+                },
+                { label: "หมายเลขคัสซีซ้ำกันในไฟล์", rows: n.duplicate_in_file },
                 { label: "ตัวย่อสังกัดไม่ตรงกับผังองค์กร", rows: n.unknown_org },
                 { label: "ข้อมูลไม่ผ่านการตรวจ", rows: n.invalid },
                 { label: "ทะเบียนซ้ำกับยานพาหนะคันอื่นในระบบ", rows: n.plate_taken },
+                { label: "เลข กฟผ. ซ้ำกับยานพาหนะคันอื่นในระบบ", rows: n.asset_taken },
             ].filter((x) => x.rows.length);
         },
         remarks() {
             if (!this.result) return [];
             const n = this.result.notes;
             return [
-                { label: "ยานพาหนะที่พักการตรวจอยู่ จะกลับมาใช้งาน", rows: n.reactivated },
+                { label: "ยานพาหนะที่เปลี่ยนทะเบียนหรือเลข กฟผ. (อัปเดตบนรถคันเดิม)", rows: n.identity_changed },
+                {
+                    label: "ยานพาหนะที่ระงับการใช้งานชั่วคราวแต่มีในไฟล์ (ไม่เปลี่ยนสถานะให้ ถ้าจะใช้งานให้เปลี่ยนที่หน้าจัดการยานพาหนะ)",
+                    rows: n.paused_but_in_file,
+                },
                 {
                     label: "ยานพาหนะที่บันทึกว่าจำหน่ายแล้วแต่มีในไฟล์ (ไม่เปลี่ยนสถานะให้)",
                     rows: n.disposed_but_in_file,
@@ -95,7 +103,7 @@ export default {
                 `อัปเดตยานพาหนะเดิม ${s.willUpdate} คัน`,
             ];
             if (this.retireMissing && s.missingCount) {
-                lines.push(`ตั้งเป็นพักการตรวจ ${s.missingCount} คัน`);
+                lines.push(`ตั้งเป็นระงับการใช้งานชั่วคราว ${s.missingCount} คัน`);
             }
 
             const confirm = await Swal.fire({
@@ -189,8 +197,11 @@ export default {
                         <li v-for="(r, k) in p.rows.slice(0, 10)" :key="k">
                             แถว {{ r.excelRow }}
                             <span v-if="r.asset_no"> · {{ r.asset_no }}</span>
+                            <span v-if="r.chassis_no"> · คัสซี {{ r.chassis_no }}</span>
+                            <span v-if="!r.asset_no && !r.chassis_no && r.plate && !r.ownerAsset"> · {{ r.plate }}</span>
+                            <span v-if="r.detail"> · {{ r.detail }}</span>
                             <span v-if="r.orgAbbr"> · สังกัด "{{ r.orgAbbr }}"</span>
-                            <span v-if="r.plate"> · {{ r.plate }} (ของ {{ r.ownerAsset }})</span>
+                            <span v-if="r.ownerAsset"> · {{ r.plate }} (ของ {{ r.ownerAsset }})</span>
                             <span v-if="r.errors"> · {{ r.errors.join(", ") }}</span>
                         </li>
                     </ul>
@@ -204,7 +215,7 @@ export default {
                     class="mb-3 p-3 rounded bg-amber-50 border border-amber-200">
                     <p class="text-sm font-semibold text-amber-800">{{ p.label }} ({{ p.rows.length }})</p>
                     <p class="mt-1 text-xs text-amber-700">
-                        {{ p.rows.slice(0, 12).map((r) => r.asset_no).join(", ") }}
+                        {{ p.rows.slice(0, 12).map((r) => r.text || r.asset_no || r.plate).join(", ") }}
                         <span v-if="p.rows.length > 12">... และอีก {{ p.rows.length - 12 }} คัน</span>
                     </p>
                 </div>
@@ -235,11 +246,11 @@ export default {
                     <label class="mt-3 flex items-start gap-2 cursor-pointer">
                         <input type="checkbox" v-model="retireMissing" :disabled="!!written" class="mt-0.5 shrink-0" />
                         <span class="text-sm text-orange-900">
-                            ตั้งยานพหานะ {{ result.summary.missingCount }} คันนี้เป็น "พักการตรวจ"
+                            ตั้งยานพหานะ {{ result.summary.missingCount }} คันนี้เป็น "ระงับการใช้งานชั่วคราว"
                             <span class="block text-xs">
                                 ติ๊กเฉพาะเมื่อมั่นใจว่าไฟล์นี้เป็นบัญชียานพานะทั้งหมด ไม่ใช่บางส่วน ·
-                                ยานพาหนะที่พักการตรวจจะไม่โผล่ในรายการสร้างแผนตรวจ
-                                แต่ประวัติการตรวจเดิมยังอยู่ครบ และกลับมาใช้งานได้เมื่อมีในไฟล์รอบหน้า
+                                ยานพาหนะที่ระงับการใช้งานชั่วคราวจะไม่โผล่ในรายการสร้างแผนตรวจ
+                                แต่ประวัติการตรวจเดิมยังอยู่ครบ และเปลี่ยนกลับเป็นใช้งานได้ที่หน้าจัดการยานพาหนะ
                             </span>
                         </span>
                     </label>
@@ -288,10 +299,10 @@ export default {
                     <ul class="mt-1 text-sm text-green-800 list-disc pl-5">
                         <li>เพิ่มใหม่ {{ written.inserted }} คัน</li>
                         <li>อัปเดต {{ written.updated }} คัน</li>
-                        <li v-if="written.retired">ตั้งเป็นพักการตรวจ {{ written.retired }} คัน</li>
+                        <li v-if="written.retired">ตั้งเป็นระงับการใช้งานชั่วคราว {{ written.retired }} คัน</li>
                     </ul>
                     <p class="mt-2 text-xs text-green-700">
-                        นำเข้าไฟล์เดิมซ้ำได้ ระบบจับคู่ด้วยเลข กฟผ. จึงอัปเดตแถวเดิม ไม่สร้างซ้ำ
+                        นำเข้าไฟล์เดิมซ้ำได้ ระบบจับคู่ด้วยหมายเลขคัสซี จึงอัปเดตแถวเดิม ไม่สร้างซ้ำ
                     </p>
                 </div>
 

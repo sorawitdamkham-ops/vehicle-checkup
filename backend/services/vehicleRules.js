@@ -9,9 +9,9 @@ const ASSET_PREFIX_TO_FORM = { "01": 1, "02": 2, "03": 3, "04": 4 };
 // สถานะรถ (ตรงกับ COMMENT ของคอลัมน์ chk_vehicles.status, migration 014)
 //   1 ใช้งาน       ตรวจตามปกติ และเป็นสถานะเดียวที่โผล่ในรายการสร้างแผนตรวจ
 //   2 จำหน่าย      ตัดบัญชีแล้ว คนบันทึก ตัวนำเข้าห้ามแก้ค่านี้
-//   3 พักการตรวจ   ไม่อยู่ในบัญชีรอบล่าสุด ยังไม่ตัดบัญชี กลับมาเป็น 1 ได้
+//   3 ระงับการใช้งานชั่วคราว (เดิมเรียก "พักการตรวจ") ผู้ดูแลตั้งเอง หรือตัวนำเข้าตั้งให้เมื่อไม่อยู่ในบัญชีรอบล่าสุด ยังไม่ตัดบัญชี กลับมาเป็น 1 ได้
 const VEHICLE_STATUS = { ACTIVE: 1, DISPOSED: 2, PAUSED: 3 };
-const VEHICLE_STATUS_LABEL = { 1: "ใช้งาน", 2: "จำหน่าย", 3: "พักการตรวจ" };
+const VEHICLE_STATUS_LABEL = { 1: "ใช้งาน", 2: "จำหน่าย", 3: "ระงับการใช้งานชั่วคราว" };
 const VALID_STATUSES = [VEHICLE_STATUS.ACTIVE, VEHICLE_STATUS.DISPOSED, VEHICLE_STATUS.PAUSED];
 
 const clean = (v) => String(v === undefined || v === null ? "" : v).trim();
@@ -71,6 +71,10 @@ function validateVehicle(input, { isNew = true } = {}) {
   if (clean(input.plate_province).length > 50) errors.push("จังหวัดยาวเกิน 50 ตัวอักษร");
   if (clean(input.asset_no).length > 30) errors.push("เลข กฟผ. ยาวเกิน 30 ตัวอักษร");
 
+  // หมายเลขคัสซีเป็นตัวระบุรถตอนนำเข้าซ้ำ (ไม่ซ้ำและไม่เปลี่ยน) จึงบังคับกรอก
+  if (!clean(input.chassis_no)) errors.push("กรุณากรอกหมายเลขคัสซี");
+  if (clean(input.chassis_no).length > 50) errors.push("หมายเลขคัสซียาวเกิน 50 ตัวอักษร");
+
   if (!clean(input.orgid)) errors.push("กรุณาเลือกฝ่ายที่สังกัด");
 
   const formId = Number(input.form_id);
@@ -82,7 +86,7 @@ function validateVehicle(input, { isNew = true } = {}) {
 
   const status = Number(input.status);
   if (input.status !== undefined && !VALID_STATUSES.includes(status)) {
-    errors.push("สถานะต้องเป็น ใช้งาน จำหน่าย หรือ พักการตรวจ");
+    errors.push("สถานะต้องเป็น ใช้งาน ระงับการใช้งานชั่วคราว หรือ จำหน่าย");
   }
 
   if (!isNew && !input.vehicle_id) errors.push("ไม่พบรหัสรถที่จะแก้ไข");

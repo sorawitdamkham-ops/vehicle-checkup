@@ -15,7 +15,15 @@ const ChkInspection = sequelize.define(
     summary_result: { type: DataTypes.TEXT, allowNull: true },
     attach_doc: { type: DataTypes.TEXT, allowNull: true },
     update_by: { type: DataTypes.STRING(255), allowNull: true },
+    // สำเนาเลขที่ระบุตัวรถ ณ ตอนส่งผล (plate_snapshot มีตั้งแต่ 001, อีก 2 ช่อง migration 017)
+    // รายงานย้อนหลังต้องแสดงเลขตอนตรวจ ไม่ใช่เลขปัจจุบันที่อาจเปลี่ยนไปแล้ว
     plate_snapshot: { type: DataTypes.STRING(20), allowNull: true },
+    asset_no_snapshot: { type: DataTypes.STRING(30), allowNull: true },
+    plate_province_snapshot: { type: DataTypes.STRING(50), allowNull: true },
+    // สำเนาฝ่าย ณ ตอนส่งผล (migration 018) รถบางคันสังกัดถึงระดับฝ่ายเท่านั้น
+    orgid_snapshot: { type: DataTypes.STRING(8), allowNull: true },
+    org_name_snapshot: { type: DataTypes.STRING(128), allowNull: true },
+    org_abbr_snapshot: { type: DataTypes.STRING(20), allowNull: true },
     // สำเนาสังกัดระดับกอง/แผนก ณ ตอนส่งผล (migration 015)
     // เก็บทั้ง id และชื่อ เพราะ id ตอบว่า "หน่วยไหน" ส่วนชื่อตอบว่า "ตอนนั้นเรียกว่าอะไร"
     // ซึ่งต่างกันจริง เพราะ กฟผ. เปลี่ยนชื่อและควบหน่วยงานได้
