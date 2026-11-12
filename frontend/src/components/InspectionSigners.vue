@@ -1,29 +1,52 @@
 <!-- แผงผู้ลงนาม ใช้ในหน้าบันทึกผลการตรวจ (VehicleScoring) -->
-<!-- ที่นี่ทำแค่ 2 อย่าง: ผู้ตรวจระบุรหัสพนักงานผู้ลงนาม 3 คน และดูสถานะการลงนาม -->
-<!-- ส่วนการลงนามจริงกับการตีกลับ อยู่ที่หน้า "ลงนาม" (VehicleSign.vue) -->
+<!-- ที่นี่ทำแค่ 2 อย่าง: ระบุรหัสพนักงานผู้ลงนาม 1 คน และดูสถานะการลงนาม/การอนุมัติ -->
+<!-- ส่วนการลงนาม การอนุมัติ และการตีกลับ อยู่ที่หน้า "ลงนาม" (VehicleSign.vue) -->
 <script>
 import api from "@/services/api";
+import { SIGNER_LABEL, roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
 
 export default {
     name: "InspectionSigners",
     props: {
         inspectionId: { type: [String, Number], required: true },
-        // ใช้เทียบว่าคนที่เปิดดูอยู่เป็น superadmin หรือไม่
+        // ใช้เติมรหัสของคนที่กำลังกรอกไว้ล่วงหน้า
         currentUser: { type: Object, default: null },
     },
     emits: ["changed"],
     data() {
         return {
             info: null,
-            form: { signer1_usercode: "", signer2_usercode: "", signer3_usercode: "" },
+            signerUsercode: "",
             loading: false,
             error: "",
             message: "",
+            signerLabel: SIGNER_LABEL,
         };
     },
     computed: {
+        rows() {
+            return displayRows(this.info);
+        },
         anyChangedAfterSign() {
             return !!this.info && this.info.signers.some((s) => s.changed_after_sign);
+        },
+        // ข้อความบอกว่างานอยู่ขั้นไหน
+        stageText() {
+            if (!this.info) return "";
+            const done = this.info.approvals_done;
+            const need = this.info.approvals_required;
+            switch (this.info.stage) {
+                case "sign":
+                    return this.info.my_action === "sign" ? "ถึงคิวลงนามของคุณแล้ว" : "รอผู้ลงนามลงนาม";
+                case "approve":
+                    return `รออนุมัติจาก กพน.-ห. (อนุมัติแล้ว ${done}/${need} คน)`;
+                case "returned":
+                    return "ถูกตีกลับ รอผู้ตรวจแก้ไขและส่งผลใหม่";
+                case "done":
+                    return this.info.legacy ? "ลงนามครบทุกคนแล้ว" : "อนุมัติครบ ปิดงานแล้ว";
+                default:
+                    return "";
+            }
         },
     },
     created() {
@@ -34,9 +57,10 @@ export default {
             try {
                 const res = await api.get(`/vehicle-inspection/${this.inspectionId}/signers`);
                 this.info = res.data;
-                if (this.form.signer1_usercode === "" && this.currentUser) {
-                    // คนที่ 1 ต้องเป็นผู้ตรวจที่กำลังกรอก เติมให้ล่วงหน้า
-                    this.form.signer1_usercode = this.currentUser.usercode || "";
+                if (this.signerUsercode === "" && this.currentUser) {
+                    // ผู้ตรวจกรอกรหัสตัวเองได้ถ้าอยู่ฝ่ายเดียวกับรถ จึงเติมให้เป็นค่าเริ่มต้น
+                    // ถ้าจะให้ผู้แทนหน่วยงานคนอื่นลงนามก็ลบแล้วพิมพ์ใหม่
+                    this.signerUsercode = this.currentUser.usercode || "";
                 }
                 this.error = "";
             } catch (e) {
@@ -49,10 +73,9 @@ export default {
             this.message = "";
             this.error = "";
             try {
-                const res = await api.post(
-                    `/vehicle-inspection/${this.inspectionId}/signers`,
-                    this.form,
-                );
+                const res = await api.post(`/vehicle-inspection/${this.inspectionId}/signers`, {
+                    signer_usercode: this.signerUsercode,
+                });
                 this.message = res.data.message;
                 await this.load();
                 this.$emit("changed");
@@ -70,11 +93,8 @@ export default {
             });
         },
 
-        orderLabel(order) {
-            if (order === 1) return "ผู้ตรวจยานพาหนะ";
-            if (order === 2) return "ผู้แทนหน่วยงานเจ้าของยานพาหนะ";
-            return "ผู้แทนหน่วยงาน กพน.-ห.";
-        },
+        roleLabel,
+        rowStatus,
         thaiDateTime(value) {
             if (!value) return "";
             return new Date(value).toLocaleString("th-TH", {
@@ -94,85 +114,72 @@ export default {
 
 <template>
     <section v-if="info" class="bg-white rounded-lg shadow p-4">
-        <h2 class="font-bold text-lg mb-3">การลงนาม</h2>
+        <h2 class="font-bold text-lg mb-3">การลงนามและการอนุมัติ</h2>
 
         <p v-if="error" class="mb-3 p-2 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
         <p v-if="message" class="mb-3 p-2 rounded bg-green-100 text-green-800 text-sm">{{ message }}</p>
 
-        <!-- ยังไม่ได้ระบุผู้ลงนาม: ผู้ตรวจกรอกรหัสพนักงาน 3 คน -->
+        <!-- ยังไม่ได้ระบุผู้ลงนาม: กรอกรหัสพนักงาน 1 คน -->
         <div v-if="info.can_assign">
-            
-
-            <div class="space-y-2">
-                <label class="block">
-                    <span class="text-sm text-gray-600">1. ผู้ตรวจยานพาหนะ</span>
-                    <input v-model="form.signer1_usercode" class="mt-1 w-full border rounded px-3 py-2"
-                        placeholder="รหัสพนักงาน" />
-                </label>
-                <label class="block">
-                    <span class="text-sm text-gray-600">2. ผู้แทนหน่วยงานเจ้าของยานพาหนะ</span>
-                    <input v-model="form.signer2_usercode" class="mt-1 w-full border rounded px-3 py-2"
-                        placeholder="รหัสพนักงาน" />
-                </label>
-                <label class="block">
-                    <span class="text-sm text-gray-600">3. ผู้แทนหน่วยงาน กพน.-ห.</span>
-                    <input v-model="form.signer3_usercode" class="mt-1 w-full border rounded px-3 py-2"
-                        placeholder="รหัสพนักงาน" />
-                </label>
-            </div>
+            <label class="block">
+                <span class="text-sm text-gray-600">{{ signerLabel }}</span>
+                <input v-model="signerUsercode" class="mt-1 w-full border rounded px-3 py-2"
+                    placeholder="รหัสพนักงาน" />
+            </label>
+            <p class="mt-1 text-xs text-gray-500">
+                ต้องอยู่ฝ่ายเดียวกับรถ จะเป็นผู้ตรวจเองหรือผู้แทนหน่วยงานคนอื่นก็ได้ ·
+                ตรวจรหัสให้ถูกก่อนบันทึก เพราะบันทึกแล้วเปลี่ยนไม่ได้
+            </p>
 
             <button type="button" :disabled="loading" @click="assign"
                 class="mt-3 w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
-                บันทึกรายชื่อผู้ลงนาม
+                บันทึกผู้ลงนาม
             </button>
         </div>
 
-        <!-- ระบุแล้ว: แสดงสถานะการลงนาม -->
+        <!-- ระบุแล้ว: แสดงผู้ลงนาม และช่องผู้อนุมัติ -->
         <div v-else-if="info.signers.length">
             <ol class="space-y-2 text-sm">
-                <li v-for="s in info.signers" :key="s.order_approve" class="border rounded p-2"
+                <li v-for="(s, i) in rows" :key="i" class="border rounded p-2"
                     :class="s.signed ? 'bg-green-50 border-green-200' : 'bg-gray-50'">
                     <div class="flex justify-between items-start gap-2">
                         <div>
-                            <b>{{ s.order_approve }}. {{ s.name || s.usercode }}</b>
-                            <span class="text-gray-500"> · {{ orderLabel(s.order_approve) }}</span>
+                            <b>{{ s.placeholder ? "—" : s.name || s.usercode }}</b>
+                            <span class="text-gray-500"> · {{ roleLabel(s) }}</span>
                             <p v-if="s.signed" class="text-xs text-gray-600">
-                                ลงนาม {{ thaiDateTime(s.approve_date) }} · คะแนนตอนลงนาม {{ fmt(s.score_at_sign) }}
+                                {{ s.role === "approve" ? "อนุมัติ" : "ลงนาม" }} {{ thaiDateTime(s.approve_date) }}
+                                · คะแนนขณะนั้น {{ fmt(s.score_at_sign) }}
                             </p>
-                            <p v-else class="text-xs text-gray-500">ยังไม่ลงนาม</p>
                         </div>
                         <span class="text-xs px-2 py-1 rounded whitespace-nowrap"
                             :class="s.signed ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700'">
-                            {{ s.signed ? "ลงนามแล้ว" : "รอลงนาม" }}
+                            {{ rowStatus(s) }}
                         </span>
                     </div>
                 </li>
             </ol>
 
-            <!-- แนวทาง ค.: เตือนผู้ลงนามคนถัดไปว่าผลถูกแก้หลังมีคนลงนามไปแล้ว -->
+            <!-- เตือนคนที่ต้องตัดสินใจคนถัดไปว่าผลถูกแก้หลังมีคนลงนามหรืออนุมัติไปแล้ว -->
             <div v-if="anyChangedAfterSign"
                 class="mt-3 p-3 rounded bg-orange-100 border border-orange-300 text-orange-900 text-sm">
-                <b>ผลการตรวจถูกแก้ไขหลังการลงนาม</b>
+                <b>ผลการตรวจถูกแก้ไขหลังการลงนามหรือการอนุมัติ</b>
                 <p class="mt-1">
-                    คะแนนปัจจุบัน {{ fmt(info.current_score) }} ไม่ตรงกับคะแนนที่ผู้ลงนามก่อนหน้ารับรองไว้
-                    ตรวจสอบก่อนลงนาม หรือตีกลับให้ผู้ตรวจยืนยันใหม่
+                    คะแนนปัจจุบัน {{ fmt(info.current_score) }} ไม่ตรงกับคะแนนตอนลงนามหรืออนุมัติก่อนหน้า
+                    ตรวจสอบก่อนอนุมัติ หรือตีกลับให้ผู้ตรวจยืนยันใหม่
                 </p>
             </div>
 
             <p v-if="info.tor_pending" class="mt-3 text-sm text-orange-700">
-                คะแนนหมวด ตรอ. ยังว่าง รอผู้ดูแลระบบกรอกตอนลงนามคนที่ 3
+                คะแนนหมวด ตรอ. ยังว่าง รอ กพน.-ห. กรอกตอนอนุมัติ
                 (คะแนนปัจจุบัน {{ fmt(info.current_score) }} ยังไม่รวมส่วนนี้)
             </p>
 
-            <!-- การลงนามจริงทำที่หน้า "ลงนาม" ไม่ใช่ที่นี่ -->
+            <!-- การลงนามและการอนุมัติจริงทำที่หน้า "ลงนาม" ไม่ใช่ที่นี่ -->
             <div class="mt-4 pt-3 border-t">
-                <p v-if="info.my_turn" class="text-sm text-green-700 font-medium mb-2">
-                    ถึงคิวลงนามของคุณแล้ว
+                <p class="text-sm mb-2"
+                    :class="info.my_action ? 'text-green-700 font-medium' : 'text-gray-500'">
+                    {{ info.my_action === "approve" ? "งานนี้รอการอนุมัติจากคุณ" : stageText }}
                 </p>
-                <p v-else-if="info.next_order" class="text-sm text-gray-500 mb-2">
-                    ขณะนี้รอผู้ลงนามคนที่ {{ info.next_order }}
-                </p>
-                <p v-else class="text-sm text-green-700 font-medium mb-2">ลงนามครบทุกคนแล้ว</p>
 
                 <button type="button" @click="goToSignPage"
                     class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-2 text-sm font-medium">

@@ -1,15 +1,26 @@
-// ลงนามผลการตรวจสภาพยานพาหนะ 3 ขั้น (สคีมาใหม่)
+// ลงนามและอนุมัติผลการตรวจสภาพยานพาหนะ (ขั้นตอนใหม่ migration 021)
 //
-// ลำดับผู้ลงนาม (chk_inspectors.order_approve)
-//   1 = ผู้ตรวจเอง (มาจากฝ่ายไหนก็ได้ บางฝ่ายไม่มีช่างต้องยืมช่างฝ่ายอื่น)
-//   2 = คนที่อยู่ "ฝ่ายเดียวกับรถ" คือตัวแทนเจ้าของรถเป็นผู้รับรองผล
-//   3 = superadmin (หน่วยงาน กพน.-ห. เจ้าของระบบ)
+// ขั้นตอน
+//   1) ผู้ตรวจส่งผล (สถานะ 3) แล้วกรอกรหัสผู้ลงนาม 1 คน
+//      ผู้ลงนาม = ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ ใครก็ได้ที่อยู่ฝ่ายเดียวกับรถ
+//      ระบุแล้วเปลี่ยนไม่ได้
+//   2) ผู้ลงนามลงนาม -> สถานะ 4 "ลงนามแล้ว รออนุมัติ"
+//   3) superadmin คนไหนก็ได้กดอนุมัติ ไม่มีลำดับ
+//      อนุมัติคนแรก -> สถานะ 5 "อนุมัติแล้ว 1 คน"
+//      อนุมัติคนที่ 2 -> สถานะ 6 เสร็จสิ้น (ปิดงาน)
+//   ตีกลับได้ทุกเมื่อก่อนปิดงาน (superadmin) -> สถานะ 7 ล้างการลงนามและการอนุมัติทั้งหมด
 //
-// สถานะแผนเมื่อลงนามสำเร็จ: 1 -> 4, 2 -> 5, 3 -> 6 (เสร็จสิ้น)
-// คนที่ 3 ตีกลับให้ผู้ตรวจแก้ได้ -> สถานะ 7 และล้างลายเซ็นทั้งหมด
+// แถวใน chk_inspectors แยกด้วย signer_role
+//   sign     ผู้ลงนาม order 1 สร้างตอนกรอกรหัส
+//   approve  ผู้อนุมัติ order 2, 3 สร้างตอนกดอนุมัติ (ไม่รู้ล่วงหน้าว่าใครจะอนุมัติ)
+//   legacy   งานที่ปิดไปแล้วด้วยขั้นตอนเดิม 3 คน เก็บไว้ให้อ่านย้อนหลังเท่านั้น
+//
+// กฎที่ห้ามต้องตรวจที่นี่ ไม่ใช่แค่ซ่อนปุ่มในหน้าเว็บ
+//   ผู้ลงนามอนุมัติงานตัวเองไม่ได้ / superadmin คนเดิมอนุมัติซ้ำไม่ได้
+//   อนุมัติก่อนผู้ลงนามลงนามไม่ได้ / ยกเลิกการอนุมัติไม่ได้ (ต้องตีกลับแทน)
 
 const sequelize = require("../config/database");
-const { Op } = require("sequelize");
+const { Op, UniqueConstraintError } = require("sequelize");
 const {
   ChkStatus,
   ChkOrganize,
@@ -26,17 +37,21 @@ const { loadTemplate } = require("../services/templateService");
 const { scoreInspection } = require("../services/scoring");
 const {
   notifyAfterAssign,
-  notifyNextSigner,
+  notifyApprovalRequest,
+  notifyApproved,
   notifyReturned,
 } = require("../services/signerNotify");
 const { checkAccess } = require("../services/accessYear");
 
-const STATUS_SAVED = 3; // บันทึกผล (พร้อมให้ลงนาม)
+const STATUS_SAVED = 3; // บันทึกผล (รอผู้ลงนาม)
+const STATUS_SIGNED = 4; // ลงนามแล้ว รออนุมัติ
+const STATUS_APPROVED_ONE = 5; // อนุมัติแล้ว 1 คน
 const STATUS_DONE = 6; // เสร็จสิ้น
 const STATUS_RETURNED = 7; // ส่งกลับแก้ไข
 
-// สถานะแผนหลังลงนามของแต่ละลำดับ
-const STATUS_AFTER_SIGN = { 1: 4, 2: 5, 3: STATUS_DONE };
+const APPROVALS_REQUIRED = 2;
+const ROLE = { LEGACY: "legacy", SIGN: "sign", APPROVE: "approve" };
+
 
 // ───────────────────────────────────────────────────────────
 // ตัวช่วย: โหลดรอบตรวจ + แผน + รถ + แบบตรวจ + คะแนนปัจจุบัน
@@ -142,9 +157,36 @@ async function resolveSigner(usercode, label) {
   return { user };
 }
 
+// แยกแถวตามบทบาท
+function splitRoles(rows) {
+  const legacy = rows.filter((r) => r.signer_role === ROLE.LEGACY);
+  const signer = rows.find((r) => r.signer_role === ROLE.SIGN) || null;
+  const approvals = rows
+    .filter((r) => r.signer_role === ROLE.APPROVE)
+    .sort((a, b) => a.order_approve - b.order_approve);
+  return { isLegacy: legacy.length > 0, signer, approvals };
+}
+
+// ขั้นของงานตอนนี้ ใช้ทั้งหน้าบันทึกผล หน้าลงนาม และหน้ารายการ
+//   assign    ส่งผลแล้ว ยังไม่ได้กรอกรหัสผู้ลงนาม
+//   sign      รอผู้ลงนามลงนาม
+//   approve   ลงนามแล้ว รอ superadmin อนุมัติให้ครบ
+//   returned  ถูกตีกลับ รอผู้ตรวจส่งผลใหม่
+//   done      ปิดงานแล้ว
+//   pending   ยังไม่ได้ส่งผล
+function stageOf(plan, parts) {
+  if (plan.statusid === STATUS_DONE) return "done";
+  if (plan.statusid === STATUS_RETURNED) return "returned";
+  if (plan.statusid < STATUS_SAVED) return "pending";
+  if (parts.isLegacy) return "done";
+  if (!parts.signer) return "assign";
+  if (parts.signer.status !== 1) return "sign";
+  return "approve";
+}
+
 // ───────────────────────────────────────────────────────────
 // GET /vehicle-inspection/:inspection_id/signers
-// สถานะการลงนามทั้ง 3 คน + ธงว่าผลถูกแก้หลังลายเซ็นไหนบ้าง
+// สถานะผู้ลงนามและผู้อนุมัติ + สิ่งที่คนที่เปิดดูอยู่ทำได้
 exports.getSigners = async (req, res) => {
   try {
     const inspectionId = Number(req.params.inspection_id);
@@ -164,7 +206,7 @@ exports.getSigners = async (req, res) => {
         {
           model: ChkUser,
           as: "user",
-          attributes: ["usercode", "name", "position", "tel", "orgid", "role"],
+          attributes: ["user_id", "usercode", "name", "position", "tel", "orgid", "role"],
           // abbr ไว้ให้ใบรายงาน PDF ใช้ ช่อง "หน่วยงาน" ในตารางลงนามแคบ ชื่อเต็มไม่พอ
           include: [
             { model: ChkOrganize, as: "organization", attributes: ["costctr", "name", "abbr"] },
@@ -174,15 +216,17 @@ exports.getSigners = async (req, res) => {
       order: [["order_approve", "ASC"]],
     });
 
+    const parts = splitRoles(rows);
+    const stage = stageOf(plan, parts);
     const currentScore = result.total;
+    const me = req.user.user_id;
+    const isSuperadmin = req.user.role === "superadmin";
+    const mine = rows.find((r) => r.inspector_id === me) || null;
 
     const signers = rows.map((row) => {
       const signed = row.status === 1;
-      // ผลถูกแก้หลังคนนี้ลงนามหรือยัง (เทียบคะแนนที่จดไว้ตอนเซ็นกับคะแนนตอนนี้)
-      //
-      // ดูเฉพาะตอนที่ยังไม่ปิดงาน เพราะธงนี้มีไว้ให้ผู้ลงนามคนที่ 3 เห็นก่อนตัดสินใจ
-      // หลังปิดงานแล้วคะแนนของคนที่ 1-2 จะต่างจากคะแนนสุดท้ายเป็นปกติอยู่แล้ว
-      // เนื่องจากคนที่ 3 เป็นผู้เติมคะแนน ตรอ. เข้าไปตอนลงนาม ไม่ใช่การแก้ผลตรวจ
+      // ผลถูกแก้หลังคนนี้ลงนาม/อนุมัติหรือยัง (เทียบคะแนนที่จดไว้กับคะแนนตอนนี้)
+      // ดูเฉพาะตอนยังไม่ปิดงาน เพราะธงนี้มีไว้ให้คนที่ต้องตัดสินใจคนถัดไปเห็น
       const changedAfterSign =
         signed &&
         plan.statusid !== STATUS_DONE &&
@@ -192,6 +236,7 @@ exports.getSigners = async (req, res) => {
       // คนที่ลงนามแล้วใช้สำเนา ณ ตอนลงนาม ส่วนคนที่ยังไม่ลงนามดึงข้อมูลปัจจุบัน
       return {
         order_approve: row.order_approve,
+        role: row.signer_role,
         usercode: row.user ? row.user.usercode : null,
         name: row.inspector_name || (row.user ? row.user.name : null),
         position: row.inspector_pos || (row.user ? row.user.position : null),
@@ -206,7 +251,11 @@ exports.getSigners = async (req, res) => {
       };
     });
 
-    const nextOrder = signers.find((s) => !s.signed);
+    // สิ่งที่คนที่เปิดดูอยู่ทำได้ตอนนี้
+    let myAction = null;
+    if (stage === "sign" && parts.signer.inspector_id === me) myAction = "sign";
+    if (stage === "approve" && isSuperadmin && !mine) myAction = "approve";
+
     const returns = await ChkInspectionReturn.findAll({
       where: { inspection_id: inspectionId },
       include: [{ model: ChkUser, as: "returnedBy", attributes: ["usercode", "name"] }],
@@ -216,16 +265,16 @@ exports.getSigners = async (req, res) => {
     return res.json({
       inspection_id: inspectionId,
       statusid: plan.statusid,
-      // กรอกรายชื่อผู้ลงนามได้เมื่อส่งผลแล้ว และยังไม่เคยกรอก
-      can_assign: plan.statusid >= STATUS_SAVED && signers.length === 0,
+      stage,
+      legacy: parts.isLegacy,
+      // กรอกรหัสผู้ลงนามได้เมื่อส่งผลแล้ว และยังไม่เคยกรอก
+      can_assign: plan.statusid >= STATUS_SAVED && plan.statusid !== STATUS_DONE && rows.length === 0,
       signers,
-      next_order: nextOrder ? nextOrder.order_approve : null,
-      // ใครที่กำลังเปิดดูอยู่ ถึงคิวเซ็นหรือยัง
-      my_turn:
-        !!nextOrder &&
-        signers.some(
-          (s) => s.order_approve === nextOrder.order_approve && s.usercode === req.user.usercode,
-        ),
+      approvals_done: parts.approvals.length,
+      approvals_required: APPROVALS_REQUIRED,
+      my_action: myAction,
+      // บทบาทของคนที่เปิดดูในงานนี้ ใช้บอกเหตุผลว่าทำไมอนุมัติไม่ได้
+      my_role: mine ? mine.signer_role : null,
       current_score: currentScore,
       score_complete: result.complete,
       // หมวด ตรอ. ยังรอ superadmin กรอกคะแนนอยู่หรือไม่
@@ -252,36 +301,58 @@ exports.getSigners = async (req, res) => {
 
 // ───────────────────────────────────────────────────────────
 // GET /vehicle-inspection/pending-signatures
-// รายการงานที่ "เรา" ถูกระบุให้เป็นผู้ลงนาม แบ่งเป็น 3 กลุ่ม
-//   my_turn   = ถึงคิวเราแล้ว
-//   waiting   = เป็นผู้ลงนามแต่คิวยังไม่ถึง (หรือถูกตีกลับ รอผู้ตรวจส่งใหม่)
-//   signed    = เราลงนามไปแล้ว
+// รายการงานที่เกี่ยวกับ "เรา" แบ่งเป็นกลุ่ม
+//   my_turn     เราเป็นผู้ลงนาม และถึงเวลาลงนามแล้ว
+//   to_approve  (superadmin) ผู้ลงนามลงนามแล้ว และเรายังไม่ได้อนุมัติ
+//   waiting     เราเป็นผู้ลงนาม แต่ยังลงนามไม่ได้ (เช่น ถูกตีกลับ รอผู้ตรวจส่งใหม่)
+//   signed      เราลงนามหรืออนุมัติไปแล้ว
 exports.pendingSignatures = async (req, res) => {
   try {
+    const me = req.user.user_id;
+    const isSuperadmin = req.user.role === "superadmin";
+
     const myRows = await Inspector.findAll({
-      where: { inspector_id: req.user.user_id },
-      attributes: ["inspection_id", "order_approve", "status", "approve_date"],
+      where: { inspector_id: me },
+      attributes: ["inspection_id", "order_approve", "signer_role", "status", "approve_date"],
       raw: true,
     });
+    const myByInspection = new Map(myRows.map((r) => [r.inspection_id, r]));
 
-    if (myRows.length === 0) {
-      return res.json({ items: [], counts: { my_turn: 0, waiting: 0, signed: 0 } });
+    // งานรออนุมัติ: เฉพาะ superadmin และตัดงานที่เรามีชื่ออยู่แล้วออก
+    // (ผู้ลงนามอนุมัติงานตัวเองไม่ได้ และคนที่อนุมัติแล้วไม่ต้องเห็นซ้ำ)
+    let approveInspectionIds = [];
+    if (isSuperadmin) {
+      const waitingPlans = await ChkCheckupplan.findAll({
+        where: { statusid: { [Op.in]: [STATUS_SIGNED, STATUS_APPROVED_ONE] } },
+        attributes: ["id"],
+        raw: true,
+      });
+      if (waitingPlans.length) {
+        const waitingInspections = await ChkInspection.findAll({
+          where: { plan_id: { [Op.in]: waitingPlans.map((p) => p.id) } },
+          attributes: ["inspection_id"],
+          raw: true,
+        });
+        approveInspectionIds = waitingInspections
+          .map((i) => i.inspection_id)
+          .filter((id) => !myByInspection.has(id));
+      }
     }
 
-    const inspectionIds = myRows.map((r) => r.inspection_id);
+    const inspectionIds = [...new Set([...myRows.map((r) => r.inspection_id), ...approveInspectionIds])];
+    const emptyCounts = { my_turn: 0, to_approve: 0, waiting: 0, signed: 0 };
+    if (inspectionIds.length === 0) {
+      return res.json({ items: [], counts: emptyCounts });
+    }
 
-    // ลายเซ็นทุกคนของรอบตรวจเหล่านี้ ใช้ดูว่าคิวเดินไปถึงไหนแล้ว
-    const allRows = await Inspector.findAll({
-      where: { inspection_id: { [Op.in]: inspectionIds } },
-      attributes: ["inspection_id", "order_approve", "status"],
+    const approvalCounts = {};
+    (await Inspector.findAll({
+      where: { inspection_id: { [Op.in]: inspectionIds }, signer_role: ROLE.APPROVE },
+      attributes: ["inspection_id"],
       raw: true,
+    })).forEach((r) => {
+      approvalCounts[r.inspection_id] = (approvalCounts[r.inspection_id] || 0) + 1;
     });
-
-    const signedBefore = {};
-    for (const row of allRows) {
-      if (!signedBefore[row.inspection_id]) signedBefore[row.inspection_id] = {};
-      signedBefore[row.inspection_id][row.order_approve] = row.status === 1;
-    }
 
     const inspections = await ChkInspection.findAll({
       where: { inspection_id: { [Op.in]: inspectionIds } },
@@ -289,9 +360,8 @@ exports.pendingSignatures = async (req, res) => {
       raw: true,
     });
 
-    const planIds = inspections.map((i) => i.plan_id);
     const plans = await ChkCheckupplan.findAll({
-      where: { id: { [Op.in]: planIds } },
+      where: { id: { [Op.in]: inspections.map((i) => i.plan_id) } },
       attributes: ["id", "year", "orgid", "vehicle_id", "statusid"],
       include: [
         { model: ChkStatus, as: "status", attributes: ["status"] },
@@ -303,40 +373,29 @@ exports.pendingSignatures = async (req, res) => {
         },
       ],
     });
-
-    const planById = {};
-    plans.forEach((p) => {
-      planById[p.id] = p;
-    });
-
-    const inspectionById = {};
-    inspections.forEach((i) => {
-      inspectionById[i.inspection_id] = i;
-    });
+    const planById = new Map(plans.map((p) => [p.id, p]));
 
     const items = [];
+    inspections.forEach((inspection) => {
+      const plan = planById.get(inspection.plan_id);
+      if (!plan) return;
 
-    for (const mine of myRows) {
-      const inspection = inspectionById[mine.inspection_id];
-      if (!inspection) continue;
+      const mine = myByInspection.get(inspection.inspection_id) || null;
+      let bucket;
+      let myRole;
 
-      const plan = planById[inspection.plan_id];
-      if (!plan) continue;
-
-      const signedMap = signedBefore[mine.inspection_id] || {};
-      const iSigned = mine.status === 1;
-
-      // ถึงคิวเราเมื่อ คนก่อนหน้าเซ็นครบ + เรายังไม่เซ็น + งานยังเดินอยู่
-      const everyoneBeforeSigned = Array.from(
-        { length: mine.order_approve - 1 },
-        (_, k) => signedMap[k + 1] === true,
-      ).every(Boolean);
-
-      const workable = plan.statusid !== STATUS_DONE && plan.statusid !== STATUS_RETURNED;
-      const isMyTurn = !iSigned && everyoneBeforeSigned && workable;
+      if (!mine) {
+        bucket = "to_approve";
+        myRole = "approver";
+      } else {
+        myRole = mine.signer_role;
+        if (mine.status === 1) bucket = "signed";
+        else if (mine.signer_role === ROLE.SIGN && plan.statusid === STATUS_SAVED) bucket = "my_turn";
+        else bucket = "waiting";
+      }
 
       items.push({
-        inspection_id: mine.inspection_id,
+        inspection_id: inspection.inspection_id,
         plan_id: plan.id,
         year: plan.year,
         statusid: plan.statusid,
@@ -348,27 +407,28 @@ exports.pendingSignatures = async (req, res) => {
           : null,
         summary_score: inspection.summary_score === null ? null : Number(inspection.summary_score),
         is_unfit: inspection.is_unfit,
-        my_order: mine.order_approve,
-        my_signed: iSigned,
-        my_approve_date: mine.approve_date,
-        is_my_turn: isMyTurn,
-        bucket: iSigned ? "signed" : isMyTurn ? "my_turn" : "waiting",
+        my_role: myRole,
+        my_order: mine ? mine.order_approve : null,
+        my_signed: !!mine && mine.status === 1,
+        my_approve_date: mine ? mine.approve_date : null,
+        approvals_done: approvalCounts[inspection.inspection_id] || 0,
+        approvals_required: APPROVALS_REQUIRED,
+        is_my_turn: bucket === "my_turn" || bucket === "to_approve",
+        bucket,
       });
-    }
+    });
 
     items.sort((a, b) => {
       if (a.is_my_turn !== b.is_my_turn) return a.is_my_turn ? -1 : 1;
       return String(b.inspection_date || "").localeCompare(String(a.inspection_date || ""));
     });
 
-    return res.json({
-      items,
-      counts: {
-        my_turn: items.filter((i) => i.bucket === "my_turn").length,
-        waiting: items.filter((i) => i.bucket === "waiting").length,
-        signed: items.filter((i) => i.bucket === "signed").length,
-      },
+    const counts = { ...emptyCounts };
+    items.forEach((i) => {
+      counts[i.bucket] += 1;
     });
+
+    return res.json({ items, counts });
   } catch (error) {
     console.error("pendingSignatures error:", error);
     return res.status(500).json({ message: "โหลดรายการที่ต้องลงนามไม่สำเร็จ" });
@@ -377,8 +437,8 @@ exports.pendingSignatures = async (req, res) => {
 
 // ───────────────────────────────────────────────────────────
 // POST /vehicle-inspection/:inspection_id/signers
-// body: { signer1_usercode, signer2_usercode, signer3_usercode }
-// ผู้ตรวจกรอกรหัสพนักงานผู้ลงนามทั้ง 3 คนตั้งแต่ต้น
+// body: { signer_usercode }
+// ระบุผู้ลงนาม 1 คน ต้องอยู่ฝ่ายเดียวกับรถ ระบุแล้วเปลี่ยนไม่ได้
 exports.assignSigners = async (req, res) => {
   try {
     const inspectionId = Number(req.params.inspection_id);
@@ -398,6 +458,10 @@ exports.assignSigners = async (req, res) => {
       });
     }
 
+    if (plan.statusid === STATUS_DONE) {
+      return res.status(400).json({ message: "ผลการตรวจนี้ปิดงานแล้ว", code: "ALREADY_DONE" });
+    }
+
     const existing = await Inspector.count({ where: { inspection_id: inspectionId } });
     if (existing > 0) {
       return res.status(409).json({
@@ -406,78 +470,39 @@ exports.assignSigners = async (req, res) => {
       });
     }
 
-    const body = req.body || {};
-    const labels = ["ผู้ลงนามคนที่ 1 (ผู้ตรวจ)", "ผู้ลงนามคนที่ 2", "ผู้ลงนามคนที่ 3"];
-    const codes = [body.signer1_usercode, body.signer2_usercode, body.signer3_usercode];
-    const errors = [];
-    const users = [];
-
-    for (let i = 0; i < 3; i += 1) {
-      const resolved = await resolveSigner(codes[i], labels[i]);
-      if (resolved.error) {
-        errors.push(resolved.error);
-        users.push(null);
-      } else {
-        users.push(resolved.user);
-      }
+    const label = "ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ";
+    const resolved = await resolveSigner((req.body || {}).signer_usercode, label);
+    if (resolved.error) {
+      return res.status(400).json({ message: resolved.error, code: "INVALID_SIGNERS", errors: [resolved.error] });
     }
+    const user = resolved.user;
 
-    // คนที่ 1 ต้องเป็นผู้ตรวจที่กำลังกรอกเอง
-    if (users[0] && users[0].user_id !== req.user.user_id) {
-      errors.push("ผู้ลงนามคนที่ 1 ต้องเป็นผู้ตรวจที่กำลังบันทึกผลอยู่");
-    }
-
-    // คนที่ 2 ต้องอยู่ฝ่ายเดียวกับ "รถ" ไม่ใช่ฝ่ายเดียวกับผู้ตรวจ
+    // ผู้ลงนามต้องอยู่ฝ่ายเดียวกับ "รถ" จะเป็นผู้ตรวจเองหรือคนอื่นก็ได้
     // เพราะผู้ตรวจอาจเป็นช่างที่ยืมมาจากฝ่ายอื่น แต่คนรับรองผลต้องเป็นคนของเจ้าของรถ
-    if (users[1] && users[1].orgid !== vehicle.orgid) {
+    if (user.orgid !== vehicle.orgid) {
       const owner = await ChkOrganize.findByPk(vehicle.orgid);
       const ownerName = owner ? owner.name : vehicle.orgid;
-      errors.push(`ผู้ลงนามคนที่ 2 ต้องอยู่ฝ่ายเดียวกับรถ คือ ${ownerName}`);
+      const message = `${label}ต้องอยู่ฝ่ายเดียวกับรถ คือ ${ownerName}`;
+      return res.status(400).json({ message, code: "INVALID_SIGNERS", errors: [message] });
     }
 
-    // คนที่ 3 ต้องเป็น superadmin
-    if (users[2] && users[2].role !== "superadmin") {
-      errors.push("ผู้ลงนามคนที่ 3 ต้องเป็นผู้ดูแลระบบ (หน่วยงาน กพน.-ห.)");
-    }
-
-    // ห้ามคนเดียวกันลงนามซ้ำช่อง
-    const ids = users.filter(Boolean).map((u) => u.user_id);
-    if (new Set(ids).size !== ids.length) {
-      errors.push("ผู้ลงนามทั้ง 3 คนต้องเป็นคนละคนกัน");
-    }
-
-    if (errors.length) {
-      return res.status(400).json({ message: errors[0], code: "INVALID_SIGNERS", errors });
-    }
-
-    await sequelize.transaction(async (t) => {
-      for (let i = 0; i < 3; i += 1) {
-        await Inspector.create(
-          {
-            inspection_id: inspectionId,
-            order_approve: i + 1,
-            inspector_id: users[i].user_id,
-            // จดไว้ว่าใครเป็นคนกรอกรายชื่อชุดนี้ ใช้บอกในอีเมลแจ้งเตือน
-            // เผื่อกรอกรหัสผิด คนที่ถูกใส่ชื่อมาจะรู้ว่าต้องทักใคร
-            assigned_by: req.user.user_id,
-            status: 0,
-          },
-          { transaction: t },
-        );
-      }
+    await Inspector.create({
+      inspection_id: inspectionId,
+      order_approve: 1,
+      signer_role: ROLE.SIGN,
+      inspector_id: user.user_id,
+      // จดไว้ว่าใครเป็นคนกรอก ใช้บอกในอีเมลแจ้งเตือน
+      // เผื่อกรอกรหัสผิด คนที่ถูกใส่ชื่อมาจะรู้ว่าต้องทักใคร
+      assigned_by: req.user.user_id,
+      status: 0,
     });
 
-    // แจ้งเมลหลังบันทึกสำเร็จแล้วเท่านั้น และต้องไม่ทำให้ขั้นตอนนี้พัง
-    // คนที่ 1 ได้ "ถึงคิวคุณ" ส่วนคนที่ 2-3 ได้ "คุณมีชื่อเป็นผู้ลงนาม"
+    // แจ้งผู้ลงนามว่าถึงคิวแล้ว ต้องไม่ทำให้ขั้นตอนนี้พังถ้าส่งเมลไม่ออก
     const mail = await notifyAfterAssign(inspectionId);
 
     return res.status(201).json({
       message: "ระบุผู้ลงนามเรียบร้อย",
-      signers: users.map((u, i) => ({
-        order_approve: i + 1,
-        usercode: u.usercode,
-        name: u.name,
-      })),
+      signers: [{ order_approve: 1, usercode: user.usercode, name: user.name }],
       mail,
     });
   } catch (error) {
@@ -486,9 +511,19 @@ exports.assignSigners = async (req, res) => {
   }
 };
 
+// สำเนาข้อมูลผู้ลงนาม/ผู้อนุมัติ ณ ตอนนั้น ใช้เป็นหลักฐานแม้ข้อมูลผู้ใช้จะเปลี่ยนภายหลัง
+async function personSnapshot(userId) {
+  const person = await ChkUser.findByPk(userId);
+  return {
+    inspector_name: person ? person.name : null,
+    inspector_pos: person ? person.position : null,
+    inspector_tel: person ? person.tel : null,
+  };
+}
+
 // ───────────────────────────────────────────────────────────
 // POST /vehicle-inspection/:inspection_id/sign
-// body: { tor_manual_score }  (เฉพาะคนที่ 3 และเฉพาะเมื่อหมวด ตรอ. ยังว่าง)
+// ผู้ลงนามลงนาม -> สถานะ 4 รอ superadmin อนุมัติ
 exports.sign = async (req, res) => {
   try {
     const inspectionId = Number(req.params.inspection_id);
@@ -499,77 +534,158 @@ exports.sign = async (req, res) => {
     const ctx = await loadContext(inspectionId);
     if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
 
-    const { inspection, plan } = ctx;
+    const { plan } = ctx;
 
-    // เทียบเท่ากับ 6 เป๊ะ เพราะสถานะ 7 (ส่งกลับแก้ไข) เลขมากกว่า 6 แต่ยังไม่จบงาน
     if (plan.statusid === STATUS_DONE) {
       return res.status(400).json({ message: "ผลการตรวจนี้เสร็จสิ้นแล้ว", code: "ALREADY_DONE" });
     }
+    if (plan.statusid === STATUS_RETURNED) {
+      return res.status(400).json({ message: "รอบตรวจนี้ถูกตีกลับ รอผู้ตรวจส่งผลใหม่", code: "RETURNED" });
+    }
 
-    const rows = await Inspector.findAll({
-      where: { inspection_id: inspectionId },
-      order: [["order_approve", "ASC"]],
-    });
+    const parts = splitRoles(await Inspector.findAll({ where: { inspection_id: inspectionId } }));
 
-    if (rows.length === 0) {
+    if (parts.isLegacy) {
+      return res.status(400).json({ message: "งานนี้ใช้ขั้นตอนลงนามแบบเดิม", code: "LEGACY" });
+    }
+    if (!parts.signer) {
       return res.status(400).json({ message: "ยังไม่ได้ระบุผู้ลงนาม", code: "NO_SIGNERS" });
     }
-
-    // ต้องลงนามตามลำดับ 1 -> 2 -> 3
-    const pending = rows.find((r) => r.status !== 1);
-    if (!pending) {
-      return res.status(400).json({ message: "ลงนามครบทุกคนแล้ว", code: "ALL_SIGNED" });
+    if (parts.signer.status === 1) {
+      return res.status(400).json({ message: "ผู้ลงนามลงนามไปแล้ว", code: "ALREADY_SIGNED" });
+    }
+    if (parts.signer.inspector_id !== req.user.user_id) {
+      return res.status(403).json({ message: "คุณไม่ใช่ผู้ลงนามของงานนี้", code: "NOT_SIGNER" });
+    }
+    if (plan.statusid !== STATUS_SAVED) {
+      return res.status(400).json({ message: "ยังไม่ถึงขั้นลงนาม", code: "NOT_READY" });
     }
 
-    if (pending.inspector_id !== req.user.user_id) {
-      return res.status(403).json({
-        message: `ยังไม่ถึงคิวของคุณ ขณะนี้รอผู้ลงนามคนที่ ${pending.order_approve}`,
-        code: "NOT_YOUR_TURN",
+    const { result } = await scoreFromDb(ctx);
+    const snapshot = await personSnapshot(req.user.user_id);
+
+    await sequelize.transaction(async (t) => {
+      // ลายเซ็น: เก็บสำเนาชื่อ/ตำแหน่ง/เบอร์ และคะแนน ณ ตอนลงนาม
+      await parts.signer.update(
+        { ...snapshot, score_at_sign: result.total, status: 1, approve_date: new Date() },
+        { transaction: t },
+      );
+      await plan.update({ statusid: STATUS_SIGNED, update: new Date() }, { transaction: t });
+    });
+
+    // แจ้ง superadmin ทุกคนว่ามีงานรออนุมัติ ต้องไม่ทำให้การลงนามพังถ้าส่งเมลไม่ออก
+    const mail = await notifyApprovalRequest(inspectionId);
+
+    return res.json({
+      message: "ลงนามเรียบร้อย ส่งต่อให้ กพน.-ห. อนุมัติ",
+      statusid: STATUS_SIGNED,
+      score_at_sign: result.total,
+      done: false,
+      mail,
+    });
+  } catch (error) {
+    console.error("sign error:", error);
+    return res.status(500).json({ message: "ลงนามไม่สำเร็จ" });
+  }
+};
+
+// ───────────────────────────────────────────────────────────
+// POST /vehicle-inspection/:inspection_id/approve
+// body: { tor_manual_score }  (ไม่บังคับ ใช้กับรถที่ยังไม่ถึงเกณฑ์ ตรอ.)
+// superadmin อนุมัติ ไม่มีลำดับ ครบ 2 คน = ปิดงาน
+exports.approve = async (req, res) => {
+  try {
+    const inspectionId = Number(req.params.inspection_id);
+    if (!Number.isInteger(inspectionId)) {
+      return res.status(400).json({ message: "inspection_id ไม่ถูกต้อง" });
+    }
+
+    if (req.user.role !== "superadmin") {
+      return res.status(403).json({ message: "เฉพาะผู้ดูแลระบบ (กพน.-ห.) เท่านั้นที่อนุมัติได้" });
+    }
+
+    const ctx = await loadContext(inspectionId);
+    if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
+
+    const { inspection, plan } = ctx;
+
+    if (plan.statusid === STATUS_DONE) {
+      return res.status(400).json({ message: "ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว", code: "ALREADY_DONE" });
+    }
+    if (plan.statusid !== STATUS_SIGNED && plan.statusid !== STATUS_APPROVED_ONE) {
+      return res.status(400).json({
+        message: "ยังไม่ถึงขั้นอนุมัติ ต้องให้ผู้ลงนามลงนามก่อน",
+        code: "NOT_READY",
       });
     }
 
-    const isLastSigner = pending.order_approve === 3;
+    const rows = await Inspector.findAll({ where: { inspection_id: inspectionId } });
+    const parts = splitRoles(rows);
 
-    // คะแนนปัจจุบัน (คนที่ 3 อาจส่งคะแนน ตรอ. มาพร้อมกับการลงนาม)
-    let torManualInput;
-    if (isLastSigner && req.body && req.body.tor_manual_score !== undefined) {
-      torManualInput =
-        req.body.tor_manual_score === "" || req.body.tor_manual_score === null
-          ? null
-          : req.body.tor_manual_score;
+    if (parts.isLegacy) {
+      return res.status(400).json({ message: "งานนี้ใช้ขั้นตอนลงนามแบบเดิม อนุมัติไม่ได้", code: "LEGACY" });
+    }
+    if (!parts.signer || parts.signer.status !== 1) {
+      return res.status(400).json({ message: "ยังไม่ถึงขั้นอนุมัติ ต้องให้ผู้ลงนามลงนามก่อน", code: "NOT_READY" });
     }
 
-    const { result, tor } = await scoreFromDb(ctx, torManualInput);
+    const mine = rows.find((r) => r.inspector_id === req.user.user_id);
+    if (mine && mine.signer_role === ROLE.SIGN) {
+      return res.status(400).json({
+        message: "คุณเป็นผู้ลงนามของงานนี้ จึงอนุมัติงานเดียวกันไม่ได้",
+        code: "SIGNER_CANNOT_APPROVE",
+      });
+    }
+    if (mine) {
+      return res.status(400).json({
+        message: "คุณอนุมัติงานนี้ไปแล้ว ต้องให้ผู้ดูแลระบบอีกคนอนุมัติ",
+        code: "ALREADY_APPROVED",
+      });
+    }
+    if (parts.approvals.length >= APPROVALS_REQUIRED) {
+      return res.status(400).json({ message: "อนุมัติครบแล้ว", code: "ALL_APPROVED" });
+    }
 
-    // คนที่ 3 ปิดงาน ต้องให้คะแนนครบก่อน
-    if (isLastSigner && !result.complete) {
-      const torSection = tor.torItem
-        ? result.sections.find((s) => s.item_id === tor.torItem.item_id)
-        : null;
+    const isFinal = parts.approvals.length === APPROVALS_REQUIRED - 1;
 
+    // คะแนน ตรอ. ส่งมาพร้อมการอนุมัติได้ทุกครั้ง ค่าว่างแปลว่าไม่ได้กรอก (ไม่ใช่ล้างคะแนน)
+    const rawTor = req.body ? req.body.tor_manual_score : undefined;
+    const torProvided = rawTor !== undefined && rawTor !== null && String(rawTor).trim() !== "";
+    const { result, tor } = await scoreFromDb(ctx, torProvided ? rawTor : undefined);
+    const torSection = tor.torItem
+      ? result.sections.find((s) => s.item_id === tor.torItem.item_id)
+      : null;
+
+    if (torProvided && torSection && torSection.pending_reason === "TOR_MANUAL_INVALID") {
+      return res.status(400).json({
+        message: `คะแนน ตรอ. ต้องอยู่ระหว่าง 0-${tor.torItem.total_score}`,
+        code: "TOR_SCORE_INVALID",
+      });
+    }
+
+    // อนุมัติคนสุดท้าย = ปิดงาน ต้องให้คะแนนครบก่อน
+    if (isFinal && !result.complete) {
       if (torSection && torSection.pending_reason === "TOR_MANUAL_MISSING") {
         return res.status(400).json({
-          message: `กรุณากรอกคะแนน ตรอ. (0-${tor.torItem.total_score}) ก่อนลงนามปิดงาน`,
+          message: `กรุณากรอกคะแนน ตรอ. (0-${tor.torItem.total_score}) ก่อนอนุมัติปิดงาน`,
           code: "TOR_SCORE_REQUIRED",
           tor_max: tor.torItem.total_score,
         });
       }
 
       return res.status(400).json({
-        message: "ผลการตรวจยังไม่ครบ ลงนามปิดงานไม่ได้",
+        message: "ผลการตรวจยังไม่ครบ อนุมัติปิดงานไม่ได้",
         code: "INCOMPLETE",
         issues: result.issues,
         sections: result.sections.filter((s) => s.status !== "scored"),
       });
     }
 
-    const signer = await ChkUser.findByPk(req.user.user_id);
+    const snapshot = await personSnapshot(req.user.user_id);
 
     await sequelize.transaction(async (t) => {
-      // คนที่ 3 กรอกคะแนน ตรอ. มาด้วย ให้บันทึกลงหมวดนั้นก่อน
-      if (isLastSigner && torManualInput !== undefined && tor.torItem) {
-        const torSection = result.sections.find((s) => s.item_id === tor.torItem.item_id);
-
+      // กรอกคะแนน ตรอ. มาด้วย ให้บันทึกลงหมวดนั้นก่อน
+      if (torProvided && tor.torItem) {
         const [detail] = await inspectiondetails.findOrCreate({
           where: { inspection_id: inspectionId, item_id: tor.torItem.item_id },
           defaults: { inspection_id: inspectionId, item_id: tor.torItem.item_id },
@@ -586,12 +702,14 @@ exports.sign = async (req, res) => {
         );
       }
 
-      // ลายเซ็น: เก็บสำเนาชื่อ/ตำแหน่ง/เบอร์ และคะแนน ณ ตอนลงนาม
-      await pending.update(
+      // หลักฐานการอนุมัติ เก็บแบบเดียวกับลายเซ็น ลำดับตามเวลาที่กด
+      await Inspector.create(
         {
-          inspector_name: signer.name,
-          inspector_pos: signer.position,
-          inspector_tel: signer.tel,
+          inspection_id: inspectionId,
+          order_approve: 2 + parts.approvals.length,
+          signer_role: ROLE.APPROVE,
+          inspector_id: req.user.user_id,
+          ...snapshot,
           score_at_sign: result.total,
           status: 1,
           approve_date: new Date(),
@@ -599,8 +717,8 @@ exports.sign = async (req, res) => {
         { transaction: t },
       );
 
-      // คนสุดท้ายลงนาม = ปิดงาน เขียนสรุปผลและล็อก
-      if (isLastSigner) {
+      // อนุมัติครบ = ปิดงาน เขียนสรุปผลและล็อก
+      if (isFinal) {
         await inspection.update(
           {
             summary_score: result.total,
@@ -613,35 +731,43 @@ exports.sign = async (req, res) => {
       }
 
       await plan.update(
-        { statusid: STATUS_AFTER_SIGN[pending.order_approve], update: new Date() },
+        { statusid: isFinal ? STATUS_DONE : STATUS_APPROVED_ONE, update: new Date() },
         { transaction: t },
       );
     });
 
-    // คนที่ 3 ลงนามแล้วถือว่าปิดงาน ไม่มีคนถัดไปให้แจ้ง
-    const mail = isLastSigner
-      ? { sent: 0, failed: 0, skipped: "ปิดงานแล้ว ไม่มีผู้ลงนามคนถัดไป" }
-      : await notifyNextSigner(inspectionId);
+    // อนุมัติครบแล้วแจ้งผู้ลงนาม อนุมัติคนแรกไม่ต้องแจ้งใคร
+    const mail = isFinal
+      ? await notifyApproved(inspectionId)
+      : { sent: 0, failed: 0, skipped: "ยังอนุมัติไม่ครบ" };
 
     return res.json({
-      message: isLastSigner ? "ลงนามปิดงานเรียบร้อย" : "ลงนามเรียบร้อย",
-      order_approve: pending.order_approve,
-      statusid: plan.statusid,
+      message: isFinal ? "อนุมัติครบ ปิดงานเรียบร้อย" : "อนุมัติเรียบร้อย รอผู้ดูแลระบบอีก 1 คน",
+      statusid: isFinal ? STATUS_DONE : STATUS_APPROVED_ONE,
+      approvals_done: parts.approvals.length + 1,
       score_at_sign: result.total,
       is_unfit: result.is_unfit,
-      done: isLastSigner,
+      done: isFinal,
       mail,
     });
   } catch (error) {
-    console.error("sign error:", error);
-    return res.status(500).json({ message: "ลงนามไม่สำเร็จ" });
+    // superadmin 2 คนกดอนุมัติพร้อมกัน ฐานข้อมูลจะกันลำดับซ้ำไว้ให้ คนที่ช้ากว่าให้ลองใหม่
+    if (error instanceof UniqueConstraintError) {
+      return res.status(409).json({
+        message: "มีผู้ดูแลระบบอีกคนเพิ่งอนุมัติงานนี้ กรุณาโหลดหน้าใหม่แล้วตรวจสอบอีกครั้ง",
+        code: "CONCURRENT_APPROVAL",
+      });
+    }
+    console.error("approve error:", error);
+    return res.status(500).json({ message: "อนุมัติไม่สำเร็จ" });
   }
 };
 
 // ───────────────────────────────────────────────────────────
 // POST /vehicle-inspection/:inspection_id/return
 // body: { reason }
-// superadmin ตีกลับให้ผู้ตรวจแก้ไขใหม่ -> สถานะ 7 และล้างลายเซ็นทั้งหมด
+// superadmin ตีกลับให้ผู้ตรวจแก้ไขใหม่ -> สถานะ 7
+// ล้างการลงนาม และลบการอนุมัติทั้งหมด ผู้ลงนามคนเดิมต้องลงนามใหม่ และต้องอนุมัติใหม่ครบ 2 คน
 exports.returnToInspector = async (req, res) => {
   try {
     const inspectionId = Number(req.params.inspection_id);
@@ -682,11 +808,17 @@ exports.returnToInspector = async (req, res) => {
 
     const roundNo = (inspection.return_count || 0) + 1;
 
-    // เก็บสำเนาลายเซ็นและคะแนนก่อนล้าง เผื่อตรวจสอบย้อนหลัง
+    // ผู้ตรวจ = คนที่ส่งผล (ผู้รับรอง) ต้องเก็บไว้ก่อน เพราะคำรับรองจะถูกล้างด้านล่าง
+    // ถ้าไม่มี (เช่นงานที่ไม่มีคำรับรอง) ใช้คนที่กรอกรหัสผู้ลงนามแทน
+    const signerRow = rows.find((r) => r.signer_role === ROLE.SIGN);
+    const inspectorUserId = inspection.certified_by || (signerRow ? signerRow.assigned_by : null);
+
+    // เก็บสำเนาการลงนาม การอนุมัติ และคะแนนก่อนล้าง เผื่อตรวจสอบย้อนหลัง
     const snapshot = JSON.stringify({
       summary_score: inspection.summary_score,
       signers: rows.map((r) => ({
         order_approve: r.order_approve,
+        signer_role: r.signer_role,
         inspector_id: r.inspector_id,
         inspector_name: r.inspector_name,
         status: r.status,
@@ -708,7 +840,12 @@ exports.returnToInspector = async (req, res) => {
         { transaction: t },
       );
 
-      // ล้างลายเซ็นทุกคน (คนเดิมยังอยู่ ต้องเซ็นใหม่ทั้งหมด)
+      // ลบการอนุมัติทั้งหมด เพราะแถวผู้อนุมัติเกิดตอนกดอนุมัติ ไม่มีคนเดิมให้รอ
+      // ส่วนผู้ลงนามคงคนเดิมไว้ แต่ล้างลายเซ็นให้ลงนามใหม่
+      await Inspector.destroy({
+        where: { inspection_id: inspectionId, signer_role: ROLE.APPROVE },
+        transaction: t,
+      });
       await Inspector.update(
         { status: 0, approve_date: null, score_at_sign: null },
         { where: { inspection_id: inspectionId }, transaction: t },
@@ -732,15 +869,12 @@ exports.returnToInspector = async (req, res) => {
       await plan.update({ statusid: STATUS_RETURNED, update: new Date() }, { transaction: t });
     });
 
-    // ต้องเก็บรายชื่อคนที่ลงนามไปแล้วไว้ก่อน เพราะ transaction ข้างบนล้างลายเซ็นไปหมดแล้ว
-    // ถ้าไปอ่านทีหลังจะแยกไม่ออกว่าใครเคยเซ็นบ้าง
-    const alreadySigned = rows.filter((r) => r.status === 1).map((r) => r.order_approve);
-
+    // แจ้งผู้ตรวจและผู้ลงนาม ถ้าเป็นคนเดียวกันส่งฉบับเดียว
     const mail = await notifyReturned(inspectionId, {
       reason,
       roundNo,
       returnedBy: { name: req.user.name, usercode: req.user.usercode },
-      alreadySigned,
+      inspectorUserId,
     });
 
     return res.json({

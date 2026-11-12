@@ -1,17 +1,27 @@
-// แจ้งเตือนผู้ลงนามทางอีเมล
+// แจ้งเตือนการลงนามและการอนุมัติทางอีเมล (ขั้นตอนใหม่ migration 021)
 //
 // รวบรวมข้อมูลที่เมลต้องใช้ แล้วตัดสินว่าจะส่งถึงใครบ้าง
-// มี 3 จุดที่เรียกใช้
-//   1. กรอกรายชื่อผู้ลงนามครบ 3 คน  -> notifyAfterAssign()
-//   2. มีคนลงนามเสร็จ               -> notifyNextSigner()
-//   3. ส่งผลใหม่หลังถูกตีกลับ        -> notifyNextSigner({ isReturned: true })
+//
+//   เหตุการณ์                        ส่งถึง                                ฟังก์ชัน
+//   ระบุผู้ลงนามแล้ว                ผู้ลงนาม                              notifyAfterAssign()
+//   ส่งผลใหม่หลังถูกตีกลับ          ผู้ลงนาม                              notifyNextSigner({ isReturned })
+//   ผู้ลงนามลงนามแล้ว               superadmin ทุกคน (ยกเว้นผู้ลงนามเอง)   notifyApprovalRequest()
+//   อนุมัติครบ ปิดงาน               ผู้ลงนามเท่านั้น                       notifyApproved()
+//   ตีกลับ                          ผู้ตรวจ + ผู้ลงนาม (คนเดียวกันส่งฉบับเดียว)  notifyReturned()
 //
 // กฎเหล็กเหมือน mailer.js: ฟังก์ชันในไฟล์นี้ห้าม throw ออกไป
-// งานหลัก (ลงนาม/ส่งผลตรวจ) ต้องสำเร็จแม้เมลจะส่งไม่ออก
+// งานหลัก (ลงนาม/อนุมัติ/ส่งผลตรวจ) ต้องสำเร็จแม้เมลจะส่งไม่ออก
 const { sequelize } = require("../models");
 const { frontendBaseUrl } = require("../config/env");
 const { sendMany } = require("./mailer");
-const { signerAssigned, signerTurn, inspectionReturned } = require("./mailTemplates");
+const {
+  signerTurn,
+  approvalRequest,
+  inspectionApproved,
+  inspectionReturned,
+} = require("./mailTemplates");
+
+const APPROVALS_REQUIRED = 2;
 
 const baseUrl = () => String(frontendBaseUrl).replace(/\/+$/, "");
 
@@ -19,8 +29,19 @@ const signLink = (inspectionId) => `${baseUrl()}/sign-detail?inspectionid=${insp
 // ผู้ตรวจต้องไปหน้าให้คะแนนเพื่อแก้ผล ไม่ใช่หน้าลงนาม
 const scoringLink = (inspectionId) => `${baseUrl()}/vehicle-scoring?inspectionid=${inspectionId}`;
 
+const SKIP = (reason) => ({ sent: 0, failed: 0, skipped: reason });
+
+async function findUser(userId) {
+  if (!userId) return null;
+  const [rows] = await sequelize.query(
+    "SELECT user_id, usercode, name, email FROM chk_users WHERE user_id = :id",
+    { replacements: { id: userId } },
+  );
+  return rows[0] || null;
+}
+
 /**
- * ดึงข้อมูลที่เมลต้องใช้ทั้งหมดในคิวรีเดียว
+ * ดึงข้อมูลที่เมลต้องใช้ทั้งหมด
  * คืน null ถ้าหาไม่เจอ (ไม่โยน error)
  */
 async function loadContext(inspectionId) {
@@ -41,7 +62,7 @@ async function loadContext(inspectionId) {
   const row = head[0];
 
   const [signers] = await sequelize.query(
-    `SELECT s.order_approve, s.status, s.assigned_by,
+    `SELECT s.order_approve, s.signer_role, s.status, s.assigned_by,
             COALESCE(s.inspector_name, u.name) AS name,
             u.email, u.user_id
      FROM chk_inspectors s
@@ -50,18 +71,10 @@ async function loadContext(inspectionId) {
      ORDER BY s.order_approve`,
     { replacements: { id: inspectionId } },
   );
-  if (!signers.length) return null;
 
-  // คนกรอกรายชื่อ เก็บไว้ที่แถวผู้ลงนาม (ทุกแถวเป็นค่าเดียวกัน) อ่านจากแถวแรกที่มีค่า
+  // คนกรอกรหัสผู้ลงนาม เก็บไว้ที่แถวผู้ลงนาม ใช้บอกในเมลว่าใครเป็นคนระบุชื่อ
   const assignedById = signers.map((s) => s.assigned_by).find((x) => x);
-  let assignedBy = null;
-  if (assignedById) {
-    const [who] = await sequelize.query(
-      "SELECT usercode, name FROM chk_users WHERE user_id = :id",
-      { replacements: { id: assignedById } },
-    );
-    if (who.length) assignedBy = { usercode: who[0].usercode, name: who[0].name };
-  }
+  const who = await findUser(assignedById);
 
   return {
     inspection: {
@@ -84,71 +97,106 @@ async function loadContext(inspectionId) {
     },
     signers: signers.map((s) => ({
       order_approve: s.order_approve,
+      role: s.signer_role,
+      user_id: s.user_id,
       name: s.name,
       email: s.email,
       signed: s.status === 1,
     })),
-    assignedBy,
+    legacy: signers.some((s) => s.signer_role === "legacy"),
+    approvalsDone: signers.filter((s) => s.signer_role === "approve").length,
+    approvalsRequired: APPROVALS_REQUIRED,
+    assignedBy: who ? { usercode: who.usercode, name: who.name } : null,
     link: signLink(inspectionId),
   };
 }
 
-// คนถัดไปที่ต้องลงนาม = คนแรกที่ยังไม่ได้ลงนาม
-const nextSigner = (ctx) => ctx.signers.find((s) => !s.signed) || null;
+const signerOf = (ctx) => ctx.signers.find((s) => s.role === "sign") || null;
 
-/**
- * แจ้งทันทีหลังกรอกรายชื่อผู้ลงนามครบ
- *   คนที่ 1 -> "ถึงคิวคุณแล้ว"       (ไม่ส่ง "คุณมีชื่อ" ซ้ำ เพราะถึงคิวอยู่แล้ว)
- *   คนที่ 2, 3 -> "คุณมีชื่อเป็นผู้ลงนาม"
- */
-async function notifyAfterAssign(inspectionId) {
+// ส่งให้ผู้ลงนามว่าถึงคิวลงนามแล้ว ใช้ทั้งตอนระบุชื่อและตอนส่งผลใหม่หลังถูกตีกลับ
+async function sendSignerTurn(inspectionId, isReturned, label) {
   try {
     const ctx = await loadContext(inspectionId);
-    if (!ctx) return { sent: 0, failed: 0, skipped: "ไม่พบข้อมูลรอบตรวจ" };
+    if (!ctx) return SKIP("ไม่พบข้อมูลรอบตรวจ");
 
-    const mails = [];
-    ctx.signers.forEach((s) => {
-      if (!s.email) return; // ไม่มีอีเมลก็ข้ามไป ไม่ทำให้ทั้งชุดพัง
-      const body = s.order_approve === 1
-        ? signerTurn({ ...ctx, recipient: s, isReturned: false })
-        : signerAssigned({ ...ctx, recipient: s });
-      mails.push({ to: s.email, ...body });
-    });
-
-    const noEmail = ctx.signers.filter((s) => !s.email).map((s) => s.order_approve);
-    if (noEmail.length) {
-      console.warn(`[signerNotify] รอบตรวจ ${inspectionId}: ผู้ลงนามลำดับ ${noEmail.join(", ")} ไม่มีอีเมลในระบบ`);
+    const signer = signerOf(ctx);
+    if (!signer) return SKIP("ยังไม่ได้ระบุผู้ลงนาม");
+    if (signer.signed) return SKIP("ผู้ลงนามลงนามแล้ว");
+    if (!signer.email) {
+      console.warn(`[signerNotify] รอบตรวจ ${inspectionId}: ผู้ลงนามไม่มีอีเมลในระบบ`);
+      return SKIP("ผู้ลงนามไม่มีอีเมล");
     }
 
-    return await sendMany(mails);
+    const body = signerTurn({ ...ctx, recipient: signer, isReturned });
+    return await sendMany([{ to: signer.email, ...body }]);
   } catch (error) {
-    console.error("[signerNotify] notifyAfterAssign ล้มเหลว:", error.message);
+    console.error(`[signerNotify] ${label} ล้มเหลว:`, error.message);
     return { sent: 0, failed: 0, error: error.message };
   }
 }
 
+/** แจ้งผู้ลงนามทันทีหลังถูกระบุชื่อ */
+function notifyAfterAssign(inspectionId) {
+  return sendSignerTurn(inspectionId, false, "notifyAfterAssign");
+}
+
 /**
- * แจ้งคนถัดไปว่าถึงคิวแล้ว
- * ถ้าลงนามครบทุกคนแล้ว (ปิดงาน) จะไม่ส่งอะไรเลย
- *
- * @param {boolean} isReturned true = รอบนี้มาจากการแก้ไขหลังถูกตีกลับ
+ * แจ้งผู้ลงนามว่าถึงคิวอีกครั้ง หลังผู้ตรวจส่งผลใหม่
+ * (ชื่อเดิมคงไว้เพราะ vehicleInspectionController เรียกใช้อยู่)
  */
-async function notifyNextSigner(inspectionId, { isReturned = false } = {}) {
+function notifyNextSigner(inspectionId, { isReturned = false } = {}) {
+  return sendSignerTurn(inspectionId, isReturned, "notifyNextSigner");
+}
+
+/**
+ * แจ้ง superadmin ทุกคนว่ามีงานรออนุมัติ หลังผู้ลงนามลงนาม
+ * ไม่ส่งให้ผู้ลงนามเอง แม้จะเป็น superadmin เพราะอนุมัติงานตัวเองไม่ได้อยู่แล้ว
+ */
+async function notifyApprovalRequest(inspectionId) {
   try {
     const ctx = await loadContext(inspectionId);
-    if (!ctx) return { sent: 0, failed: 0, skipped: "ไม่พบข้อมูลรอบตรวจ" };
+    if (!ctx) return SKIP("ไม่พบข้อมูลรอบตรวจ");
 
-    const next = nextSigner(ctx);
-    if (!next) return { sent: 0, failed: 0, skipped: "ลงนามครบทุกคนแล้ว" };
-    if (!next.email) {
-      console.warn(`[signerNotify] รอบตรวจ ${inspectionId}: ผู้ลงนามลำดับ ${next.order_approve} ไม่มีอีเมลในระบบ`);
-      return { sent: 0, failed: 0, skipped: "ผู้ลงนามคนถัดไปไม่มีอีเมล" };
+    const signer = signerOf(ctx);
+    const [admins] = await sequelize.query(
+      "SELECT user_id, name, email FROM chk_users WHERE role = 'superadmin' AND is_active = 1",
+    );
+
+    const recipients = admins.filter((a) => !signer || a.user_id !== signer.user_id);
+    const noEmail = recipients.filter((a) => !a.email).map((a) => a.user_id);
+    if (noEmail.length) {
+      console.warn(`[signerNotify] รอบตรวจ ${inspectionId}: superadmin ${noEmail.join(", ")} ไม่มีอีเมลในระบบ`);
     }
 
-    const body = signerTurn({ ...ctx, recipient: next, isReturned });
-    return await sendMany([{ to: next.email, ...body }]);
+    const mails = recipients
+      .filter((a) => a.email)
+      .map((a) => ({ to: a.email, ...approvalRequest({ ...ctx, recipient: a }) }));
+    if (!mails.length) return SKIP("ไม่มี superadmin ที่มีอีเมล");
+
+    return await sendMany(mails);
   } catch (error) {
-    console.error("[signerNotify] notifyNextSigner ล้มเหลว:", error.message);
+    console.error("[signerNotify] notifyApprovalRequest ล้มเหลว:", error.message);
+    return { sent: 0, failed: 0, error: error.message };
+  }
+}
+
+/** แจ้งผู้ลงนามว่างานผ่านการอนุมัติจาก กพน.-ห. ครบแล้ว (ส่งเฉพาะผู้ลงนาม) */
+async function notifyApproved(inspectionId) {
+  try {
+    const ctx = await loadContext(inspectionId);
+    if (!ctx) return SKIP("ไม่พบข้อมูลรอบตรวจ");
+
+    const signer = signerOf(ctx);
+    if (!signer) return SKIP("ไม่พบผู้ลงนาม");
+    if (!signer.email) {
+      console.warn(`[signerNotify] รอบตรวจ ${inspectionId}: ผู้ลงนามไม่มีอีเมลในระบบ`);
+      return SKIP("ผู้ลงนามไม่มีอีเมล");
+    }
+
+    const body = inspectionApproved({ ...ctx, recipient: signer });
+    return await sendMany([{ to: signer.email, ...body }]);
+  } catch (error) {
+    console.error("[signerNotify] notifyApproved ล้มเหลว:", error.message);
     return { sent: 0, failed: 0, error: error.message };
   }
 }
@@ -156,51 +204,49 @@ async function notifyNextSigner(inspectionId, { isReturned = false } = {}) {
 /**
  * แจ้งเตือนเมื่อ superadmin ส่งผลตรวจกลับให้แก้ไข
  *
- * ส่งถึง 2 กลุ่ม
- *   ผู้ตรวจ (ลำดับที่ 1)      -> ต้องลงมือแก้ มีลิงก์เข้าหน้าให้คะแนน
- *   คนที่ลงนามไปแล้ว          -> แจ้งว่าลายเซ็นถูกล้าง ยังไม่ต้องทำอะไร
+ *   ผู้ตรวจ   -> ต้องลงมือแก้ มีลิงก์เข้าหน้าให้คะแนน
+ *   ผู้ลงนาม -> แจ้งว่าการลงนามถูกล้าง ยังไม่ต้องทำอะไร
+ * ถ้าเป็นคนเดียวกัน ส่งแบบผู้ตรวจฉบับเดียว
  *
- * ต้องเรียก "ก่อน" ล้างลายเซ็น หรือส่งรายชื่อคนที่เคยเซ็นเข้ามา
- * เพราะหลังล้างแล้วจะแยกไม่ออกว่าใครเคยเซ็นบ้าง
- *
- * @param {number[]} alreadySigned ลำดับของคนที่ลงนามไปแล้วก่อนถูกตีกลับ
+ * ต้องเรียกหลังตีกลับ โดยส่ง inspectorUserId ที่เก็บไว้ก่อนล้างข้อมูลมาด้วย
+ * เพราะคำรับรอง (ซึ่งบอกว่าใครส่งผล) ถูกล้างไปพร้อมการตีกลับแล้ว
  */
-async function notifyReturned(inspectionId, { reason, roundNo, returnedBy, alreadySigned = [] }) {
+async function notifyReturned(inspectionId, { reason, roundNo, returnedBy, inspectorUserId }) {
   try {
     const ctx = await loadContext(inspectionId);
-    if (!ctx) return { sent: 0, failed: 0, skipped: "ไม่พบข้อมูลรอบตรวจ" };
+    if (!ctx) return SKIP("ไม่พบข้อมูลรอบตรวจ");
 
-    const signed = new Set(alreadySigned);
+    const recipients = new Map();
+    const inspector = await findUser(inspectorUserId);
+    if (inspector) recipients.set(inspector.user_id, { person: inspector, isInspector: true });
+
+    const signer = signerOf(ctx);
+    if (signer && signer.user_id && !recipients.has(signer.user_id)) {
+      recipients.set(signer.user_id, {
+        person: { user_id: signer.user_id, name: signer.name, email: signer.email },
+        isInspector: false,
+      });
+    }
+
     const mails = [];
-    const noEmail = [];
-
-    ctx.signers.forEach((s) => {
-      const isInspector = s.order_approve === 1;
-      // คนที่ไม่ใช่ผู้ตรวจและยังไม่เคยเซ็น ไม่ต้องรบกวน เขายังไม่ได้เสียอะไร
-      if (!isInspector && !signed.has(s.order_approve)) return;
-
-      if (!s.email) {
-        noEmail.push(s.order_approve);
+    recipients.forEach(({ person, isInspector }) => {
+      if (!person.email) {
+        console.warn(`[signerNotify] รอบตรวจ ${inspectionId}: ผู้ใช้ ${person.user_id} ไม่มีอีเมลในระบบ`);
         return;
       }
-
       const body = inspectionReturned({
         ...ctx,
-        recipient: s,
+        recipient: person,
         reason,
         roundNo,
         returnedBy,
         isInspector,
         link: isInspector ? scoringLink(inspectionId) : null,
       });
-      mails.push({ to: s.email, ...body });
+      mails.push({ to: person.email, ...body });
     });
 
-    if (noEmail.length) {
-      console.warn(`[signerNotify] รอบตรวจ ${inspectionId}: ลำดับ ${noEmail.join(", ")} ไม่มีอีเมลในระบบ`);
-    }
-    if (!mails.length) return { sent: 0, failed: 0, skipped: "ไม่มีผู้รับที่มีอีเมล" };
-
+    if (!mails.length) return SKIP("ไม่มีผู้รับที่มีอีเมล");
     return await sendMany(mails);
   } catch (error) {
     console.error("[signerNotify] notifyReturned ล้มเหลว:", error.message);
@@ -208,4 +254,11 @@ async function notifyReturned(inspectionId, { reason, roundNo, returnedBy, alrea
   }
 }
 
-module.exports = { notifyAfterAssign, notifyNextSigner, notifyReturned, loadContext };
+module.exports = {
+  notifyAfterAssign,
+  notifyNextSigner,
+  notifyApprovalRequest,
+  notifyApproved,
+  notifyReturned,
+  loadContext,
+};

@@ -1,5 +1,5 @@
 <!--หน้า "ลงนาม" -->
-<!--แสดงเฉพาะรายการที่ผู้ใช้คนนี้ถูกระบุให้เป็นผู้ลงนาม แบ่งเป็น ถึงคิวฉัน / รอคนอื่นก่อน / ลงนามแล้ว-->
+<!--งานที่เกี่ยวกับผู้ใช้คนนี้ แบ่งเป็น ถึงคิวฉัน / รออนุมัติ (superadmin) / มีชื่อลงนาม / ลงนามหรืออนุมัติแล้ว-->
 <script>
 import api from "@/services/api";
 
@@ -9,19 +9,27 @@ export default {
         return {
             activeTab: "my_turn",
             items: [],
-            counts: { my_turn: 0, waiting: 0, signed: 0 },
+            counts: { my_turn: 0, to_approve: 0, waiting: 0, signed: 0 },
             searchKeyword: "",
             loading: true,
             error: "",
         };
     },
     computed: {
+        isSuperadmin() {
+            return this.$store.state.user?.role === "superadmin";
+        },
         tabs() {
-            return [
-                { key: "my_turn", label: "ถึงคิวฉัน", count: this.counts.my_turn },
+            const tabs = [{ key: "my_turn", label: "ถึงคิวฉัน", count: this.counts.my_turn }];
+            // งานรออนุมัติมีเฉพาะ superadmin
+            if (this.isSuperadmin) {
+                tabs.push({ key: "to_approve", label: "รออนุมัติ", count: this.counts.to_approve });
+            }
+            tabs.push(
                 { key: "waiting", label: "มีชื่อลงนาม", count: this.counts.waiting },
-                { key: "signed", label: "ลงนามแล้ว", count: this.counts.signed },
-            ];
+                { key: "signed", label: "ลงนาม/อนุมัติแล้ว", count: this.counts.signed },
+            );
+            return tabs;
         },
         filteredItems() {
             let rows = this.items.filter((i) => i.bucket === this.activeTab);
@@ -61,9 +69,10 @@ export default {
                 this.counts = res.data.counts;
                 this.error = "";
 
-                // เปิดหน้ามาแล้วไม่มีงานที่ถึงคิว ให้เด้งไปแท็บที่มีของ
-                if (this.counts.my_turn === 0 && this.counts.waiting > 0) {
-                    this.activeTab = "waiting";
+                // เปิดหน้ามาแล้วไม่มีงานที่ถึงคิว ให้เด้งไปแท็บที่มีงานต้องทำก่อน
+                if (this.counts.my_turn === 0) {
+                    if (this.counts.to_approve > 0) this.activeTab = "to_approve";
+                    else if (this.counts.waiting > 0) this.activeTab = "waiting";
                 }
             } catch (e) {
                 this.error = e.response?.data?.message || "โหลดรายการลงนามไม่สำเร็จ";
@@ -92,10 +101,17 @@ export default {
         fmt(n) {
             return n === null || n === undefined ? "-" : Number(n).toFixed(2).replace(/\.00$/, "");
         },
-        orderLabel(order) {
-            if (order === 1) return "คนที่ 1 (ผู้ตรวจ)";
-            if (order === 2) return "คนที่ 2 (หน่วยงาน)";
-            return "คนที่ 3 (กพน.-ห.)";
+        // บทบาทของผู้ใช้คนนี้ในงานนั้น
+        roleText(item) {
+            if (item.my_role === "legacy") return `ลงนามคนที่ ${item.my_order} (แบบเดิม)`;
+            if (item.my_role === "sign") return "ผู้ลงนาม";
+            if (item.my_role === "approve") return "ผู้อนุมัติ";
+            return `ผู้อนุมัติ (อนุมัติแล้ว ${item.approvals_done}/${item.approvals_required})`;
+        },
+        actionText(item) {
+            if (item.bucket === "my_turn") return "ลงนาม";
+            if (item.bucket === "to_approve") return "อนุมัติ";
+            return "ดูรายละเอียด";
         },
     },
 };
@@ -136,7 +152,7 @@ export default {
                                 <th class="text-center py-2">วันที่ตรวจ</th>
                                 <th class="text-center py-2">คะแนน</th>
                                 <th class="text-center py-2">สถานะ</th>
-                                <th class="text-center py-2">ลงนามลำดับที่</th>
+                                <th class="text-center py-2">บทบาทของฉัน</th>
                                 <th class="text-center py-2">การดำเนินการ</th>
                             </tr>
                         </thead>
@@ -169,7 +185,7 @@ export default {
                                     </span>
                                 </td>
                                 <td class="text-center py-2">{{ item.status_name || "-" }}</td>
-                                <td class="text-center py-2 text-sm">{{ orderLabel(item.my_order) }}</td>
+                                <td class="text-center py-2 text-sm">{{ roleText(item) }}</td>
                                 <td class="text-center py-2">
                                     <!-- ปุ่มทองคือปุ่มลงมือทำ ใช้สีเดียวกับปุ่มในตารางหน้าอื่น
                                          ส่วนรายการที่ยังไม่ถึงคิวเป็นปุ่มโปร่ง เพื่อบอกว่ากดได้แต่ไม่ใช่งานของเราตอนนี้ -->
@@ -177,7 +193,7 @@ export default {
                                         class="px-4 py-2 rounded-lg transition-colors whitespace-nowrap" :class="item.is_my_turn
                                             ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
                                             : 'bg-gold hover:bg-gold-deep text-navy font-medium'">
-                                        {{ item.is_my_turn ? "ลงนาม" : "ดูรายละเอียด" }}
+                                        {{ actionText(item) }}
                                     </button>
                                 </td>
                             </tr>

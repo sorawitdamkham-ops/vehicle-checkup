@@ -26,6 +26,8 @@ const CONFIG = {
         preview: true,
         accept: "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif",
         captionPlaceholder: "ดัดแปลงอะไร เช่น ติดตั้งแร็คหลังคา",
+        // บังคับคำอธิบายตอนส่งผล (ด่านตรวจอยู่ที่ backend) ไม่งั้นรูปกว้าง ๆ จะดูไม่ออกว่าคือจุดไหน
+        captionRequired: true,
         
     },
     modify_doc: {
@@ -48,6 +50,7 @@ const CONFIG = {
         preview: true,
         accept: "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif",
         captionPlaceholder: "ชำรุดอะไร เช่น กันชนหน้าแตก",
+        captionRequired: true,
         hint: "แนบเพิ่มเมื่อพบจุดชำรุด ไม่บังคับ และจะแสดงในหน้าแนบท้ายใบรายงาน",
     },
 };
@@ -73,6 +76,10 @@ export default {
         },
         filledCount() {
             return this.items.filter((i) => i.file_path).length;
+        },
+        untitledCount() {
+            if (!this.config.captionRequired) return 0;
+            return this.items.filter((i) => i.file_path && !String(i.file_title || "").trim()).length;
         },
     },
     created() {
@@ -195,6 +202,10 @@ export default {
             ต้องแนบอย่างน้อย 1 {{ config.noun }} ก่อนส่งผลการตรวจ
         </p>
 
+        <p v-if="untitledCount" class="mb-2 text-sm text-orange-700">
+            ยังไม่ได้ระบุคำอธิบาย {{ untitledCount }} {{ config.noun }} ต้องระบุก่อนส่งผลการตรวจ
+        </p>
+
         <!-- ไม่มีกล่องว่างรอไว้ รายการเกิดขึ้นเมื่อมีไฟล์จริง -->
         <ul v-if="items.length" class="space-y-2">
             <!-- ใช้ flex-wrap แทนการสลับแนวตามขนาดจอ
@@ -226,7 +237,9 @@ export default {
                      ช่องกรอกใน flex มีความกว้างขั้นต่ำตามเนื้อหาของตัวเอง
                      ถ้าไม่สั่ง min-w-0 มันจะไม่ยอมหดจนดันให้ทั้งแถวล้นกรอบ -->
                 <input v-model="item.file_title" :disabled="!editable" @change="saveTitle(item)"
-                    :placeholder="config.captionPlaceholder"
+                    :placeholder="config.captionRequired ? `${config.captionPlaceholder} *` : config.captionPlaceholder"
+                    :class="config.captionRequired && !String(item.file_title || '').trim()
+                        ? 'border-orange-400 bg-orange-50' : ''"
                     class="border rounded px-2 py-1 text-sm disabled:bg-gray-100 flex-1 min-w-[12rem]" />
 
                 <div class="flex gap-2 shrink-0">

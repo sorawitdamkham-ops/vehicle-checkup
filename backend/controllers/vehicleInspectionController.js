@@ -336,11 +336,26 @@ exports.save = async (req, res) => {
     const certified = body.certified === true || body.certified === "true";
 
     // นับรูปจุดที่ดัดแปลง กรองแถวที่ยังไม่มีไฟล์จริงออก
-    const modifyPhotos = await InspectionFile.findAll({
+    // เรียงตาม id ให้ตรงกับลำดับที่หน้าเว็บแสดง ข้อความเตือนจะได้บอกเลขรูปถูก
+    const modifyPhotos = (await InspectionFile.findAll({
       where: { inspection_id: inspectionId, file_kind: "modify_photo" },
-      attributes: ["file_path"],
-    });
-    const modifyPhotoCount = modifyPhotos.filter((row) => row.file_path).length;
+      attributes: ["file_path", "file_title"],
+      order: [["id", "ASC"]],
+    })).filter((row) => row.file_path);
+    const modifyPhotoCount = modifyPhotos.length;
+
+    const defectPhotos = (await InspectionFile.findAll({
+      where: { inspection_id: inspectionId, file_kind: "defect_photo" },
+      attributes: ["file_path", "file_title"],
+      order: [["id", "ASC"]],
+    })).filter((row) => row.file_path);
+
+    // รูปแบบรายการต้องบอกว่าเป็นรูปอะไร ถ้าถ่ายมากว้าง ๆ คนดูจะไม่รู้ว่ารูปนี้หมายถึงจุดไหน
+    const untitled = (rows, label) =>
+      rows
+        .map((row, i) => (String(row.file_title || "").trim() ? null : i + 1))
+        .filter(Boolean)
+        .map((n) => ({ message: `กรุณาระบุคำอธิบายของ${label}ที่ ${n}` }));
 
     // รูปประกอบการตรวจ 6 ช่อง: ทุกช่องต้องมีรูป หรือมีเหตุผลว่าทำไมถ่ายไม่ได้
     // เหตุผลเก็บทั้งตอนร่างและตอนส่ง ส่วนด่านตรวจทำเฉพาะตอนส่งผล
@@ -385,7 +400,11 @@ exports.save = async (req, res) => {
         if (modifyPhotoCount === 0) {
           extraIssues.push({ message: "กรุณาแนบรูปจุดที่ดัดแปลงอย่างน้อย 1 รูป" });
         }
+        extraIssues.push(...untitled(modifyPhotos, "รูปจุดที่ดัดแปลง"));
       }
+
+      // รูปจุดชำรุดไม่บังคับแนบ แต่ถ้าแนบแล้วต้องบอกว่าชำรุดอะไร
+      extraIssues.push(...untitled(defectPhotos, "รูปจุดชำรุด"));
 
       photoSlots.forEach(({ index, name }) => {
         if (!photoFilled.has(index) && !photoMissingReasons[index]) {

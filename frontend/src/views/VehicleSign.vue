@@ -1,9 +1,10 @@
 <!--หน้าลงนามผลการตรวจสภาพ 1 รายการ-->
-<!--ส่วนบน = ผลการตรวจ (อ่านอย่างเดียว)  ส่วนล่าง = ตารางผู้ลงนาม 3 คน + ปุ่มลงนาม/ตีกลับ-->
+<!--ส่วนบน = ผลการตรวจ (อ่านอย่างเดียว)  ส่วนล่าง = ผู้ลงนาม 1 คน + ผู้อนุมัติ 2 คน + ปุ่มลงนาม/อนุมัติ/ตีกลับ-->
 <script>
 import Swal from "sweetalert2";
 import api from "@/services/api";
 import InspectionGuide from "@/components/InspectionGuide.vue";
+import { roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
 
 export default {
     name: "VehicleSign",
@@ -101,9 +102,44 @@ export default {
 
             return rows;
         },
-        // คนที่ 3 ต้องกรอกคะแนน ตรอ. ก่อนลงนามปิดงาน
+        rows() {
+            return displayRows(this.signInfo);
+        },
+        // การอนุมัติครั้งนี้เป็นครั้งสุดท้ายหรือไม่ (ครบแล้วปิดงาน)
+        isFinalApproval() {
+            return (
+                !!this.signInfo &&
+                this.signInfo.approvals_done === this.signInfo.approvals_required - 1
+            );
+        },
+        // ผู้อนุมัติกรอกคะแนน ตรอ. ได้ทุกคน แต่บังคับเฉพาะคนที่อนุมัติปิดงาน
+        showTorInput() {
+            return !!this.signInfo && this.signInfo.tor_pending && this.signInfo.my_action === "approve";
+        },
         needTorScore() {
-            return !!this.signInfo && this.signInfo.tor_pending && this.signInfo.next_order === 3;
+            return this.showTorInput && this.isFinalApproval;
+        },
+        // แถวที่ต้องเน้นให้คนที่เปิดดูเห็นว่าเป็นที่ของตัวเอง
+        highlightIndex() {
+            if (!this.signInfo) return -1;
+            if (this.signInfo.my_action === "sign") return this.rows.findIndex((r) => r.role === "sign");
+            if (this.signInfo.my_action === "approve") return this.rows.findIndex((r) => r.placeholder);
+            return -1;
+        },
+        // ข้อความเมื่อคนที่เปิดดูไม่มีอะไรต้องทำ
+        idleText() {
+            const info = this.signInfo;
+            if (!info) return "";
+            if (info.stage === "sign") return "รอผู้ลงนามลงนาม";
+            if (info.stage === "approve") {
+                if (info.my_role === "sign") return "คุณเป็นผู้ลงนามของงานนี้ จึงอนุมัติงานเดียวกันไม่ได้";
+                if (info.my_role === "approve") return "คุณอนุมัติแล้ว รอผู้ดูแลระบบอีกคนอนุมัติ";
+                return `รออนุมัติจาก กพน.-ห. (อนุมัติแล้ว ${info.approvals_done}/${info.approvals_required} คน)`;
+            }
+            if (info.stage === "returned") return "ถูกตีกลับ รอผู้ตรวจแก้ไขและส่งผลใหม่";
+            if (info.stage === "assign") return "ยังไม่ได้ระบุผู้ลงนาม";
+            if (info.stage === "done") return info.legacy ? "ลงนามครบทุกคนแล้ว" : "อนุมัติครบ ปิดงานแล้ว";
+            return "";
         },
         anyChangedAfterSign() {
             return !!this.signInfo && this.signInfo.signers.some((s) => s.changed_after_sign);
@@ -144,54 +180,91 @@ export default {
             }
         },
 
+        plateText() {
+            return `${this.vehicle.plate_no} ${this.vehicle.plate_province || ""}`.trim();
+        },
+
+        // ผู้ลงนามลงนาม -> งานไปรอ กพน.-ห. อนุมัติ
         async sign() {
-            // คนที่ 3 ต้องกรอกคะแนน ตรอ. ก่อน ถึงจะถามยืนยันได้
-            if (this.needTorScore && String(this.torScore).trim() === "") {
+            const lines = [
+                `ทะเบียน <b>${this.plateText()}</b>`,
+                "ลงนามในฐานะ <b>ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ</b>",
+                `คะแนนรวมขณะนี้ <b>${this.fmt(this.signInfo.current_score)}</b>`,
+                "เมื่อลงนามแล้ว งานจะถูกส่งต่อให้ กพน.-ห. อนุมัติ",
+            ];
+
+            await this.submitAction({
+                title: "ยืนยันการลงนาม?",
+                lines,
+                confirmText: "ยืนยันลงนาม",
+                url: "sign",
+                body: {},
+                failTitle: "ลงนามไม่สำเร็จ",
+            });
+        },
+
+        // superadmin อนุมัติ ไม่มีลำดับ ครบ 2 คนแล้วปิดงาน
+        async approve() {
+            const torText = String(this.torScore).trim();
+
+            // คนที่อนุมัติปิดงานต้องกรอกคะแนน ตรอ. ก่อน ถึงจะถามยืนยันได้
+            if (this.needTorScore && torText === "") {
                 await Swal.fire({
                     title: "ยังไม่ได้กรอกคะแนน ตรอ.",
-                    text: `กรุณากรอกคะแนน 0-${this.signInfo.tor_max} ก่อนลงนามปิดงาน`,
+                    text: `กรุณากรอกคะแนน 0-${this.signInfo.tor_max} ก่อนอนุมัติปิดงาน`,
                     icon: "warning",
                     confirmButtonText: "ตกลง",
                 });
                 return;
             }
 
-            const isLast = this.signInfo.next_order === 3;
-            const plate = `${this.vehicle.plate_no} ${this.vehicle.plate_province || ""}`.trim();
-
-            // สรุปสิ่งที่กำลังจะรับรอง ให้เห็นก่อนกดยืนยัน
+            const info = this.signInfo;
             const lines = [
-                `ทะเบียน <b>${plate}</b>`,
-                `ลงนามในฐานะ <b>ผู้ลงนามคนที่ ${this.signInfo.next_order}</b>`,
+                `ทะเบียน <b>${this.plateText()}</b>`,
+                `อนุมัติในฐานะ <b>ผู้อนุมัติจาก กพน.-ห. คนที่ ${info.approvals_done + 1} จาก ${info.approvals_required}</b>`,
             ];
 
-            if (this.needTorScore) {
-                lines.push(`คะแนน ตรอ. ที่กรอก <b>${this.torScore}</b> / ${this.signInfo.tor_max}`);
+            if (this.showTorInput && torText !== "") {
+                lines.push(`คะแนน ตรอ. ที่กรอก <b>${torText}</b> / ${info.tor_max}`);
             } else {
-                lines.push(`คะแนนรวมขณะนี้ <b>${this.fmt(this.signInfo.current_score)}</b>`);
+                lines.push(`คะแนนรวมขณะนี้ <b>${this.fmt(info.current_score)}</b>`);
             }
 
-            if (isLast) {
+            if (this.isFinalApproval) {
                 lines.push(
-                    '<span style="color:#b45309">เมื่อลงนามแล้วผลการตรวจจะถูกปิดงาน ' +
+                    '<span style="color:#b45309">เมื่ออนุมัติแล้วครบ 2 คน ผลการตรวจจะถูกปิดงาน ' +
                     "และแก้ไขได้เฉพาะผู้ดูแลระบบ</span>",
                 );
             }
 
             if (this.anyChangedAfterSign) {
                 lines.push(
-                    '<span style="color:#b91c1c">ผลการตรวจถูกแก้ไขหลังผู้ลงนามก่อนหน้าลงนามไปแล้ว</span>',
+                    '<span style="color:#b91c1c">ผลการตรวจถูกแก้ไขหลังการลงนามหรือการอนุมัติก่อนหน้า</span>',
                 );
             }
 
+            lines.push("อนุมัติแล้วยกเลิกไม่ได้ ถ้าพบปัญหาภายหลังต้องตีกลับ");
+
+            await this.submitAction({
+                title: this.isFinalApproval ? "ยืนยันการอนุมัติปิดงาน?" : "ยืนยันการอนุมัติ?",
+                lines,
+                confirmText: "ยืนยันอนุมัติ",
+                url: "approve",
+                body: this.showTorInput && torText !== "" ? { tor_manual_score: torText } : {},
+                failTitle: "อนุมัติไม่สำเร็จ",
+            });
+        },
+
+        // ถามยืนยันแล้วส่งคำสั่ง ใช้ร่วมกันทั้งลงนามและอนุมัติ
+        async submitAction({ title, lines, confirmText, url, body, failTitle }) {
             const confirm = await Swal.fire({
-                title: isLast ? "ยืนยันการลงนามปิดงาน?" : "ยืนยันการลงนาม?",
+                title,
                 html: lines.join("<br>"),
                 icon: "warning",
                 showCancelButton: true,
                 confirmButtonColor: "#3085d6",
                 cancelButtonColor: "#d33",
-                confirmButtonText: "ยืนยันลงนาม",
+                confirmButtonText: confirmText,
                 cancelButtonText: "ยกเลิก",
             });
 
@@ -201,16 +274,16 @@ export default {
             this.message = "";
             this.error = "";
             try {
-                const body = {};
-                if (this.needTorScore) body.tor_manual_score = this.torScore;
-
-                const res = await api.post(`/vehicle-inspection/${this.inspectionId}/sign`, body);
+                const res = await api.post(`/vehicle-inspection/${this.inspectionId}/${url}`, body);
                 this.message = res.data.message;
+                this.torScore = "";
                 await this.load();
                 await Swal.fire({ title: res.data.message, icon: "success", confirmButtonText: "ตกลง" });
             } catch (e) {
-                this.error = e.response?.data?.message || "ลงนามไม่สำเร็จ";
-                await Swal.fire({ title: "ลงนามไม่สำเร็จ", text: this.error, icon: "error", confirmButtonText: "ตกลง" });
+                this.error = e.response?.data?.message || failTitle;
+                await Swal.fire({ title: failTitle, text: this.error, icon: "error", confirmButtonText: "ตกลง" });
+                // อาจมีคนอื่นเพิ่งอนุมัติไป โหลดใหม่ให้เห็นสถานะล่าสุด
+                await this.load();
             } finally {
                 this.saving = false;
             }
@@ -248,11 +321,8 @@ export default {
             });
         },
 
-        orderLabel(order) {
-            if (order === 1) return "ผู้ตรวจยานพาหนะ";
-            if (order === 2) return "ผู้แทนหน่วยงานเจ้าของยานพาหนะ";
-            return "ผู้แทนหน่วยงาน กพน.-ห.";
-        },
+        roleLabel,
+        rowStatus,
         thaiDate(ymd) {
             if (!ymd) return "-";
             const [y, m, d] = String(ymd).slice(0, 10).split("-").map(Number);
@@ -373,22 +443,22 @@ export default {
                     </div>
 
                     <p v-if="signInfo.tor_pending" class="mt-3 text-sm text-orange-700">
-                        คะแนนหมวด ตรอ. ยังว่าง รอผู้ดูแลระบบกรอกตอนลงนามคนที่ 3
+                        คะแนนหมวด ตรอ. ยังว่าง รอ กพน.-ห. กรอกตอนอนุมัติ
                         (คะแนนที่แสดงยังไม่รวมส่วนนี้)
                     </p>
                 </div>
 
                 <!-- ============ ผู้ลงนาม ============ -->
                 <div class="bg-white border border-line rounded-xl shadow-sm p-4">
-                    <h2 class="font-bold text-lg text-navy mb-3">ผู้ลงนาม</h2>
+                    <h2 class="font-bold text-lg text-navy mb-3">ผู้ลงนามและผู้อนุมัติ</h2>
 
                     <div v-if="anyChangedAfterSign"
                         class="mb-3 p-3 rounded bg-orange-100 border border-orange-300 text-orange-900 text-sm">
-                        <b>ผลการตรวจถูกแก้ไขหลังการลงนาม</b>
+                        <b>ผลการตรวจถูกแก้ไขหลังการลงนามหรือการอนุมัติ</b>
                         <p class="mt-1">
                             คะแนนปัจจุบัน {{ fmt(signInfo.current_score) }}
-                            ไม่ตรงกับคะแนนที่ผู้ลงนามก่อนหน้ารับรองไว้
-                            ตรวจสอบก่อนลงนาม หรือตีกลับให้ผู้ตรวจยืนยันใหม่
+                            ไม่ตรงกับคะแนนตอนลงนามหรืออนุมัติก่อนหน้า
+                            ตรวจสอบก่อนอนุมัติ หรือตีกลับให้ผู้ตรวจยืนยันใหม่
                         </p>
                     </div>
 
@@ -396,27 +466,24 @@ export default {
                         <table class="min-w-full text-sm">
                             <thead class="bg-blue-200 text-navy border-b-2">
                                 <tr>
-                                    <th class="text-center py-2 px-2">ลำดับ</th>
+                                    <th class="text-center py-2 px-2">บทบาท</th>
                                     <th class="text-center py-2 px-2">รหัสพนักงาน</th>
                                     <th class="text-center py-2 px-2">ชื่อ - สกุล</th>
                                     <th class="text-center py-2 px-2">ตำแหน่ง</th>
                                     <th class="text-center py-2 px-2">โทรศัพท์</th>
                                     <th class="text-center py-2 px-2">หน่วยงาน</th>
                                     <th class="text-center py-2 px-2">สถานะ</th>
-                                    <th class="text-center py-2 px-2">วันเวลาที่ลงนาม</th>
-                                    <th class="text-center py-2 px-2">คะแนนตอนลงนาม</th>
+                                    <th class="text-center py-2 px-2">วันเวลาที่ลงนาม/อนุมัติ</th>
+                                    <th class="text-center py-2 px-2">คะแนนขณะนั้น</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <!-- แถวที่ลงนามแล้วคงพื้นเขียวอ่อนไว้ เพราะเป็นข้อมูล ไม่ใช่การตกแต่ง
-                                     ผู้ลงนามคนถัดไปต้องกวาดตาเห็นได้ทันทีว่าใครลงนามไปแล้ว
-                                     ส่วนแถวสีทองเห็นเฉพาะเจ้าของคิว ใช้ my_turn ตัวเดียวกับปุ่มลงนาม -->
-                                <tr v-for="s in signInfo.signers" :key="s.order_approve" class="border-t border-line"
-                                    :class="signInfo.my_turn && s.order_approve === signInfo.next_order ? 'bg-gold/20' : ''">
-                                    <td class="text-center py-2 px-2">
-                                        {{ s.order_approve }}
-                                        <span class="block text-xs text-slate-500">{{ orderLabel(s.order_approve) }}</span>
-                                    </td>
+                                <!-- แถวสีทองเห็นเฉพาะคนที่มีเรื่องต้องทำ ใช้ my_action ตัวเดียวกับปุ่ม
+                                     ผู้ลงนามเห็นแถวของตัวเอง ผู้อนุมัติเห็นช่องที่ยังว่าง
+                                     ช่องผู้อนุมัติที่ยังไม่มีคนกด ไม่มีชื่อ เพราะไม่รู้ล่วงหน้าว่าใครจะอนุมัติ -->
+                                <tr v-for="(s, i) in rows" :key="i" class="border-t border-line"
+                                    :class="i === highlightIndex ? 'bg-gold/20' : ''">
+                                    <td class="text-center py-2 px-2 text-xs">{{ roleLabel(s) }}</td>
                                     <td class="text-center py-2 px-2 font-medium">{{ s.usercode || "-" }}</td>
                                     <td class="py-2 px-2 text-center">{{ s.name || "-" }}</td>
                                     <td class="py-2 px-2 text-center">{{ s.position || "-" }}</td>
@@ -425,7 +492,7 @@ export default {
                                     <td class="text-center py-2 px-2">
                                         <span class="px-2 py-1 rounded text-xs whitespace-nowrap"
                                             :class="s.signed ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700'">
-                                            {{ s.signed ? "ลงนามแล้ว" : "รอลงนาม" }}
+                                            {{ rowStatus(s) }}
                                         </span>
                                     </td>
                                     <td class="text-center py-2 px-2">{{ thaiDateTime(s.approve_date) }}</td>
@@ -435,29 +502,39 @@ export default {
                         </table>
                     </div>
 
-                    <!-- ถึงคิวของคนที่เปิดดูอยู่ -->
-                    <div v-if="signInfo.my_turn" class="mt-4 pt-3 border-t border-line max-w-md mx-auto space-y-2">
-                        <label v-if="needTorScore" class="block">
+                    <!-- ผู้ลงนามที่ถึงคิว -->
+                    <div v-if="signInfo.my_action === 'sign'" class="mt-4 pt-3 border-t border-line max-w-md mx-auto">
+                        <!-- ปุ่มทอง เป็นสีเดียวกับปุ่มในหน้ารายการ จะได้รู้ว่าเป็นงานเดียวกัน
+                             และไม่ชนกับสีเขียวที่ใช้บอกว่า "ลงนามแล้ว" ในตารางด้านบน -->
+                        <button type="button" :disabled="saving" @click="sign"
+                            class="w-full bg-gold hover:bg-gold-deep disabled:opacity-50 text-navy rounded-lg px-4 py-2 font-semibold transition-colors">
+                            ลงนาม
+                        </button>
+                    </div>
+
+                    <!-- superadmin ที่อนุมัติงานนี้ได้ -->
+                    <div v-else-if="signInfo.my_action === 'approve'"
+                        class="mt-4 pt-3 border-t border-line max-w-md mx-auto space-y-2">
+                        <label v-if="showTorInput" class="block">
                             <span class="text-sm text-slate-600">
-                                คะแนน ตรอ. (0-{{ signInfo.tor_max }}) · ต้องกรอกก่อนลงนามปิดงาน
+                                คะแนน ตรอ. (0-{{ signInfo.tor_max }})
+                                {{ needTorScore ? "· ต้องกรอกก่อนอนุมัติปิดงาน" : "· กรอกตอนนี้ หรือให้ผู้อนุมัติคนถัดไปกรอกก็ได้" }}
                             </span>
                             <input v-model="torScore" type="number" min="0" :max="signInfo.tor_max" step="0.01"
                                 class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15"
                                 placeholder="0 - 20" />
                         </label>
 
-                        <!-- ปุ่มทอง เป็นสีเดียวกับปุ่มลงนามในหน้ารายการ จะได้รู้ว่าเป็นงานเดียวกัน
-                             และไม่ชนกับสีเขียวที่ใช้บอกว่า "ลงนามแล้ว" ในตารางด้านบน -->
-                        <button type="button" :disabled="saving" @click="sign"
+                        <button type="button" :disabled="saving" @click="approve"
                             class="w-full bg-gold hover:bg-gold-deep disabled:opacity-50 text-navy rounded-lg px-4 py-2 font-semibold transition-colors">
-                            {{ signInfo.next_order === 3 ? "ลงนามปิดงาน" : "ลงนาม" }}
+                            {{ isFinalApproval ? "อนุมัติปิดงาน" : "อนุมัติ" }}
                         </button>
                     </div>
 
-                    <p v-else-if="signInfo.next_order" class="mt-4 text-sm text-slate-500">
-                        ขณะนี้รอผู้ลงนามคนที่ {{ signInfo.next_order }}
+                    <p v-else class="mt-4 text-sm"
+                        :class="signInfo.stage === 'done' ? 'text-green-700 font-medium' : 'text-slate-500'">
+                        {{ idleText }}
                     </p>
-                    <p v-else class="mt-4 text-sm text-green-700 font-medium">ลงนามครบทุกคนแล้ว</p>
 
                     <!-- ตีกลับ: เฉพาะผู้ดูแลระบบ -->
                     <div v-if="canReturn" class="mt-4 pt-3 border-t border-line max-w-md mx-auto text-center">

@@ -130,6 +130,7 @@ router.put("/vehicle-inspection/:inspection_id", vehicleInspectionController.sav
 router.get("/vehicle-inspection/:inspection_id/signers", vehicleSignController.getSigners);
 router.post("/vehicle-inspection/:inspection_id/signers", vehicleSignController.assignSigners);
 router.post("/vehicle-inspection/:inspection_id/sign", vehicleSignController.sign);
+router.post("/vehicle-inspection/:inspection_id/approve", vehicleSignController.approve);
 router.post("/vehicle-inspection/:inspection_id/return", vehicleSignController.returnToInspector);
 
 // ── ไฟล์แนบของรอบตรวจ ────────────────────────────────────

@@ -1,19 +1,32 @@
-// เนื้อหาอีเมลแจ้งเตือนผู้ลงนาม
+// เนื้อหาอีเมลแจ้งเตือนการลงนามและการอนุมัติ (ขั้นตอนใหม่ migration 021)
 //
-// มี 2 เทมเพลต แต่ผู้ใช้งานจะเห็นเป็น 3 แบบ
-//   signerAssigned()            -> "คุณมีชื่อเป็นผู้ลงนาม"  (ส่งให้คนที่ 2 และ 3 ตอนกรอกรายชื่อ)
-//   signerTurn()                -> "ถึงคิวคุณแล้ว"
-//   signerTurn({isReturned})    -> "ถึงคิวคุณอีกครั้ง"      (หลังผลตรวจถูกตีกลับและแก้ไขแล้ว)
+//   signerTurn()                -> ถึงคิวลงนาม                 (ถึงผู้ลงนาม ตอนระบุชื่อ)
+//   signerTurn({isReturned})    -> ถึงคิวลงนามอีกครั้ง         (ถึงผู้ลงนาม หลังผู้ตรวจส่งผลใหม่)
+//   approvalRequest()           -> มีงานรออนุมัติ              (ถึง superadmin ทุกคน หลังผู้ลงนามลงนาม)
+//   inspectionApproved()        -> ผ่านการอนุมัติจาก กพน.-ห.   (ถึงผู้ลงนาม เมื่ออนุมัติครบ)
+//   inspectionReturned()        -> ผลตรวจถูกส่งกลับให้แก้ไข     (ถึงผู้ตรวจและผู้ลงนาม)
+//   signerAssigned()            -> คุณมีชื่อเป็นผู้ลงนาม        (ใช้กับขั้นตอนเดิม 3 คนเท่านั้น)
 //
-// แบบที่ 2 กับ 3 ใช้เทมเพลตเดียวกันเพราะเนื้อหาหลักเหมือนกันหมด
+// signerTurn ใช้เทมเพลตเดียวทั้งครั้งแรกและหลังตีกลับ เพราะเนื้อหาหลักเหมือนกันหมด
 // ต่างแค่กล่องเตือนที่เพิ่มเข้ามา ถ้าแยกเป็นคนละไฟล์จะต้องแก้ถ้อยคำสองที่ทุกครั้ง
 //
 // ส่งทั้ง text และ html เสมอ เผื่อโปรแกรมอ่านเมลที่ไม่รองรับ HTML
 
+// ป้ายบทบาทของขั้นตอนเดิม (ลงนาม 3 คนตามลำดับ)
 const ROLE_LABEL = {
   1: "ผู้ตรวจสภาพยานพาหนะ",
   2: "ผู้ตรวจสอบ (ตัวแทนหน่วยงานเจ้าของรถ)",
   3: "ผู้รับรองผล (กพน.-ห.)",
+};
+
+// ป้ายบทบาทของขั้นตอนใหม่ ตรงกับ frontend/src/utils/signerRoles.js
+const SIGNER_LABEL = "ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ";
+const APPROVER_LABEL = "ผู้อนุมัติจาก กพน.-ห.";
+
+const roleOf = (s) => {
+  if (s.role === "approve") return APPROVER_LABEL;
+  if (s.role === "sign") return SIGNER_LABEL;
+  return ROLE_LABEL[s.order_approve] || "ผู้ลงนาม";
 };
 
 const esc = (v) =>
@@ -55,17 +68,30 @@ function vehicleLines(ctx) {
     ["ยี่ห้อ", dash(vehicle.brand)],
     ["หน่วยงานเจ้าของรถ", dash(vehicle.orgName)],
     ["วันที่ตรวจ", thaiDate(inspection.inspection_date)],
-    ["คะแนนรวม", `${score(result.total)} / ${dash(result.total_max)}  (${verdict})`],
+    // คะแนนสรุปถูกเขียนตอนปิดงานเท่านั้น ก่อนหน้านั้นยังไม่มีคะแนนที่เป็นทางการ
+    // จึงไม่แสดงผลผ่าน/ไม่ผ่านคู่กับคะแนนว่าง ซึ่งจะอ่านแล้วเข้าใจผิด
+    result.total === null || result.total === undefined
+      ? ["คะแนนรวม", "ยังไม่ปิดงาน (ดูคะแนนล่าสุดในระบบ)"]
+      : ["คะแนนรวม", `${score(result.total)} / ${dash(result.total_max)}  (${verdict})`],
   ];
 }
 
+// ตารางผู้ลงนามและผู้อนุมัติ ช่องผู้อนุมัติที่ยังไม่มีคนกด แสดงเป็น "รออนุมัติ"
 function signerLines(ctx) {
-  return (ctx.signers || []).map((s) => {
-    const mark = s.signed ? "ลงนามแล้ว" : "รอลงนาม";
-    return [`${s.order_approve}. ${ROLE_LABEL[s.order_approve] || "ผู้ลงนาม"}`,
-      `${dash(s.name)} (${mark})`];
+  const rows = (ctx.signers || []).map((s) => {
+    const mark = !s.signed ? "รอลงนาม" : s.role === "approve" ? "อนุมัติแล้ว" : "ลงนามแล้ว";
+    const label = s.role === "legacy" || !s.role ? `${s.order_approve}. ${roleOf(s)}` : roleOf(s);
+    return [label, `${dash(s.name)} (${mark})`];
   });
+
+  if (!ctx.legacy && rows.length) {
+    const missing = Math.max(0, (ctx.approvalsRequired || 0) - (ctx.approvalsDone || 0));
+    for (let i = 0; i < missing; i += 1) rows.push([APPROVER_LABEL, "รออนุมัติ"]);
+  }
+  return rows;
 }
+
+const SIGNERS_HEADING = "ผู้ลงนามและผู้อนุมัติ";
 
 function textBlock(pairs) {
   const width = Math.max(...pairs.map(([k]) => k.length));
@@ -178,7 +204,7 @@ function signerAssigned(ctx) {
 
 function signerTurn(ctx) {
   const { recipient, vehicle, inspection, link, isReturned } = ctx;
-  const role = ROLE_LABEL[recipient.order_approve] || "ผู้ลงนาม";
+  const role = roleOf(recipient);
   const round = inspection.return_count || 0;
 
   const subject = isReturned
@@ -191,13 +217,12 @@ function signerTurn(ctx) {
 
   // กล่องเตือนกรณีถูกตีกลับ ต้องบอกให้ครบ 3 อย่าง
   // ไม่งั้นคนที่เคยลงนามรอบก่อนจะงงว่า "ก็เซ็นไปแล้วนี่"
-  const noticeText = isReturned
-    ? [
-      `ผลการตรวจนี้เคยถูกส่งกลับให้แก้ไข (รอบแก้ไขที่ ${round}) และผู้ตรวจได้แก้ไขแล้ว`,
-      "ลายเซ็นของทุกคนถูกล้างทั้งหมด จึงต้องลงนามใหม่ทุกคน",
-      "คะแนนอาจเปลี่ยนจากครั้งก่อน กรุณาตรวจสอบผลก่อนลงนาม",
-    ].join("\n")
-    : null;
+  const noticeLines = [
+    `ผลการตรวจนี้เคยถูกส่งกลับให้แก้ไข (รอบแก้ไขที่ ${round}) และผู้ตรวจได้แก้ไขแล้ว`,
+    "การลงนามและการอนุมัติเดิมถูกล้างทั้งหมด จึงต้องลงนามใหม่ และ กพน.-ห. ต้องอนุมัติใหม่",
+    "คะแนนอาจเปลี่ยนจากครั้งก่อน กรุณาตรวจสอบผลก่อนลงนาม",
+  ];
+  const noticeText = isReturned ? noticeLines.join("\n") : null;
 
   // null = บรรทัดที่ตัดทิ้ง, "" = บรรทัดว่างที่ตั้งใจให้มี
   // ถ้ากรอง "" ออกด้วย ข้อความจะติดกันเป็นพืดอ่านยาก
@@ -205,10 +230,11 @@ function signerTurn(ctx) {
     `เรียน ${dash(recipient.name)}`, "",
     noticeText ? `[แจ้งให้ทราบ]\n${noticeText}` : null,
     noticeText ? "" : null,
-    `ขณะนี้ถึงคิวลงนามของคุณ ในฐานะ "${role}" ลำดับที่ ${recipient.order_approve}`, "",
+    `ขณะนี้ถึงคิวลงนามของคุณ ในฐานะ "${role}"`,
+    "เมื่อลงนามแล้ว งานจะถูกส่งต่อให้ กพน.-ห. อนุมัติ", "",
     "รายละเอียดยานพาหนะ",
     textBlock(info), "",
-    "ลำดับผู้ลงนาม",
+    SIGNERS_HEADING,
     textBlock(signerLines(ctx)), "",
     link ? `เปิดหน้าลงนามที่ลิงก์นี้\n${link}` : null,
     link ? "" : null,
@@ -219,9 +245,7 @@ function signerTurn(ctx) {
     ? `<div style="margin:0 0 18px;padding:12px 14px;background:#fff7ed;border-left:4px solid #f59e0b;
                    font-size:14px;line-height:1.7;color:#7c2d12">
          <b>แจ้งให้ทราบ</b><br>
-         ผลการตรวจนี้เคยถูกส่งกลับให้แก้ไข (รอบแก้ไขที่ ${round}) และผู้ตรวจได้แก้ไขแล้ว<br>
-         ลายเซ็นของทุกคนถูกล้างทั้งหมด จึงต้อง<b>ลงนามใหม่ทุกคน</b><br>
-         คะแนนอาจเปลี่ยนจากครั้งก่อน กรุณาตรวจสอบผลก่อนลงนาม
+         ${noticeLines.map(esc).join("<br>")}
        </div>`
     : "";
 
@@ -232,12 +256,102 @@ function signerTurn(ctx) {
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:15px">เรียน <b>${esc(dash(recipient.name))}</b></p>
       <p style="margin:0 0 18px;font-size:15px;line-height:1.6">
-        ขณะนี้ถึงคิวลงนามของคุณ ในฐานะ <b>${esc(role)}</b> ลำดับที่ ${recipient.order_approve}
+        ขณะนี้ถึงคิวลงนามของคุณ ในฐานะ <b>${esc(role)}</b><br>
+        เมื่อลงนามแล้ว งานจะถูกส่งต่อให้ กพน.-ห. อนุมัติ
       </p>
       <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
       ${htmlTable(info)}
-      <div style="font-weight:600;margin:20px 0 8px">ลำดับผู้ลงนาม</div>
+      <div style="font-weight:600;margin:20px 0 8px">${SIGNERS_HEADING}</div>
       ${htmlTable(signerLines(ctx))}`,
+  });
+
+  return { subject, text, html };
+}
+
+// ───────────────────────── มีงานรออนุมัติ (ถึง superadmin ทุกคน) ─────────────────────────
+//
+// ส่งให้ superadmin ทุกคนพร้อมกัน แล้วให้ตกลงกันเองว่าใคร 2 คนจะเป็นผู้อนุมัติ
+// ระบบไม่ได้ระบุตัวผู้อนุมัติล่วงหน้า จึงต้องบอกในเมลว่าถ้ามีคนอนุมัติครบแล้วก็ไม่ต้องทำอะไร
+
+function approvalRequest(ctx) {
+  const { recipient, vehicle, link } = ctx;
+  const subject = `[ตรวจสภาพยานพาหนะ] มีงานรออนุมัติ ทะเบียน ${plateOf(vehicle)}`;
+
+  const info = vehicleLines(ctx);
+  const lead = "ผู้ลงนามได้ลงนามผลการตรวจสภาพยานพาหนะรายการนี้แล้ว "
+    + `ขณะนี้รอการอนุมัติจาก กพน.-ห. ${ctx.approvalsRequired} คน`;
+  const note = "ผู้ดูแลระบบคนใดก็อนุมัติได้ และไม่มีลำดับ ก่อนอนุมัติตรวจสอบผลได้ หรือตีกลับให้ผู้ตรวจแก้ไข "
+    + "หากเปิดลิงก์แล้วพบว่าอนุมัติครบแล้ว ไม่ต้องดำเนินการใด ๆ";
+
+  const text = [
+    `เรียน ${dash(recipient.name)}`, "",
+    lead, "",
+    "รายละเอียดยานพาหนะ",
+    textBlock(info), "",
+    SIGNERS_HEADING,
+    textBlock(signerLines(ctx)), "",
+    note, "",
+    link ? `เปิดหน้าอนุมัติที่ลิงก์นี้\n${link}` : null,
+    link ? "" : null,
+    "-- อีเมลฉบับนี้ส่งจากระบบอัตโนมัติ กรุณาอย่าตอบกลับ --",
+  ].filter((x) => x !== null).join("\n");
+
+  const html = htmlShell({
+    title: "มีงานรออนุมัติ",
+    link,
+    linkLabel: "เปิดหน้าอนุมัติ",
+    bodyHtml: `
+      <p style="margin:0 0 14px;font-size:15px">เรียน <b>${esc(dash(recipient.name))}</b></p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.6">${esc(lead)}</p>
+      <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
+      ${htmlTable(info)}
+      <div style="font-weight:600;margin:20px 0 8px">${SIGNERS_HEADING}</div>
+      ${htmlTable(signerLines(ctx))}
+      <div style="margin-top:20px;padding:12px 14px;background:#eff6ff;border-left:4px solid #3b82f6;
+                  font-size:14px;line-height:1.6;color:#1e3a5f">${esc(note)}</div>`,
+  });
+
+  return { subject, text, html };
+}
+
+// ───────────────────────── ผ่านการอนุมัติแล้ว (ถึงผู้ลงนาม) ─────────────────────────
+//
+// แจ้งผู้ลงนามว่างานที่ตนลงนามไปถึงขั้นสุดท้ายแล้ว ไม่ต้องเข้าระบบมาเปิดดูเอง
+
+function inspectionApproved(ctx) {
+  const { recipient, vehicle, link } = ctx;
+  const subject = `[ตรวจสภาพยานพาหนะ] ผลตรวจผ่านการอนุมัติจาก กพน.-ห. แล้ว ทะเบียน ${plateOf(vehicle)}`;
+
+  const info = vehicleLines(ctx);
+  const lead = "ผลการตรวจสภาพยานพาหนะที่คุณลงนามไว้ ได้รับการอนุมัติจาก กพน.-ห. ครบแล้ว และปิดงานเรียบร้อย";
+  const note = "ไม่ต้องดำเนินการใด ๆ เพิ่มเติม ดูใบรายงานผลได้จากเมนูรายงานในระบบ";
+
+  const text = [
+    `เรียน ${dash(recipient.name)}`, "",
+    lead, "",
+    "รายละเอียดยานพาหนะ",
+    textBlock(info), "",
+    SIGNERS_HEADING,
+    textBlock(signerLines(ctx)), "",
+    note, "",
+    link ? `ดูรายละเอียดที่ลิงก์นี้\n${link}` : null,
+    link ? "" : null,
+    "-- อีเมลฉบับนี้ส่งจากระบบอัตโนมัติ กรุณาอย่าตอบกลับ --",
+  ].filter((x) => x !== null).join("\n");
+
+  const html = htmlShell({
+    title: "ผ่านการอนุมัติจาก กพน.-ห. แล้ว",
+    link,
+    linkLabel: "ดูรายละเอียด",
+    bodyHtml: `
+      <p style="margin:0 0 14px;font-size:15px">เรียน <b>${esc(dash(recipient.name))}</b></p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.6">${esc(lead)}</p>
+      <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
+      ${htmlTable(info)}
+      <div style="font-weight:600;margin:20px 0 8px">${SIGNERS_HEADING}</div>
+      ${htmlTable(signerLines(ctx))}
+      <div style="margin-top:20px;padding:12px 14px;background:#f0fdf4;border-left:4px solid #16a34a;
+                  font-size:14px;line-height:1.6;color:#14532d">${esc(note)}</div>`,
   });
 
   return { subject, text, html };
@@ -294,18 +408,19 @@ function passwordResetOtp({ name, code, expireMinutes, maxAttempts }) {
 // ───────────────────────── ผลตรวจถูกส่งกลับให้แก้ไข ─────────────────────────
 //
 // ฟังก์ชันเดียวแต่พ่นออกมา 2 แบบ เพราะเนื้อหาซ้ำกันราว 80%
-//   isInspector = true   ถึงผู้ตรวจ        -> ต้องลงมือแก้ มีลิงก์เข้าหน้าให้คะแนน
-//   isInspector = false  ถึงคนที่เซ็นไปแล้ว -> แค่แจ้งให้ทราบว่าลายเซ็นถูกล้าง ยังไม่ต้องทำอะไร
+//   isInspector = true   ถึงผู้ตรวจ   -> ต้องลงมือแก้ มีลิงก์เข้าหน้าให้คะแนน
+//   isInspector = false  ถึงผู้ลงนาม -> แค่แจ้งให้ทราบว่างานถูกส่งกลับ ยังไม่ต้องทำอะไร
 //
-// ทำไมต้องแจ้งคนที่เซ็นไปแล้วด้วย: การตีกลับล้างลายเซ็นของทุกคน
-// ถ้าไม่บอก เขาจะไปงงเอาตอนได้เมล "ถึงคิวอีกครั้ง" ว่าทำไมต้องเซ็นซ้ำ
+// ผู้ตรวจกับผู้ลงนามอาจเป็นคนเดียวกัน (ผู้ตรวจกรอกรหัสตัวเอง) ซึ่งจะได้แบบผู้ตรวจฉบับเดียว
+// ทำไมต้องแจ้งผู้ลงนามด้วย: การตีกลับล้างการลงนาม
+// ถ้าไม่บอก เขาจะไปงงเอาตอนได้เมล "ถึงคิวอีกครั้ง" ว่าทำไมต้องลงนามซ้ำ
 
 function inspectionReturned(ctx) {
   const { recipient, vehicle, reason, roundNo, returnedBy, link, isInspector } = ctx;
 
   const subject = isInspector
     ? `[ตรวจสภาพยานพาหนะ] ผลตรวจถูกส่งกลับให้แก้ไข ทะเบียน ${plateOf(vehicle)}`
-    : `[ตรวจสภาพยานพาหนะ] ผลตรวจที่คุณลงนามถูกส่งกลับให้แก้ไข ทะเบียน ${plateOf(vehicle)}`;
+    : `[ตรวจสภาพยานพาหนะ] ผลตรวจที่คุณเป็นผู้ลงนามถูกส่งกลับให้แก้ไข ทะเบียน ${plateOf(vehicle)}`;
 
   const info = vehicleLines(ctx);
   info.push(["รอบแก้ไขที่", String(roundNo)]);
@@ -318,12 +433,13 @@ function inspectionReturned(ctx) {
 
   const lead = isInspector
     ? "ผลการตรวจสภาพที่คุณส่งไว้ถูกส่งกลับมาให้แก้ไข กรุณาตรวจสอบเหตุผลด้านล่าง แก้ไขแล้วส่งผลใหม่อีกครั้ง"
-    : "ผลการตรวจสภาพที่คุณลงนามไว้ถูกส่งกลับให้ผู้ตรวจแก้ไข";
+    : "ผลการตรวจสภาพที่คุณเป็นผู้ลงนาม ถูกส่งกลับให้ผู้ตรวจแก้ไข";
 
-  // คนที่เซ็นไปแล้วต้องรู้ 2 อย่าง: ลายเซ็นหายแล้ว และยังไม่ต้องทำอะไรตอนนี้
+  // ผู้ลงนามต้องรู้ 2 อย่าง: การลงนามเดิมถูกล้างแล้ว และยังไม่ต้องทำอะไรตอนนี้
   const note = isInspector
-    ? "ลายเซ็นของผู้ลงนามทุกคนถูกล้างแล้ว เมื่อคุณส่งผลใหม่ ทุกคนจะต้องลงนามใหม่ทั้งหมด"
-    : "ลายเซ็นของคุณถูกล้างแล้ว ขณะนี้ยังไม่ต้องดำเนินการใด ๆ "
+    ? "การลงนามและการอนุมัติเดิมถูกล้างทั้งหมด เมื่อคุณส่งผลใหม่ "
+      + "ผู้ลงนามต้องลงนามใหม่ และ กพน.-ห. ต้องอนุมัติใหม่ครบ 2 คน"
+    : "การลงนามเดิมถูกล้างแล้ว ขณะนี้ยังไม่ต้องดำเนินการใด ๆ "
       + "ระบบจะส่งอีเมลแจ้งอีกครั้งเมื่อผู้ตรวจแก้ไขเสร็จและถึงคิวที่คุณต้องลงนามใหม่";
 
   const text = [
@@ -333,7 +449,7 @@ function inspectionReturned(ctx) {
     `  ${reason}`, "",
     "รายละเอียดยานพาหนะ",
     textBlock(info), "",
-    "ลำดับผู้ลงนาม",
+    SIGNERS_HEADING,
     textBlock(signerLines(ctx)), "",
     note, "",
     link ? `เปิดหน้าแก้ไขผลการตรวจที่ลิงก์นี้\n${link}` : null,
@@ -342,7 +458,7 @@ function inspectionReturned(ctx) {
   ].filter((x) => x !== null).join("\n");
 
   const html = htmlShell({
-    title: isInspector ? "ผลตรวจถูกส่งกลับให้แก้ไข" : "ผลตรวจที่คุณลงนามถูกส่งกลับ",
+    title: isInspector ? "ผลตรวจถูกส่งกลับให้แก้ไข" : "ผลตรวจที่คุณเป็นผู้ลงนามถูกส่งกลับ",
     link,
     linkLabel: "เปิดหน้าแก้ไขผลการตรวจ",
     // เหตุผลที่ส่งกลับคือสิ่งสำคัญที่สุดในเมลนี้ จึงวางไว้บนสุดและเน้นสี
@@ -357,7 +473,7 @@ function inspectionReturned(ctx) {
       <p style="margin:0 0 18px;font-size:15px;line-height:1.6">${esc(lead)}</p>
       <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
       ${htmlTable(info)}
-      <div style="font-weight:600;margin:20px 0 8px">ลำดับผู้ลงนาม</div>
+      <div style="font-weight:600;margin:20px 0 8px">${SIGNERS_HEADING}</div>
       ${htmlTable(signerLines(ctx))}
       <div style="margin-top:20px;padding:12px 14px;background:#fff7ed;border-left:4px solid #f59e0b;
                   font-size:14px;line-height:1.7;color:#7c2d12">${esc(note)}</div>`,
@@ -369,6 +485,8 @@ function inspectionReturned(ctx) {
 module.exports = {
   signerAssigned,
   signerTurn,
+  approvalRequest,
+  inspectionApproved,
   passwordResetOtp,
   inspectionReturned,
   ROLE_LABEL,

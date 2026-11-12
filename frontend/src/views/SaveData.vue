@@ -272,14 +272,11 @@ export default {
       // ถ้ากดปุ่มทั้งหมด ให้แสดงรายการทั้งหมดเลยไม่ว่าจะสถานะใดก็ตาม(plan ทั้งหมด)
       if (this.activeTab === "ทั้งหมด") {
         filtered = this.vehicles;
-        // ถ้ากดปุ่มบันทึกผล ให้แสดงรายการที่เป็นสถานะ บันทึกผล,ผู้ตรวจลงนาม,หน่วยงานลงนาม เท่านั้น
+        // ถ้ากดปุ่มบันทึกผล ให้แสดงรายการที่ส่งผลแล้วแต่ยังไม่ปิดงาน
+        // 3 บันทึกผล / 4 ลงนามแล้ว รออนุมัติ / 5 อนุมัติแล้ว 1 คน
+        // เทียบด้วยเลขสถานะ ไม่ใช่ชื่อ เพราะชื่อสถานะเปลี่ยนได้ (migration 021 เปลี่ยนชื่อ 4 และ 5)
       } else if (this.activeTab === "บันทึกผล") {
-        filtered = this.vehicles.filter(
-          (item) =>
-            item.status?.status === "บันทึกผล" ||
-            item.status?.status === "ผู้ตรวจลงนาม" ||
-            item.status?.status === "หน่วยงานลงนาม",
-        );
+        filtered = this.vehicles.filter((item) => [3, 4, 5].includes(Number(item.statusid)));
       } else {
         filtered = this.vehicles.filter(
           (item) => item.status?.status === this.activeTab,
@@ -485,8 +482,8 @@ export default {
         case "กำลังตรวจ":
           return "bg-orange-400";
         case "บันทึกผล":
-        case "ผู้ตรวจลงนาม":
-        case "หน่วยงานลงนาม":
+        case "ลงนามแล้ว รออนุมัติ":
+        case "อนุมัติแล้ว 1 คน":
           return "bg-yellow-400";
         default:
           return "bg-green-400";

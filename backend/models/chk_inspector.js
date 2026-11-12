@@ -2,13 +2,20 @@ const { DataTypes } = require("sequelize");
 const sequelize = require("../config/database");
 const { decimalColumn } = require("./_decimal");
 
-// ผู้ลงนาม 3 คนต่อ 1 ผลตรวจ (order_approve 1, 2, 3)
+// ผู้ลงนามและผู้อนุมัติของผลตรวจ (migration 021)
+//   แบบใหม่: signer_role = sign (order 1) 1 คน + approve (order 2, 3) 2 คน
+//   แบบเดิม: signer_role = legacy ลงนาม 3 คนตามลำดับ (งานที่ปิดก่อนเปลี่ยนขั้นตอน)
 const Inspector = sequelize.define(
   "Inspector",
   {
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     inspection_id: { type: DataTypes.INTEGER, allowNull: false },
     order_approve: { type: DataTypes.INTEGER, allowNull: false },
+    signer_role: {
+      type: DataTypes.ENUM("legacy", "sign", "approve"),
+      allowNull: false,
+      defaultValue: "sign",
+    },
     inspector_id: { type: DataTypes.INTEGER, allowNull: false }, // ตอนนี้ = chk_users.user_id (เดิมว่างได้)
     inspector_name: { type: DataTypes.STRING, allowNull: true },
     inspector_pos: { type: DataTypes.STRING, allowNull: true },
