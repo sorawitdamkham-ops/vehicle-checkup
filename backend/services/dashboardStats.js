@@ -1,0 +1,339 @@
+// ตัวเลขของแดชบอร์ด (ข้อ 9)
+//   9.1 ทั้ง กฟผ.       overview(year)
+//   9.2 รายหน่วยงาน     orgDashboard(year, orgid)
+//
+// กติกาที่ตกลงกับผู้ใช้
+//
+// รถที่นับ ("ทั้งหมด")
+//   รถใช้งาน (status 1) ทุกคัน + รถจำหน่าย/ระงับชั่วคราวที่มีแผนในปีนั้น
+//   รถจำหน่าย/ระงับชั่วคราวที่ไม่มีแผนในปีนั้น ไม่นับ
+//   ไม่อย่างนั้นรถที่ขายไปแล้วจะไปค้างในกลุ่ม "ยังไม่มีแผน" ทุกปี
+//
+// สถานะ 8 กลุ่ม
+//   0 = ยังไม่มีแผน (ไม่มีแถวใน chk_checkupplan ของปีนั้น)
+//   1-7 = สถานะแผนตามตาราง chk_status
+//
+// ผลตรวจ (คะแนน / ผ่าน / ไม่ผ่าน)
+//   ใช้เฉพาะงานที่เสร็จสิ้น (สถานะ 6) และใช้ค่าที่บันทึกตอนปิดงาน (summary_score, is_unfit)
+//   จึงตรงกับ PDF และ Excel เสมอ งานที่ยังไม่ปิดคะแนนยังเปลี่ยนได้ จึงไม่แสดง
+//
+// สังกัด
+//   ใช้สังกัดปัจจุบันของรถ (chk_vehicles.orgid / unit_id) เพราะรถที่ยังไม่มีแผน
+//   ไม่มีที่อื่นให้ดูสังกัด ทั้งหน้าจึงใช้แหล่งเดียวกัน ตัวเลขทุกส่วนจะรวมกันได้พอดี
+//
+// ขอบเขต 9.2 (แบบ ข.)
+//   รถที่สังกัดหน่วยงานนั้นโดยตรง + รถในกอง/แผนกที่อยู่ใต้หน่วยงานนั้น
+//   หน่วยงานเป็นฝ่ายหรือ ผช. ก็ได้ (ผช. ไม่รวมฝ่ายในสังกัด)
+//
+// ลำดับชั้นอ่านจากรหัส cost center 7 ตัว [สายงาน 1][ผช. 1][ฝ่าย 2][กอง 2][แผนก 1]
+// (ดู scripts/importOrgs.js) รหัสที่ไม่ใช่รูปแบบนี้ เช่นหน่วยงานทดสอบ O0001
+// จะไม่รู้สายงาน และไปอยู่กลุ่ม "ไม่ระบุสายงาน"
+const { sequelize } = require("../models");
+const { VEHICLE_STATUS, VEHICLE_STATUS_LABEL } = require("./vehicleRules");
+
+const NO_PLAN = 0;
+const STATUS_DONE = 6;
+const NO_PLAN_LABEL = "ยังไม่มีแผน";
+
+const CODE_RE = /^[A-Z][0-9A-Z]{6}$/;
+
+// ---------- ลำดับชั้นจากรหัส ----------
+
+function levelOf(code) {
+  if (!CODE_RE.test(code || "")) return null;
+  if (code.slice(1) === "000000") return "สายงาน";
+  if (code.slice(2) === "00000") return "ผช.";
+  return "ฝ่าย";
+}
+
+// รหัสสายงานที่หน่วยงานนี้สังกัด (null = อ่านไม่ได้)
+function lineCodeOf(code) {
+  return CODE_RE.test(code || "") ? `${code[0]}000000` : null;
+}
+
+// รหัสหน่วยงานแม่ไล่จากบนลงล่าง ไม่รวมตัวเอง เช่น D203000 -> [D000000, D200000]
+function ancestorCodesOf(code) {
+  const level = levelOf(code);
+  if (!level || level === "สายงาน") return [];
+  const line = `${code[0]}000000`;
+  if (level === "ผช.") return [line];
+  const assistant = `${code.slice(0, 2)}00000`;
+  // ฝ่ายที่ขึ้นตรงกับสายงาน (หลัก ผช. เป็น 0) จะไม่มีชั้น ผช.
+  return code[1] === "0" ? [line] : [line, assistant];
+}
+
+// ---------- วันที่ / อายุ ----------
+
+// วันนี้ตามเวลาไทย เป็น YYYY-MM-DD
+function todayBangkok() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+}
+
+const dateOnly = (value) => {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+};
+
+// อายุการใช้งานนับจากวันที่เริ่มใช้งานถึงวันนี้ เป็นปีและเดือนเต็ม
+function ageOf(firstUseDate, today) {
+  const from = dateOnly(firstUseDate);
+  if (!from) return null;
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  let months = (ty - fy) * 12 + (tm - fm);
+  if (td < fd) months -= 1;
+  if (months < 0) return null; // วันที่เริ่มใช้งานอยู่ในอนาคต ถือว่าข้อมูลผิด
+  return { years: Math.floor(months / 12), months: months % 12 };
+}
+
+// ---------- ข้อมูลดิบ ----------
+
+async function loadStatuses() {
+  const [rows] = await sequelize.query("SELECT id, status FROM chk_status ORDER BY id");
+  return [{ id: NO_PLAN, name: NO_PLAN_LABEL }, ...rows.map((r) => ({ id: r.id, name: r.status }))];
+}
+
+/**
+ * รถที่นับในปีนั้น พร้อมแผนและผลตรวจ (ถ้ามี)
+ * orgid ไม่ระบุ = ทุกหน่วยงาน
+ */
+async function loadVehicles(year, orgid = null) {
+  const [rows] = await sequelize.query(
+    `SELECT v.vehicle_id, v.asset_no, v.plate_no, v.plate_province, v.brand, v.model,
+            v.first_use_date, v.orgid, v.unit_id, v.status AS vehicle_status,
+            p.id AS plan_id, p.statusid,
+            i.inspection_id, i.inspection_date, i.summary_score, i.is_unfit
+     FROM chk_vehicles v
+     LEFT JOIN chk_checkupplan p ON p.vehicle_id = v.vehicle_id AND p.year = :year
+     LEFT JOIN chk_inspections i ON i.plan_id = p.id
+     WHERE (v.status = :active OR p.id IS NOT NULL)
+       ${orgid ? "AND v.orgid = :orgid" : ""}`,
+    { replacements: { year, orgid, active: VEHICLE_STATUS.ACTIVE } },
+  );
+  return rows.map((r) => {
+    const statusid = r.plan_id ? Number(r.statusid) : NO_PLAN;
+    const done = statusid === STATUS_DONE;
+    return {
+      ...r,
+      statusid,
+      done,
+      // ผลตรวจใช้เฉพาะงานที่ปิดแล้ว
+      score: done && r.summary_score !== null ? Number(r.summary_score) : null,
+      is_unfit: done && r.is_unfit !== null ? Boolean(r.is_unfit) : null,
+    };
+  });
+}
+
+async function loadOrganizes(codes) {
+  const list = [...new Set(codes.filter(Boolean))];
+  if (!list.length) return new Map();
+  const [rows] = await sequelize.query(
+    "SELECT costctr, abbr, name FROM chk_organize WHERE costctr IN (:list)",
+    { replacements: { list } },
+  );
+  return new Map(rows.map((r) => [r.costctr, r]));
+}
+
+// ---------- การนับ ----------
+
+function emptyTally(statuses) {
+  const counts = {};
+  statuses.forEach((s) => {
+    counts[s.id] = 0;
+  });
+  return { total: 0, counts, done: 0, pass: 0, fail: 0, unknown: 0 };
+}
+
+function addTo(tally, v) {
+  tally.total += 1;
+  tally.counts[v.statusid] = (tally.counts[v.statusid] || 0) + 1;
+  if (!v.done) return;
+  tally.done += 1;
+  if (v.is_unfit === false) tally.pass += 1;
+  else if (v.is_unfit === true) tally.fail += 1;
+  else tally.unknown += 1; // ปิดงานแล้วแต่ไม่มีผลผ่าน/ไม่ผ่าน (ไม่ควรเกิด แต่กันตัวเลขรวมไม่ลง)
+}
+
+const percent = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
+
+// แยกส่วน "ผลการตรวจของรถที่เสร็จสิ้นแล้ว" ออกจาก tally ให้หน้าเว็บใช้ตรง ๆ
+function summaryOf(tally) {
+  return {
+    total: tally.total,
+    counts: tally.counts,
+    result: {
+      done: tally.done,
+      pass: tally.pass,
+      fail: tally.fail,
+      unknown: tally.unknown,
+      done_percent: percent(tally.done, tally.total),
+    },
+  };
+}
+
+const orgLabel = (org, code) => ({
+  abbr: org ? org.abbr : null,
+  name: org ? org.name : code,
+});
+
+// ---------- 9.1 ทั้ง กฟผ. ----------
+
+async function overview(year) {
+  const statuses = await loadStatuses();
+  const vehicles = await loadVehicles(year);
+
+  const all = emptyTally(statuses);
+  const lines = new Map(); // รหัสสายงาน (null = ไม่ระบุ) -> tally
+  const orgs = new Map(); // orgid -> tally
+
+  vehicles.forEach((v) => {
+    addTo(all, v);
+    const line = lineCodeOf(v.orgid);
+    if (!lines.has(line)) lines.set(line, emptyTally(statuses));
+    addTo(lines.get(line), v);
+    if (!orgs.has(v.orgid)) orgs.set(v.orgid, emptyTally(statuses));
+    addTo(orgs.get(v.orgid), v);
+  });
+
+  const orgInfo = await loadOrganizes([...orgs.keys(), ...[...lines.keys()].filter(Boolean)]);
+
+  // เรียงตามรหัส สายงานที่ไม่รู้ไว้ท้ายสุด
+  const lineRows = [...lines.entries()]
+    .sort(([a], [b]) => (a === null) - (b === null) || String(a).localeCompare(String(b)))
+    .map(([code, tally]) => ({
+      costctr: code,
+      ...(code ? orgLabel(orgInfo.get(code), code) : { abbr: null, name: "ไม่ระบุสายงาน" }),
+      ...summaryOf(tally),
+    }));
+
+  const orgRows = [...orgs.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([code, tally]) => {
+      const line = lineCodeOf(code);
+      const lineOrg = line ? orgInfo.get(line) : null;
+      return {
+        orgid: code,
+        ...orgLabel(orgInfo.get(code), code),
+        level: levelOf(code),
+        line: line ? { costctr: line, abbr: lineOrg ? lineOrg.abbr : null } : null,
+        ...summaryOf(tally),
+      };
+    });
+
+  return { year, statuses, ...summaryOf(all), lines: lineRows, orgs: orgRows };
+}
+
+// รายชื่อหน่วยงานที่มีรถนับในปีนั้น สำหรับช่อง "ดูหน่วยงาน"
+async function orgOptions(year) {
+  const [rows] = await sequelize.query(
+    `SELECT DISTINCT v.orgid
+     FROM chk_vehicles v
+     LEFT JOIN chk_checkupplan p ON p.vehicle_id = v.vehicle_id AND p.year = :year
+     WHERE v.status = :active OR p.id IS NOT NULL`,
+    { replacements: { year, active: VEHICLE_STATUS.ACTIVE } },
+  );
+  const codes = rows.map((r) => r.orgid).sort();
+  const info = await loadOrganizes(codes);
+  return codes.map((code) => ({ orgid: code, ...orgLabel(info.get(code), code), level: levelOf(code) }));
+}
+
+// ---------- 9.2 รายหน่วยงาน ----------
+
+/** คืน null ถ้าไม่มีหน่วยงานนี้ในตาราง chk_organize */
+async function orgDashboard(year, orgid) {
+  const ancestors = ancestorCodesOf(orgid);
+  const info = await loadOrganizes([orgid, ...ancestors]);
+  const self = info.get(orgid);
+  if (!self) return null;
+
+  const statuses = await loadStatuses();
+  const vehicles = await loadVehicles(year, orgid);
+
+  const unitIds = [...new Set(vehicles.map((v) => v.unit_id).filter(Boolean))];
+  const unitInfo = new Map();
+  if (unitIds.length) {
+    const [rows] = await sequelize.query(
+      "SELECT unit_id, costctr, unit_type, abbr, name FROM chk_orgunit WHERE unit_id IN (:ids)",
+      { replacements: { ids: unitIds } },
+    );
+    rows.forEach((r) => unitInfo.set(r.unit_id, r));
+  }
+
+  const all = emptyTally(statuses);
+  const units = new Map(); // unit_id (null = สังกัดหน่วยงานโดยตรง) -> tally
+  const today = todayBangkok();
+
+  const vehicleRows = vehicles.map((v) => {
+    addTo(all, v);
+    const key = v.unit_id || null;
+    if (!units.has(key)) units.set(key, emptyTally(statuses));
+    addTo(units.get(key), v);
+
+    const unit = key ? unitInfo.get(key) : null;
+    return {
+      vehicle_id: v.vehicle_id,
+      plate_no: v.plate_no,
+      plate_province: v.plate_province,
+      asset_no: v.asset_no,
+      brand: v.brand,
+      model: v.model,
+      first_use_date: dateOnly(v.first_use_date),
+      age: ageOf(v.first_use_date, today),
+      unit: unit ? { unit_id: unit.unit_id, abbr: unit.abbr, name: unit.name, unit_type: unit.unit_type } : null,
+      statusid: v.statusid,
+      vehicle_status: v.vehicle_status,
+      vehicle_status_label: VEHICLE_STATUS_LABEL[v.vehicle_status] || "-",
+      plan_id: v.plan_id,
+      inspection_id: v.inspection_id,
+      inspection_date: dateOnly(v.inspection_date),
+      score: v.score,
+      is_unfit: v.is_unfit,
+    };
+  });
+
+  // กราฟแท่ง: "หน่วยงานโดยตรง" ก่อน แล้วตามรหัสกอง/แผนก (แผนกจะต่อท้ายกองของตัวเอง)
+  // ซ่อนกอง/แผนกที่ไม่มีรถ (ไม่มีอยู่ใน map ตั้งแต่แรก)
+  const unitRows = [...units.entries()]
+    .map(([key, tally]) => {
+      const u = key ? unitInfo.get(key) : null;
+      return {
+        unit_id: key,
+        direct: key === null,
+        costctr: u ? u.costctr : null,
+        unit_type: u ? u.unit_type : null,
+        abbr: u ? u.abbr : self.abbr,
+        name: u ? u.name : `${self.abbr || self.name} โดยตรง`,
+        ...summaryOf(tally),
+      };
+    })
+    .sort((a, b) => (b.direct - a.direct)
+      || String(a.costctr || "~").localeCompare(String(b.costctr || "~"))
+      || String(a.name).localeCompare(String(b.name), "th"));
+
+  return {
+    year,
+    org: {
+      orgid,
+      abbr: self.abbr,
+      name: self.name,
+      level: levelOf(orgid),
+      // สายบังคับบัญชาเหนือหน่วยงานนี้ ไล่จากบนลงล่าง (เฉพาะที่มีในตาราง)
+      path: ancestors.filter((c) => info.has(c)).map((c) => ({ costctr: c, ...orgLabel(info.get(c), c) })),
+    },
+    statuses,
+    ...summaryOf(all),
+    units: unitRows,
+    vehicles: vehicleRows,
+  };
+}
+
+module.exports = {
+  overview,
+  orgOptions,
+  orgDashboard,
+  // ใช้ในการทดสอบ
+  levelOf,
+  ancestorCodesOf,
+  ageOf,
+};

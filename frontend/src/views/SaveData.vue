@@ -124,7 +124,7 @@
 
                 <!--มีสีพร้อมชื่อสเตตัสติดไปพร้อมกัน-->
                 <td class="text-center py-2">
-                  <span :class="statusColor(item.status?.status)" class="inline-block w-3 h-3 rounded-full mr-2"></span>
+                  <span :style="{ backgroundColor: statusColor(item.statusid) }" class="inline-block w-3 h-3 rounded-full mr-2"></span>
                   {{ item.status?.status || "-" }}
                 </td>
 
@@ -213,6 +213,7 @@ import Swal from "sweetalert2";
 import api from "@/services/api";
 import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
+import { statusColor } from "@/utils/statusPalette";
 
 export default {
   name: "SaveData",
@@ -474,21 +475,9 @@ export default {
       });
     },
 
-    // รับพารามิเตอร์เป็น item.status?.status เพื่อคืนค่าสีของแต่ละ status กลับไป
-    statusColor(status) {
-      switch (status) {
-        case "รอตรวจ":
-          return "bg-red-400";
-        case "กำลังตรวจ":
-          return "bg-orange-400";
-        case "บันทึกผล":
-        case "ลงนามแล้ว รออนุมัติ":
-        case "อนุมัติแล้ว 1 คน":
-          return "bg-yellow-400";
-        default:
-          return "bg-green-400";
-      }
-    },
+    // สีจุดหน้าชื่อสถานะ ใช้ชุดเดียวกับแดชบอร์ด (utils/statusPalette.js)
+    // เดิมเลือกสีจากชื่อสถานะ และ "ส่งกลับแก้ไข" ตกไปเป็นเขียวเหมือน "เสร็จสิ้น"
+    statusColor,
 
     async updateStatus(planid, statusid) {
       try {

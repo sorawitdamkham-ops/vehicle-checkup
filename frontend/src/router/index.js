@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from "vue-router";
 import store from "../store";
-import AdminPage from "../views/AdminPage.vue";
+// หน้าหลักเดิม (AdminPage.vue กราฟแท่ง 2 อัน) ยังเก็บไฟล์ไว้ แต่ไม่ได้ผูกกับเส้นทางไหนแล้ว
+// /admin แสดงแดชบอร์ด 9.1 แทน (ข้อ 9 ตามที่ผู้ใช้สั่ง)
+import DashboardOverview from "../views/DashboardOverview.vue";
 import CheckAuth from "../views/CheckAuth.vue";
 import CreateForm from "../views/CreateForm.vue";
 import CreateFormEdit from "../views/CreateFormEdit.vue";
@@ -17,6 +19,7 @@ import VehicleManage from "../views/VehicleManage.vue";
 import VehicleSignList from "../views/VehicleSignList.vue";
 import VehicleSign from "../views/VehicleSign.vue";
 import VehicleScoring from "../views/VehicleScoring.vue";
+import DashboardOrg from "../views/DashboardOrg.vue";
 
 // ── helper: หน้าหลักของทุก role ──────────────────────
 // เหลือ 2 role (superadmin, admin) ซึ่งใช้หน้าหลักเดียวกัน
@@ -37,11 +40,24 @@ const router = createRouter({
     },
     {
       path: "/admin",
-      component: AdminPage,
+      name: "DashboardOverview",
+      component: DashboardOverview,
       meta: {
         requiresAuth: true,
         roles: ["superadmin", "admin"],       // ← อนุญาตทั้ง superadmin + admin
         title: "Home - Checkup Online",
+        useYear: true,
+      },
+    },
+    {
+      // แดชบอร์ด 9.2 รายหน่วยงาน (ฝ่ายหรือ ผช.) ดูได้ทุกหน่วยงานทั้ง admin และ superadmin
+      path: "/dashboard/org/:orgid",
+      name: "DashboardOrg",
+      component: DashboardOrg,
+      meta: {
+        requiresAuth: true,
+        roles: ["superadmin", "admin"],
+        title: "Dashboard - Checkup Online",
         useYear: true,
       },
     },
