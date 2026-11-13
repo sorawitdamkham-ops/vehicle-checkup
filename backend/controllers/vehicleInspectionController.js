@@ -21,7 +21,7 @@ const { notifyNextSigner } = require("../services/signerNotify");
 
 const STATUS_SAVED = 3; // บันทึกผล
 const STATUS_RETURNED = 7; // ส่งกลับแก้ไข
-const STATUS_DONE = 6; // เสร็จสิ้น (คนที่ 3 ลงนามแล้ว = ปิดงาน)
+const STATUS_DONE = 6; // เสร็จสิ้น (ผู้อนุมัติคนที่ 2 อนุมัติแล้ว = ปิดงาน)
 
 // หมายเหตุทุกข้อถูกนำไปต่อกันในกล่อง "ข้อบกพร่องที่ตรวจพบ" 7 บรรทัดของรายงาน PDF
 // วัดด้วยฟอนต์จริงได้ประมาณ 700 ตัวอักษร จึงตั้งยอดรวมเผื่อการตัดบรรทัดไว้ที่ 650
@@ -200,9 +200,9 @@ exports.getOne = async (req, res) => {
       template,
       answers,
       result,
-      // admin แก้ผลได้จนกว่าผู้ลงนามคนที่ 3 จะปิดงาน (สถานะ 6)
-      // ลายเซ็นที่ลงไปแล้วไม่หาย แต่จะถูกทำเครื่องหมายว่า "ผลถูกแก้หลังลงนาม"
-      // ให้ผู้ลงนามคนที่ 3 เห็นก่อนตัดสินใจ (ดู vehicleSignController)
+      // admin แก้ผลได้จนกว่าจะอนุมัติครบ 2 คนแล้วปิดงาน (สถานะ 6)
+      // การลงนาม/อนุมัติที่ทำไปแล้วไม่หาย แต่จะถูกทำเครื่องหมายว่า "ผลถูกแก้หลังลงนาม"
+      // ให้ผู้อนุมัติคนถัดไปเห็นก่อนตัดสินใจ (ดู vehicleSignController)
       // เทียบเท่ากับ 6 เป๊ะ ไม่ใช่ >= เพราะสถานะ 7 (ส่งกลับแก้ไข) เลขมากกว่า 6
       // แต่เป็นสถานะที่ "ต้องแก้ได้"
       editable: plan.statusid !== STATUS_DONE || req.user.role === "superadmin",
@@ -237,10 +237,10 @@ exports.save = async (req, res) => {
     const wasReturned = plan.statusid === STATUS_RETURNED;
     const isSuperadmin = req.user.role === "superadmin";
 
-    // ปิดงานแล้ว (ลงนามครบ 3 คน) ห้ามแก้ ยกเว้น superadmin
+    // ปิดงานแล้ว (อนุมัติครบ 2 คน) ห้ามแก้ ยกเว้น superadmin
     if (plan.statusid === STATUS_DONE && !isSuperadmin) {
       return res.status(403).json({
-        message: "ผลการตรวจนี้ลงนามครบและปิดงานแล้ว ต้องให้ผู้ดูแลระบบเป็นผู้แก้ไข",
+        message: "ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว ต้องให้ผู้ดูแลระบบเป็นผู้แก้ไข",
         code: "LOCKED_AFTER_DONE",
       });
     }
@@ -282,7 +282,7 @@ exports.save = async (req, res) => {
 
     // ความครบมี 2 ระดับตามที่ตกลงกับผู้ใช้งานจริง
     //   ครบพอให้ admin ส่ง = ตอบครบทุกอย่าง "ยกเว้น" คะแนน ตรอ. ที่ต้องรอ
-    //                        superadmin กรอกตอนลงนามคนที่ 3
+    //                        superadmin กรอกตอนอนุมัติ
     //   ครบพอปิดงาน        = ต้องมีคะแนน ตรอ. ด้วย (บังคับใน vehicleSignController)
     const pendingSections = result.sections.filter((x) => x.status !== "scored");
     const waitingTorOnly =
@@ -566,7 +566,7 @@ exports.save = async (req, res) => {
       // ── 4) เลื่อนสถานะเมื่อส่งผล ──
       // ยังไม่ถึงขั้นบันทึกผล -> เลื่อนขึ้นมาเป็น 3
       // ถูกตีกลับมา (7) -> ส่งใหม่แล้วกลับมาเป็น 3 เพื่อให้ลงนามรอบใหม่ได้
-      // ส่วนสถานะ 4-5 (ลงนามไปแล้วบางส่วน) ไม่แตะ ตามที่ตกลงว่าแก้ผลไม่ยุ่งกับสถานะ
+      // ส่วนสถานะ 4-5 (ลงนามแล้ว/อนุมัติไปบางส่วน) ไม่แตะ ตามที่ตกลงว่าแก้ผลไม่ยุ่งกับสถานะ
       if (submit && (plan.statusid < STATUS_SAVED || plan.statusid === STATUS_RETURNED)) {
         await plan.update({ statusid: STATUS_SAVED, update: new Date() }, { transaction: t });
       }
@@ -581,7 +581,7 @@ exports.save = async (req, res) => {
     return res.json({
       message: submit
         ? waitingTorOnly
-          ? "ส่งผลการตรวจเรียบร้อย (รอ กพน.-ห. ให้คะแนน ตรอ. ตอนลงนาม)"
+          ? "ส่งผลการตรวจเรียบร้อย (รอ กพน.-ห. ให้คะแนน ตรอ. ตอนอนุมัติ)"
           : "ส่งผลการตรวจเรียบร้อย"
         : "บันทึกฉบับร่างเรียบร้อย",
       submitted: submit,

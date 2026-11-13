@@ -294,7 +294,7 @@ export default {
                 this.planStatusId = res.data.statusid;
                 this.saveMessage = res.data.message;
 
-                // ส่งผลแล้วอยู่หน้าเดิมต่อ เพราะขั้นถัดไปคือกรอกรหัสพนักงานผู้ลงนาม 3 คน
+                // ส่งผลแล้วอยู่หน้าเดิมต่อ เพราะขั้นถัดไปคือกรอกรหัสพนักงานผู้ลงนาม
                 // (กดปุ่ม "กลับหน้าบันทึกข้อมูล" ด้านบนเองเมื่อต้องการออก)
                 if (submit) {
                     this.planStatusId = res.data.statusid;
@@ -433,7 +433,7 @@ export default {
     <div class="min-h-screen bg-mist text-left">
         <div v-if="!editable"
             class="bg-orange-100 border-b border-orange-300 text-orange-900 text-sm px-4 py-2 text-center">
-            ผลการตรวจนี้เริ่มลงนามแล้ว ดูได้แต่แก้ไขไม่ได้ (ต้องให้ผู้ดูแลระบบแก้)
+            ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว ดูได้แต่แก้ไขไม่ได้ (ต้องให้ผู้ดูแลระบบแก้)
         </div>
 
         <div class="container mx-auto p-4">
@@ -588,7 +588,7 @@ export default {
                                 </p>
 
                                 <!-- ผู้ตรวจส่งผลได้เลยโดยไม่ต้องกรอกช่องนี้
-                                     ผู้ดูแลระบบจะกรอกตอนลงนามคนที่ 3 ที่แผงการลงนาม -->
+                                     ผู้ดูแลระบบจะกรอกตอนอนุมัติที่หน้าลงนาม -->
                                 <div v-if="!canScoreTor"
                                     class="p-3 rounded bg-orange-50 border border-orange-200 text-sm text-orange-900">
                                     <b>{{ torManualScore === "" ? "รอ กพน.-ห. ให้คะแนน" : "คะแนนที่ กพน.-ห. ให้ไว้: " +

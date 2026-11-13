@@ -1,9 +1,9 @@
 // รวบรวมข้อมูลสำหรับรายงานผลตรวจสภาพ (ไฟล์ Excel)
 //
 // เอาเฉพาะรอบตรวจที่สถานะ 6 "เสร็จสิ้น" เท่านั้น
-// เหตุผล: ระหว่างที่ยังลงนามไม่ครบ admin แก้คะแนนได้ ถ้าออกรายงานตอนนั้น
+// เหตุผล: ระหว่างที่ยังอนุมัติไม่ครบ admin แก้คะแนนได้ ถ้าออกรายงานตอนนั้น
 // ไฟล์ที่ส่งให้ผู้บริหารวันนี้กับพรุ่งนี้จะคนละเลข ทั้งที่ชื่อรายงานเดียวกัน
-// ผลที่ยังไม่ลงนามครบ ยังไม่ใช่ผลทางการ
+// ผลที่ยังไม่อนุมัติครบ ยังไม่ใช่ผลทางการ
 const { sequelize } = require("../models");
 const { loadTemplate } = require("./templateService");
 const { scoreInspection } = require("./scoring");
@@ -118,7 +118,9 @@ async function buildReport({ year, orgid, verdict }) {
   const torManual = {};
   torRows.forEach((r) => { torManual[r.inspection_id] = r.score_received; });
 
-  // ── ผู้ลงนาม ──
+  // ── ผู้ลงนามและผู้อนุมัติ ──
+  // แบบใหม่ order 1 = ผู้ลงนาม, 2-3 = ผู้อนุมัติตามลำดับเวลา
+  // งานแบบเดิม 3 คน ใช้ order 1-3 ตามเดิม จึงลงคอลัมน์เดียวกันได้
   const [signerRows] = await sequelize.query(
     `SELECT s.inspection_id, s.order_approve, s.approve_date,
             COALESCE(s.inspector_name, u.name) AS name

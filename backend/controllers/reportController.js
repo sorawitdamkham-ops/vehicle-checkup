@@ -52,10 +52,11 @@ const SUMMARY_COLUMNS = [
   { header: "ผล", key: "verdict", width: 10 },
   { header: "จำนวนข้อบกพร่อง", key: "defectCount", width: 15, numFmt: INT_FORMAT },
   { header: "ข้อบกพร่องที่พบ", key: "defectText", width: 60 },
-  { header: "ผู้ตรวจสภาพยานพาหนะ", key: "signer1", width: 22 },
-  { header: "ผู้ตรวจสอบ (หน่วยงาน)", key: "signer2", width: 22 },
-  { header: "ผู้รับรองผล (กพน.-ห.)", key: "signer3", width: 22 },
-  { header: "วันที่ลงนามครบ", key: "signedAt", width: 14 },
+  // งานแบบเดิม 3 คน ใส่ชื่อตามลำดับ 1-3 ลงคอลัมน์เดียวกัน
+  { header: "ผู้ลงนาม", key: "signer1", width: 22 },
+  { header: "ผู้อนุมัติ 1", key: "signer2", width: 22 },
+  { header: "ผู้อนุมัติ 2", key: "signer3", width: 22 },
+  { header: "วันที่อนุมัติครบ", key: "signedAt", width: 14 },
 ];
 
 const DEFECT_COLUMNS = [
@@ -133,7 +134,7 @@ function buildWorkbook({ summary, defects }, meta) {
     ["ปีของแผนตรวจ", String(meta.year)],
     ["หน่วยงาน", meta.orgLabel],
     ["ผลการตรวจ", meta.verdictLabel],
-    ["เงื่อนไข", "เฉพาะรอบตรวจที่ลงนามครบและปิดงานแล้ว (สถานะเสร็จสิ้น)"],
+    ["เงื่อนไข", "เฉพาะรอบตรวจที่อนุมัติครบและปิดงานแล้ว (สถานะเสร็จสิ้น)"],
     ["จำนวนรายการ", `${summary.length} คัน`],
     ["จำนวนข้อบกพร่อง", `${defects.length} ข้อ`],
     ["ออกรายงานเมื่อ", meta.generatedAt],
@@ -171,7 +172,7 @@ exports.inspectionsExcel = async (req, res) => {
 
     if (!data.summary.length) {
       return res.status(404).json({
-        message: "ไม่พบผลการตรวจที่ตรงกับเงื่อนไข (นับเฉพาะรอบที่ลงนามครบแล้ว)",
+        message: "ไม่พบผลการตรวจที่ตรงกับเงื่อนไข (นับเฉพาะรอบที่อนุมัติครบแล้ว)",
         code: "EMPTY",
       });
     }

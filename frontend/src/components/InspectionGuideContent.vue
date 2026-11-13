@@ -235,7 +235,7 @@ export default {
                     <tr class="border-t border-line" :class="rowClass(torRequired === false)">
                         <td class="py-2 px-3">ไม่เกิน {{ torAgeText }}</td>
                         <td class="py-2 px-3">
-                            กพน.-ห. เป็นผู้ให้คะแนน 0-{{ torItem.total_score }} ตอนลงนามคนที่ 3
+                            กพน.-ห. เป็นผู้ให้คะแนน 0-{{ torItem.total_score }} ตอนอนุมัติ
                         </td>
                     </tr>
                 </tbody>
@@ -381,7 +381,7 @@ export default {
             </p>
 
             <p>
-                ถ้ารถคันนี้รอ กพน.-ห. ให้คะแนนข้อ 2 จะสรุปผลได้หลังจากกรอกคะแนนตอนลงนามคนที่ 3
+                ถ้ารถคันนี้รอ กพน.-ห. ให้คะแนนข้อ 2 จะสรุปผลได้หลังจากกรอกคะแนนตอนอนุมัติ
             </p>
             <p>การดัดแปลงรถและคำรับรองของผู้ตรวจไม่มีผลต่อคะแนน</p>
         </template>

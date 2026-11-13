@@ -1,4 +1,4 @@
-<!--หน้ารายงานหลังจาก "ผ่านการลงนาม" แล้ว-->
+<!--หน้ารายงาน แสดงเฉพาะงานที่อนุมัติครบและปิดงานแล้ว-->
 
 <script>
 import api from "@/services/api";
@@ -74,9 +74,10 @@ export default {
           const matchedSearch =
             plateNo.includes(searchQuery) || orgName.includes(searchQuery) || orgabbr.includes(searchQuery);
 
-            // แสดงเฉพาะรายการที่สถานะ "หน่วยงานลงนาม" และ "เสร็จสิ้น" เท่านั้น
+          // แสดงเฉพาะสถานะ 6 "เสร็จสิ้น" (อนุมัติครบ 2 คน) ให้ตรงกับไฟล์ Excel
+          // สถานะ 5 ตอนนี้คือ "อนุมัติแล้ว 1 คน" ยังไม่ใช่ผลทางการ
           return (
-            (Number(item.statusid) === 5 || Number(item.statusid) === 6) &&
+            Number(item.statusid) === 6 &&
             matchedSearch
           );
         })
@@ -291,7 +292,7 @@ export default {
             <h2 class="font-semibold text-lg text-navy">ออกรายงานผลตรวจสภาพ (Excel)</h2>
           </div>
           <p class="text-sm text-slate-500 mb-4">
-            นับเฉพาะรอบตรวจที่ลงนามครบและปิดงานแล้ว ปีที่ออกใช้ปีที่เลือกไว้ด้านบน
+            นับเฉพาะรอบตรวจที่อนุมัติครบและปิดงานแล้ว ปีที่ออกใช้ปีที่เลือกไว้ด้านบน
           </p>
 
           <!-- กล่องนี้พื้นเป็นสี mist แล้ว ช่องกรอกข้างในจึงเป็นพื้นขาว

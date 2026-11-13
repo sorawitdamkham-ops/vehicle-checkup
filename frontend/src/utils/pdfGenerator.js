@@ -10,6 +10,7 @@
 import { PDFDocument, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import api from "@/services/api";
+import { displayRows } from "@/utils/signerRoles";
 import defaultImage from "@/assets/no_image.jpg";
 import {
   FORM_FILE,
@@ -223,7 +224,8 @@ async function fetchReportData(inspectionId) {
 
   return {
     detail: detailRes.data,
-    signers: signRes.data.signers || [],
+    // แบบใหม่เติมช่อง "รออนุมัติ" ให้ครบ 2 คน งานแบบเดิมได้รายชื่อ 3 คนตามเดิม
+    signers: displayRows({ ...signRes.data, signers: signRes.data.signers || [] }),
     slots: fileRes.data.slots || [],
     modifyPhotos: uploaded(modifyPhotoRes),
     modifyDocs: uploaded(modifyDocRes),
@@ -448,15 +450,20 @@ function drawFirstPage(page, font, data, issues) {
   signers.slice(0, G.ys.length).forEach((signer, i) => {
     const y = G.ys[i];
     center(safe(signer.name), G.name.x1, G.name.x2, y, G.size, lift);
-    // ลงนามทางอิเล็กทรอนิกส์ จึงลงวันที่แทนลายเซ็น
-    center(
-      signer.signed ? `ลงนาม ${thaiDate(signer.approve_date)}` : "รอลงนาม",
-      G.sign.x1, G.sign.x2, y, G.signSize, lift,
-    );
+    center(signStatusText(signer), G.sign.x1, G.sign.x2, y, G.signSize, lift);
     // ช่องนี้แคบ ใช้ตัวย่อฝ่าย ถ้าไม่มีก็ใช้ชื่อเต็มแล้วให้ clipText ตัดเอง
     center(safe(signer.orgabbr || signer.orgname), G.org.x1, G.org.x2, y, G.size, lift);
     center(safe(signer.tel), G.tel.x1, G.tel.x2, y, G.size, lift);
   });
+}
+
+// คำในช่องลายมือชื่อ ลงนามทางอิเล็กทรอนิกส์จึงลงวันที่แทนลายเซ็น
+//   งานแบบเดิม (3 คน) ทุกแถวเป็น "ลงนาม"
+//   แบบใหม่ แถวผู้อนุมัติเป็น "อนุมัติ" ช่องที่ยังไม่มีใครอนุมัติเป็น "รออนุมัติ"
+function signStatusText(signer) {
+  const isApprover = signer.role === "approve";
+  if (signer.placeholder || !signer.signed) return isApprover ? "รออนุมัติ" : "รอลงนาม";
+  return `${isApprover ? "อนุมัติ" : "ลงนาม"} ${thaiDate(signer.approve_date)}`;
 }
 
 function startAttachmentPage(pdfDoc, font, title, subtitle) {

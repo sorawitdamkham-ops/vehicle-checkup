@@ -67,7 +67,7 @@ function parseId(value) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-// แก้ไขไฟล์แนบได้ตามกฎเดียวกับการแก้ผลตรวจ: แก้ได้จนกว่าคนที่ 3 จะปิดงาน
+// แก้ไขไฟล์แนบได้ตามกฎเดียวกับการแก้ผลตรวจ: แก้ได้จนกว่าจะอนุมัติครบและปิดงาน
 // หลังปิดงานเหลือเฉพาะผู้ดูแลระบบ
 async function loadEditableContext(inspectionId, user) {
   const inspection = await ChkInspection.findByPk(inspectionId);

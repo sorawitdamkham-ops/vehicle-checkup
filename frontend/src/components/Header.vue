@@ -7,7 +7,7 @@ export default {
     return {
       isMobileMenuOpen: false,
       isProfileMenuOpen: false,
-      // จำนวนงานที่รอเราลงนาม แสดงเป็นตัวเลขข้างเมนู "ลงนาม"
+      // จำนวนงานที่รอเราลงนามหรืออนุมัติ แสดงเป็นตัวเลขข้างเมนู "ลงนาม"
       signCount: 0,
     };
   },
@@ -83,7 +83,9 @@ export default {
 
       try {
         const res = await api.get("/vehicle-inspection/pending-signatures");
-        this.signCount = res.data.counts.my_turn;
+        // to_approve มีเฉพาะ superadmin (งานที่ลงนามแล้ว รอเราอนุมัติ)
+        const { my_turn = 0, to_approve = 0 } = res.data.counts || {};
+        this.signCount = my_turn + to_approve;
       } catch {
         // ไม่ให้ตัวเลขแจ้งเตือนทำให้ทั้งหน้าพัง
         this.signCount = 0;
