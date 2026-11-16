@@ -155,10 +155,13 @@
                       </svg>
                     </button>
 
-                    <button v-if="item.inspections?.[0]?.inspection_id" type="button" title="ออกใบรายงานผล (PDF)"
-                      class="text-navy hover:text-gold transition-colors"
+                    <button v-if="item.inspections?.[0]?.inspection_id" type="button"
+                      :title="pdfBusyId === item.inspections[0].inspection_id ? 'กำลังดำเนินการ...' : 'ออกใบรายงานผล (PDF)'"
+                      :disabled="pdfBusyId !== null" :aria-busy="pdfBusyId === item.inspections[0].inspection_id"
+                      class="text-navy hover:text-gold disabled:cursor-wait transition-colors"
                       @click="handleGeneratePdf(item.inspections[0].inspection_id)">
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                      <BusySpinner v-if="pdfBusyId === item.inspections[0].inspection_id" size="size-6" />
+                      <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
                         stroke="currentColor" class="size-6">
                         <path stroke-linecap="round" stroke-linejoin="round"
                           d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
@@ -214,9 +217,11 @@ import api from "@/services/api";
 import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
 import { statusColor } from "@/utils/statusPalette";
+import BusySpinner from "@/components/BusySpinner.vue";
 
 export default {
   name: "SaveData",
+  components: { BusySpinner },
 
   // กำหนดตัวแปรของข้อมูลให้ computed จำไว้
   data() {
@@ -230,6 +235,9 @@ export default {
       years: [],
       forms: [],
       loading: true,
+      // รอบตรวจที่กำลังสร้าง PDF อยู่ (null = ไม่มี) ระหว่างนี้ปุ่ม PDF ทุกแถวกดไม่ได้
+      // ไม่งั้นคนที่รอไม่ไหวกดซ้ำ จะได้แท็บ PDF หลายแท็บ
+      pdfBusyId: null,
     };
   },
 
@@ -426,6 +434,17 @@ export default {
         cancelButtonText: "ยกเลิก",
       }).then(async (result) => {
         if (result.isConfirmed) {
+          // ยิงหลังบ้านต่อกันหลายครั้ง ใช้เวลาสักพัก จึงเปิดหน้าต่างรอทับทั้งหน้า
+          // กดปิดไม่ได้ ผู้ใช้จึงกด "เริ่มตรวจ" ซ้ำระหว่างรอไม่ได้ (กดซ้ำ = สร้างรอบตรวจซ้ำ)
+          // หน้าต่างสำเร็จหรือผิดพลาดด้านล่างจะขึ้นแทนที่หน้าต่างนี้เอง
+          Swal.fire({
+            title: "กำลังดำเนินการ...",
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false,
+            didOpen: () => Swal.showLoading(),
+          });
+
           try {
             const inspection_id = await this.inspectionCreate(plan_id);
 
@@ -530,7 +549,9 @@ export default {
         Swal.fire("ไม่พบข้อมูล", "รอบการตรวจนี้ยังไม่มีข้อมูลสำหรับออกรายงาน", "warning");
         return;
       }
+      if (this.pdfBusyId !== null) return;
 
+      this.pdfBusyId = inspection_id;
       try {
         const { previewed } = await generatePdf(inspection_id);
         // ปกติจะเปิดพรีวิวในแท็บใหม่ ถ้าเบราว์เซอร์บล็อกป๊อปอัปจะกลายเป็นโหลดลงเครื่อง
@@ -546,6 +567,8 @@ export default {
       } catch (error) {
         console.error("Error generating PDF:", error);
         Swal.fire("ออกรายงานไม่สำเร็จ", error.message || "เกิดข้อผิดพลาดในการสร้าง PDF", "error");
+      } finally {
+        this.pdfBusyId = null;
       }
     },
   },

@@ -3,11 +3,10 @@
   ชื่อช่องตายตัวตามประเภทรถ (มาจาก backend/services/photoSlots.js ผ่าน getOne)
   ผู้ตรวจไม่ต้องตั้งชื่อรูปเอง จะได้เป็นมาตรฐานเดียวกันทุกคัน
 
-  ตอนส่งผล ทุกช่องต้องมีรูป หรือมีเหตุผลว่าทำไมถ่ายไม่ได้
-  และทั้งรอบต้องมีรูปอย่างน้อย 1 รูป (ด่านตรวจอยู่ที่ backend)
+  ตอนส่งผล ช่องบังคับ (required) ต้องมีรูปจริงเท่านั้น ระบุเหตุผลแทนไม่ได้
+  ช่องไม่บังคับเว้นว่างได้ (ด่านตรวจอยู่ที่ backend)
 
-  รูปอัปโหลดทันทีที่เลือก ส่วนเหตุผลเป็นข้อมูลในฟอร์ม
-  บันทึกพร้อมปุ่มบันทึกฉบับร่างหรือส่งผล หน้าแม่จึงถือค่าไว้ผ่าน v-model
+  รูปอัปโหลดทันทีที่เลือก ไม่ต้องรอปุ่มบันทึก
 
   รอบตรวจเดิมที่ผู้ตรวจตั้งชื่อรูปเองไว้ ยังแสดงชื่อเดิมกำกับ
 -->
@@ -19,12 +18,9 @@ export default {
     name: "InspectionPhotos",
     props: {
         inspectionId: { type: [String, Number], required: true },
-        // [{ index, name, hint }] ตามประเภทรถ
+        // [{ index, name, hint, required }] ตามประเภทรถ
         slotDefs: { type: Array, default: () => [] },
-        // เหตุผลที่ถ่ายไม่ได้ รายช่อง { 6: "..." }
-        modelValue: { type: Object, default: () => ({}) },
     },
-    emits: ["update:modelValue"],
     data() {
         return {
             slots: [],
@@ -39,17 +35,22 @@ export default {
             return this.slots.map((slot) => {
                 const def = this.slotDefs.find((d) => d.index === slot.file_index) || {};
                 const oldTitle = slot.file_title && slot.file_title !== def.name ? slot.file_title : "";
-                return { slot, name: def.name || `รูปที่ ${slot.file_index}`, hint: def.hint || "", oldTitle };
+                return {
+                    slot,
+                    name: def.name || `รูปที่ ${slot.file_index}`,
+                    hint: def.hint || "",
+                    // ยังโหลดชื่อช่องไม่มา ถือว่าบังคับไว้ก่อน ด่านจริงอยู่ที่ backend
+                    required: def.required !== false,
+                    oldTitle,
+                };
             });
         },
         filledCount() {
             return this.slots.filter((s) => s.file_path).length;
         },
-        reasonCount() {
-            return this.slots.filter((s) => !s.file_path && this.reasonOf(s.file_index)).length;
-        },
+        // นับเฉพาะช่องบังคับที่ยังไม่มีรูป ช่องไม่บังคับเว้นได้
         missingCount() {
-            return this.slots.length - this.filledCount - this.reasonCount;
+            return this.rows.filter((r) => r.required && !r.slot.file_path).length;
         },
     },
     created() {
@@ -70,14 +71,6 @@ export default {
         // รูปถูกเสิร์ฟที่ <api base>/uploads/<ชื่อไฟล์>
         imageUrl(filePath) {
             return `${process.env.VUE_APP_API_BASE_URL}/${filePath}`;
-        },
-
-        reasonOf(index) {
-            return String(this.modelValue[index] || "").trim();
-        },
-
-        setReason(index, value) {
-            this.$emit("update:modelValue", { ...this.modelValue, [index]: value });
         },
 
         pickFile(index) {
@@ -148,11 +141,11 @@ export default {
             </h2>
             <span class="text-sm text-gray-500">
                 แนบแล้ว {{ filledCount }}/{{ slots.length }} รูป
-                <template v-if="reasonCount"> · ระบุเหตุผล {{ reasonCount }} ช่อง</template>
             </span>
         </div>
         <p class="mb-3 text-xs text-gray-500">
-            ทุกช่องต้องมีรูป หรือระบุเหตุผลว่าทำไมถ่ายไม่ได้ และต้องมีรูปอย่างน้อย 1 รูป
+            ช่องที่มี <span class="text-red-600">*</span> ต้องแนบรูปให้ครบก่อนส่งผลการตรวจ
+            ช่องที่เขียนว่า "ไม่บังคับ" เว้นว่างได้ถ้ารถไม่มีส่วนนั้น
         </p>
 
         <p v-if="error" class="mb-3 p-2 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
@@ -166,7 +159,12 @@ export default {
              6 ช่องจึงเรียงเป็น 2 คอลัมน์ 3 แถว -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div v-for="row in rows" :key="row.slot.file_index" class="border rounded p-3">
-                <p class="text-sm font-semibold text-navy">{{ row.slot.file_index }}. {{ row.name }}</p>
+                <p class="text-sm font-semibold text-navy">
+                    {{ row.slot.file_index }}. {{ row.name }}
+                    <span v-if="row.required" class="text-red-600">*</span>
+                    <span v-else
+                        class="ml-1 align-middle text-xs font-normal px-1.5 rounded bg-mist text-navy border border-line">ไม่บังคับ</span>
+                </p>
                 <p v-if="row.hint" class="text-xs text-gray-500 mb-2">{{ row.hint }}</p>
                 <p v-if="row.oldTitle" class="text-xs text-gray-500 mb-2">ชื่อรูปเดิม: {{ row.oldTitle }}</p>
 
@@ -199,27 +197,16 @@ export default {
                         ลบ
                     </button>
                 </div>
-
-                <!-- ไม่มีรูป ต้องบอกเหตุผล ซ่อนเมื่อมีรูปแล้ว เพราะใบรายงานแสดงรูปแทนเสมอ -->
-                <div v-if="!row.slot.file_path" class="mt-2">
-                    <label class="block text-xs text-gray-600 mb-1">
-                        ถ้าถ่ายรูปนี้ไม่ได้ ระบุเหตุผล <span class="text-red-600">*</span>
-                    </label>
-                    <textarea :value="modelValue[row.slot.file_index] || ''" :disabled="!editable"
-                        @input="setReason(row.slot.file_index, $event.target.value)" rows="2" maxlength="200"
-                        placeholder="เช่น หมายเลขคัสซีถูกบังด้วยแผ่นกันกระแทก"
-                        class="bg-mist border border-line text-navy rounded-lg px-2 py-1 w-full text-sm disabled:bg-gray-100 focus:outline-none focus:bg-white focus:border-navy"></textarea>
-                </div>
             </div>
         </div>
 
         <p v-if="missingCount && editable" class="mt-3 text-sm text-orange-700">
-            ยังขาดอีก {{ missingCount }} ช่อง (ไม่มีทั้งรูปและเหตุผล)
+            ยังขาดรูปบังคับอีก {{ missingCount }} ช่อง
         </p>
 
         <p class="mt-3 text-xs text-gray-500">
             รองรับไฟล์ JPG, PNG, WEBP, HEIC ขนาดไม่เกิน 10 MB ต่อรูป ·
-            เหตุผลจะถูกบันทึกเมื่อกดบันทึกฉบับร่างหรือส่งผลการตรวจ
+            รูปจะบันทึกทันทีที่อัปโหลด
         </p>
     </section>
 </template>

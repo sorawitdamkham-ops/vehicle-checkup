@@ -4,9 +4,11 @@
 import api from "@/services/api";
 import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
+import BusySpinner from "@/components/BusySpinner.vue";
 
 export default {
   name: "Report",
+  components: { BusySpinner },
 
   // กำหนดตัวแปรข้อมูลที่จะใช้ให้ computed จำไว้
   data() {
@@ -15,6 +17,9 @@ export default {
       searchVehicles: "",
       years: [],
       loading: true,
+      // รอบตรวจที่กำลังสร้าง PDF อยู่ (null = ไม่มี) ระหว่างนี้ปุ่ม PDF ทุกแถวกดไม่ได้
+      // ไม่งั้นคนที่รอไม่ไหวกดซ้ำ จะได้แท็บ PDF หลายแท็บ
+      pdfBusyId: null,
 
       // ส่วนออกรายงาน Excel (ปีใช้ตัวเลือกปีด้านบนร่วมกัน ไม่ทำซ้ำอีกช่อง)
       orgs: [],
@@ -247,6 +252,9 @@ export default {
 
     // ฟังก์ชันเพื่อเรียกใช้ helper ในการสร้างแบบฟอร์ม pdf
     async handleGeneratePdf(inspectionId) {
+      if (this.pdfBusyId !== null) return;
+
+      this.pdfBusyId = inspectionId;
       try {
         const { previewed } = await generatePdf(inspectionId);
         // เบราว์เซอร์บล็อกป๊อปอัป -> โค้ดจะถอยไปโหลดลงเครื่อง ต้องบอกให้รู้
@@ -259,6 +267,8 @@ export default {
       } catch (error) {
         console.error("Error generating PDF:", error);
         alert(error.message || "เกิดข้อผิดพลาดในการสร้าง PDF");
+      } finally {
+        this.pdfBusyId = null;
       }
     },
   },
@@ -415,11 +425,18 @@ export default {
                   <button
                     v-if="canGeneratePdf(item)"
                     type="button"
-                    title="ออกใบรายงานผล (PDF)"
-                    class="text-navy hover:text-gold transition-colors"
+                    :title="pdfBusyId === item.inspections[0].inspection_id ? 'กำลังดำเนินการ...' : 'ออกใบรายงานผล (PDF)'"
+                    :disabled="pdfBusyId !== null"
+                    :aria-busy="pdfBusyId === item.inspections[0].inspection_id"
+                    class="text-navy hover:text-gold disabled:cursor-wait transition-colors"
                     @click="handleGeneratePdf(item.inspections[0].inspection_id)"
                   >
+                    <BusySpinner
+                      v-if="pdfBusyId === item.inspections[0].inspection_id"
+                      size="size-6 mx-auto"
+                    />
                     <svg
+                      v-else
                       xmlns="http://www.w3.org/2000/svg"
                       fill="none"
                       viewBox="0 0 24 24"

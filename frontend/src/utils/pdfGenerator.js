@@ -511,7 +511,7 @@ async function drawPhotoCell(page, font, cell, filePath, loadImage) {
     color: BLACK,
   });
 
-  // ข้อความกลางกรอบ ตัดบรรทัดได้ เพราะเหตุผลที่ถ่ายไม่ได้ยาวได้ถึง 200 ตัวอักษร
+  // ข้อความกลางกรอบเมื่อไม่มีรูป ตัดบรรทัดได้ เผื่อผู้เรียกส่งข้อความยาวมา
   const note = (message) => {
     const lineHeight = A.text.body + 3;
     const rows = wrapLines(font, message, A.text.body, Array(6).fill({ x: 0 }), width - 16);
@@ -658,13 +658,12 @@ async function drawPhotoPage(pdfDoc, font, data, subtitle, loadImage) {
   const cellH = (A.contentTopY - A.bottomY - gap * (rows - 1)) / rows;
 
   // ชื่อช่องตายตัวตามประเภทรถ รอบตรวจเดิมที่ผู้ตรวจตั้งชื่อไว้เองยังใช้ชื่อเดิม
+  // ช่องบังคับต้องมีรูปก่อนส่งผล ช่องว่างจึงมีแค่ช่องไม่บังคับ (เช่น รถไม่มีกระบะ)
   const slotDefs = data.detail.photo_slots || [];
-  const reasons = data.detail.inspection?.photo_missing_reasons || {};
 
   for (let i = 0; i < cols * rows; i += 1) {
     const slot = data.slots[i] || {};
     const def = slotDefs[i] || {};
-    const reason = reasons[i + 1];
     const col = i % cols;
     const row = Math.floor(i / cols);
 
@@ -678,7 +677,6 @@ async function drawPhotoPage(pdfDoc, font, data, subtitle, loadImage) {
         boxHeight: cellH - captionHeight,
         captionHeight,
         caption: `${i + 1}. ${slot.file_title || def.name || "ไม่ระบุชื่อภาพ"}`,
-        emptyText: reason ? `ถ่ายไม่ได้: ${reason}` : "ไม่มีภาพ",
       },
       slot.file_path,
       loadImage,

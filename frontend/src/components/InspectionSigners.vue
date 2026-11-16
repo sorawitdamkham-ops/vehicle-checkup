@@ -4,9 +4,11 @@
 <script>
 import api from "@/services/api";
 import { SIGNER_LABEL, roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
+import BusySpinner from "@/components/BusySpinner.vue";
 
 export default {
     name: "InspectionSigners",
+    components: { BusySpinner },
     props: {
         inspectionId: { type: [String, Number], required: true },
         // ใช้เติมรหัสของคนที่กำลังกรอกไว้ล่วงหน้า
@@ -131,9 +133,11 @@ export default {
                 ตรวจรหัสให้ถูกก่อนบันทึก เพราะบันทึกแล้วเปลี่ยนไม่ได้
             </p>
 
-            <button type="button" :disabled="loading" @click="assign"
-                class="mt-3 w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
-                บันทึกผู้ลงนาม
+            <!-- บันทึกแล้วหลังบ้านส่งอีเมลถึงผู้ลงนาม ใช้เวลาราว 2 วินาที -->
+            <button type="button" :disabled="loading" :aria-busy="loading" @click="assign"
+                class="mt-3 w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
+                <BusySpinner v-if="loading" />
+                {{ loading ? "กำลังดำเนินการ..." : "บันทึกผู้ลงนาม" }}
             </button>
         </div>
 

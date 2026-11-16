@@ -5,10 +5,11 @@ import Swal from "sweetalert2";
 import api from "@/services/api";
 import InspectionGuide from "@/components/InspectionGuide.vue";
 import { roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
+import BusySpinner from "@/components/BusySpinner.vue";
 
 export default {
     name: "VehicleSign",
-    components: { InspectionGuide },
+    components: { InspectionGuide, BusySpinner },
     data() {
         return {
             inspectionId: "",
@@ -19,6 +20,9 @@ export default {
             showReturn: false,
             loading: true,
             saving: false,
+            // ปุ่มที่กำลังรอหลังบ้าน (sign | approve | return) ทุกขั้นตอนส่งอีเมล ใช้เวลาราว 2 วินาที
+            // ไอคอนหมุนขึ้นเฉพาะปุ่มที่กด ส่วนปุ่มอื่นกดไม่ได้ด้วย saving
+            busyAction: null,
             error: "",
             message: "",
             guideTopic: null, // คู่มือที่เปิดอยู่: age, tor, checklist, summary หรือ null
@@ -271,6 +275,7 @@ export default {
             if (!confirm.isConfirmed) return;
 
             this.saving = true;
+            this.busyAction = url;
             this.message = "";
             this.error = "";
             try {
@@ -286,11 +291,13 @@ export default {
                 await this.load();
             } finally {
                 this.saving = false;
+                this.busyAction = null;
             }
         },
 
         async sendBack() {
             this.saving = true;
+            this.busyAction = "return";
             this.message = "";
             this.error = "";
             try {
@@ -305,6 +312,7 @@ export default {
                 this.error = e.response?.data?.message || "ตีกลับไม่สำเร็จ";
             } finally {
                 this.saving = false;
+                this.busyAction = null;
             }
         },
 
@@ -506,9 +514,10 @@ export default {
                     <div v-if="signInfo.my_action === 'sign'" class="mt-4 pt-3 border-t border-line max-w-md mx-auto">
                         <!-- ปุ่มทอง เป็นสีเดียวกับปุ่มในหน้ารายการ จะได้รู้ว่าเป็นงานเดียวกัน
                              และไม่ชนกับสีเขียวที่ใช้บอกว่า "ลงนามแล้ว" ในตารางด้านบน -->
-                        <button type="button" :disabled="saving" @click="sign"
-                            class="w-full bg-gold hover:bg-gold-deep disabled:opacity-50 text-navy rounded-lg px-4 py-2 font-semibold transition-colors">
-                            ลงนาม
+                        <button type="button" :disabled="saving" :aria-busy="busyAction === 'sign'" @click="sign"
+                            class="w-full inline-flex items-center justify-center gap-2 bg-gold hover:bg-gold-deep disabled:opacity-50 text-navy rounded-lg px-4 py-2 font-semibold transition-colors">
+                            <BusySpinner v-if="busyAction === 'sign'" />
+                            {{ busyAction === "sign" ? "กำลังดำเนินการ..." : "ลงนาม" }}
                         </button>
                     </div>
 
@@ -525,9 +534,10 @@ export default {
                                 placeholder="0 - 20" />
                         </label>
 
-                        <button type="button" :disabled="saving" @click="approve"
-                            class="w-full bg-gold hover:bg-gold-deep disabled:opacity-50 text-navy rounded-lg px-4 py-2 font-semibold transition-colors">
-                            {{ isFinalApproval ? "อนุมัติปิดงาน" : "อนุมัติ" }}
+                        <button type="button" :disabled="saving" :aria-busy="busyAction === 'approve'" @click="approve"
+                            class="w-full inline-flex items-center justify-center gap-2 bg-gold hover:bg-gold-deep disabled:opacity-50 text-navy rounded-lg px-4 py-2 font-semibold transition-colors">
+                            <BusySpinner v-if="busyAction === 'approve'" />
+                            {{ busyAction === "approve" ? "กำลังดำเนินการ..." : isFinalApproval ? "อนุมัติปิดงาน" : "อนุมัติ" }}
                         </button>
                     </div>
 
@@ -547,9 +557,10 @@ export default {
                             <textarea v-model="returnReason" rows="2"
                                 class="w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 text-sm focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15"
                                 placeholder="เหตุผลที่ตีกลับ (จำเป็น)"></textarea>
-                            <button type="button" :disabled="saving" @click="sendBack"
-                                class="w-full bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
-                                ยืนยันการตีกลับ
+                            <button type="button" :disabled="saving" :aria-busy="busyAction === 'return'" @click="sendBack"
+                                class="w-full inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
+                                <BusySpinner v-if="busyAction === 'return'" />
+                                {{ busyAction === "return" ? "กำลังดำเนินการ..." : "ยืนยันการตีกลับ" }}
                             </button>
                         </div>
                     </div>

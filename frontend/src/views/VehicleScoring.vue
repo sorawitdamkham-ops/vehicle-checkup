@@ -5,6 +5,7 @@ import InspectionSigners from "@/components/InspectionSigners.vue";
 import InspectionPhotos from "@/components/InspectionPhotos.vue";
 import InspectionAttachments from "@/components/InspectionAttachments.vue";
 import InspectionGuide from "@/components/InspectionGuide.vue";
+import BusySpinner from "@/components/BusySpinner.vue";
 
 function todayYmd() {
     const d = new Date();
@@ -14,7 +15,7 @@ function todayYmd() {
 
 export default {
     name: "VehicleScoring",
-    components: { InspectionSigners, InspectionPhotos, InspectionAttachments, InspectionGuide },
+    components: { InspectionSigners, InspectionPhotos, InspectionAttachments, InspectionGuide, BusySpinner },
     data() {
         return {
             selectedVehicle: null, // มาจากรอบตรวจที่เปิดอยู่
@@ -37,6 +38,9 @@ export default {
             signersKey: 0,
             editable: true,
             saving: false,
+            // ปุ่มที่กำลังรอ (draft | submit) ไอคอนหมุนขึ้นเฉพาะปุ่มที่กด
+            // ส่งผลใหม่หลังถูกตีกลับ หลังบ้านจะส่งอีเมลถึงผู้ลงนาม ใช้เวลาราว 2 วินาที
+            savingMode: null,
             saveMessage: "",
             submitIssues: [],
             // การดัดแปลงรถ ไม่มีผลต่อคะแนน จึงไม่อยู่ใน buildPayload() ที่ใช้คำนวณ
@@ -44,10 +48,8 @@ export default {
             isModified: null,
             modifyNote: "",
             modifyPhotoCount: 0,
-            // ชื่อ 6 ช่องของรูปประกอบการตรวจ มาจากเซิร์ฟเวอร์ตามประเภทรถ
+            // ชื่อและช่องบังคับของรูปประกอบการตรวจ 6 ช่อง มาจากเซิร์ฟเวอร์ตามประเภทรถ
             photoSlots: [],
-            // เหตุผลที่ถ่ายไม่ได้ รายช่อง { 6: "..." } บันทึกพร้อมปุ่มบันทึกผล
-            photoMissingReasons: {},
             // เพดานหมายเหตุมาจากเซิร์ฟเวอร์ ซึ่งเป็นผู้บังคับจริงตอนบันทึก
             remarkMax: 0,
             remarkTotalMax: 0,
@@ -242,7 +244,6 @@ export default {
                 this.isModified = ins.is_modified === null ? null : Number(ins.is_modified);
                 this.modifyNote = ins.modify_note || "";
                 this.photoSlots = data.photo_slots || [];
-                this.photoMissingReasons = { ...(ins.photo_missing_reasons || {}) };
 
                 // ข้อความคำรับรองมาจากเซิร์ฟเวอร์ ไม่เขียนไว้ที่หน้าเว็บ
                 // เพื่อให้ข้อความที่ผู้ใช้เห็นเป็นข้อความเดียวกับที่จะถูกบันทึกเป็นหลักฐาน
@@ -272,6 +273,7 @@ export default {
             if (!this.editable) return;
 
             this.saving = true;
+            this.savingMode = submit ? "submit" : "draft";
             this.saveMessage = "";
             this.submitIssues = [];
 
@@ -286,7 +288,6 @@ export default {
                     is_modified: this.isModified,
                     modify_note: this.modifyNote,
                     certified: this.certified,
-                    photo_missing_reasons: this.photoMissingReasons,
                     submit,
                 });
 
@@ -309,6 +310,7 @@ export default {
                 this.error = data.message || "บันทึกผลการตรวจไม่สำเร็จ";
             } finally {
                 this.saving = false;
+                this.savingMode = null;
             }
         },
 
@@ -768,8 +770,7 @@ export default {
                 <!-- ภาพถ่ายประกอบการตรวจ อยู่ในคอลัมน์ซ้ายเช่นกัน
                      กริดรูปจึงลดเหลือ 2 คอลัมน์ให้พอดีความกว้างที่แคบลง -->
                 <InspectionPhotos :key="`photos-${signersKey}`" class="block mt-4"
-                    :inspection-id="planInspectionId" :slot-defs="photoSlots"
-                    v-model="photoMissingReasons" />
+                    :inspection-id="planInspectionId" :slot-defs="photoSlots" />
 
                 <section class="bg-white rounded-lg shadow p-4 mt-4">
                     <InspectionAttachments :key="`dp-${signersKey}`" :inspection-id="planInspectionId"
@@ -857,14 +858,18 @@ export default {
                                     · ส่งผลใหม่ต้องติ๊กรับรองอีกครั้ง
                                 </p>
 
-                                <button type="button" :disabled="saving" @click="saveInspection(false)"
-                                    class="w-full bg-white border border-line text-navy hover:bg-mist disabled:opacity-50 rounded-lg px-4 py-2 text-sm font-medium transition-colors">
-                                    บันทึกฉบับร่าง
+                                <button type="button" :disabled="saving" :aria-busy="savingMode === 'draft'"
+                                    @click="saveInspection(false)"
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-white border border-line text-navy hover:bg-mist disabled:opacity-50 rounded-lg px-4 py-2 text-sm font-medium transition-colors">
+                                    <BusySpinner v-if="savingMode === 'draft'" />
+                                    {{ savingMode === "draft" ? "กำลังดำเนินการ..." : "บันทึกฉบับร่าง" }}
                                 </button>
 
-                                <button type="button" :disabled="saving" @click="saveInspection(true)"
-                                    class="w-full bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
-                                    ส่งผลการตรวจ
+                                <button type="button" :disabled="saving" :aria-busy="savingMode === 'submit'"
+                                    @click="saveInspection(true)"
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
+                                    <BusySpinner v-if="savingMode === 'submit'" />
+                                    {{ savingMode === "submit" ? "กำลังดำเนินการ..." : "ส่งผลการตรวจ" }}
                                 </button>
 
                                

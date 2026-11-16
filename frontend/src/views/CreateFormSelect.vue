@@ -1,8 +1,10 @@
 <script>
 import api from "@/services/api";
+import BusySpinner from "@/components/BusySpinner.vue";
 
 export default {
   name: "CreateFormSelect",
+  components: { BusySpinner },
 
   data() {
     return {
@@ -12,6 +14,8 @@ export default {
       currentThaiYear: new Date().getFullYear() + 543,
       currentPage: 1,
       pageSize: 25,
+      // กำลังสร้างแผน เลือกรถหลายคันจะใช้เวลาสักพัก ระหว่างนี้ปุ่มกดซ้ำไม่ได้
+      submitting: false,
     };
   },
 
@@ -43,11 +47,13 @@ export default {
           const plateNo = v.plate_no?.toLowerCase() || "";
           const brand = v.brand?.toLowerCase() || "";
           const model = v.model?.toLowerCase() || "";
+          const assetNo = v.asset_no?.toLowerCase() || "";
 
           return (
             plateNo.includes(keyword) ||
             brand.includes(keyword) ||
-            model.includes(keyword)
+            model.includes(keyword) ||
+            assetNo.includes(keyword)
           );
         })
         .sort((a, b) => a.vehicle_id - b.vehicle_id);
@@ -159,7 +165,10 @@ export default {
         alert("กรุณาเลือกยานพาหนะอย่างน้อย 1 รายการ");
         return;
       }
+      // กด Enter ในช่องค้นหาก็ส่งฟอร์มได้ จึงกันซ้ำที่นี่ด้วย ไม่ใช่แค่ปิดปุ่ม
+      if (this.submitting) return;
 
+      this.submitting = true;
       try {
         const response = await api.post("/plan/addplan", {
           vehicleIds: this.selectedVehicles,
@@ -184,6 +193,8 @@ export default {
         }
 
         alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล");
+      } finally {
+        this.submitting = false;
       }
     },
   },
@@ -281,10 +292,10 @@ export default {
                       </label>
                     </th>
                     <th class="w-2/12 text-center py-2">ทะเบียน</th>
+                    <th class="w-2/12 text-center py-2">หมายเลข กฟผ.</th>
                     <th class="w-2/12 text-center py-2">ยี่ห้อ</th>
-                    <th class="w-2/12 text-center py-2">รุ่น</th>
                     <th class="w-2/12 text-center py-2">หน่วยงาน</th>
-                    <th class="w-1/12 text-center py-2">อายุ (ปี)</th>
+                    <th class="w-2/12 text-center py-2">อายุ (ปี)</th>
                     <th class="w-2/12 text-center py-2">ตรวจปีล่าสุด</th>
                   </tr>
                 </thead>
@@ -310,8 +321,8 @@ export default {
                     </td>
 
                     <td class="text-center py-2">{{ vehicle.plate_no }}</td>
+                    <td class="text-center py-2">{{ vehicle.asset_no }}</td>
                     <td class="text-center py-2">{{ vehicle.brand || "-" }}</td>
-                    <td class="text-center py-2">{{ vehicle.model || "-" }}</td>
                     <td class="text-center py-2">
                       {{ vehicle.organization?.abbr || vehicle.organization?.name }}
                     </td>
@@ -356,9 +367,12 @@ export default {
             <button
               v-if="paginatedVehicles.length !== 0"
               type="submit"
-              class="inline-block bg-navy hover:bg-navy-deep text-white font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors mt-4"
+              :disabled="submitting"
+              :aria-busy="submitting"
+              class="inline-flex items-center justify-center gap-2 bg-navy hover:bg-navy-deep disabled:opacity-50 text-white font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors mt-4"
             >
-              สร้างแผนการตรวจ
+              <BusySpinner v-if="submitting" />
+              {{ submitting ? "กำลังดำเนินการ..." : "สร้างแผนการตรวจ" }}
             </button>
           </form>
           </div>

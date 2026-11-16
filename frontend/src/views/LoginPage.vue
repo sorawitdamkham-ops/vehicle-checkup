@@ -1,9 +1,11 @@
 <script>
 import api from "@/services/api";
 import store from "@/store";
+import BusySpinner from "@/components/BusySpinner.vue";
 
 export default {
   name: "LoginPage",
+  components: { BusySpinner },
 
   data() {
     return {
@@ -26,6 +28,9 @@ export default {
       fpError: "",
       fpInfo: "",
       fpLoading: false,
+      // กำลังขอ OTP (หลังบ้านส่งอีเมล ราว 2 วินาที) แยกจาก fpLoading
+      // เพราะขอใหม่จากขั้นยืนยัน OTP ได้ ปุ่มยืนยันจะได้ไม่ขึ้นว่า "กำลังตรวจสอบ..." ผิด ๆ
+      fpSending: false,
       fpEmailHint: "",
       fpAttemptsLeft: null,
       fpCooldown: 0,
@@ -127,6 +132,7 @@ export default {
       }
 
       this.fpLoading = true;
+      this.fpSending = true;
       try {
         const res = await api.post("/auth/forgot-password", { usercode });
         this.fpEmailHint = res.data.email_hint || "";
@@ -140,6 +146,7 @@ export default {
         if (data?.wait_seconds) this.startCooldown(data.wait_seconds);
       } finally {
         this.fpLoading = false;
+        this.fpSending = false;
       }
     },
 
@@ -265,8 +272,9 @@ export default {
 
         <p v-if="fpError" class="error-msg">{{ fpError }}</p>
 
-        <button type="submit" class="btn-login" :disabled="fpLoading || fpCooldown > 0">
-          <template v-if="fpLoading">กำลังส่ง...</template>
+        <button type="submit" class="btn-login flex items-center justify-center gap-2"
+          :disabled="fpLoading || fpCooldown > 0" :aria-busy="fpSending">
+          <template v-if="fpSending"><BusySpinner /> กำลังดำเนินการ...</template>
           <template v-else-if="fpCooldown > 0">ขอรหัสใหม่ได้ในอีก {{ fpCooldown }} วินาที</template>
           <template v-else>ส่งรหัส OTP</template>
         </button>
@@ -293,12 +301,13 @@ export default {
         </p>
 
         <button type="submit" class="btn-login" :disabled="fpLoading">
-          {{ fpLoading ? "กำลังตรวจสอบ..." : "ยืนยันรหัส OTP" }}
+          {{ fpLoading && !fpSending ? "กำลังตรวจสอบ..." : "ยืนยันรหัส OTP" }}
         </button>
 
-        <button type="button" class="btn-link" :disabled="fpLoading || fpCooldown > 0"
-          @click="requestOtp">
-          <template v-if="fpCooldown > 0">ขอรหัสใหม่ได้ในอีก {{ fpCooldown }} วินาที</template>
+        <button type="button" class="btn-link flex items-center justify-center gap-2"
+          :disabled="fpLoading || fpCooldown > 0" :aria-busy="fpSending" @click="requestOtp">
+          <template v-if="fpSending"><BusySpinner /> กำลังดำเนินการ...</template>
+          <template v-else-if="fpCooldown > 0">ขอรหัสใหม่ได้ในอีก {{ fpCooldown }} วินาที</template>
           <template v-else>ไม่ได้รับรหัส ขอใหม่อีกครั้ง</template>
         </button>
 
