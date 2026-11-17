@@ -4,6 +4,7 @@
 <script>
 import Swal from "sweetalert2";
 import api from "@/services/api";
+import OrgSelect from "@/components/OrgSelect.vue";
 
 const emptyDivision = () => ({ costctr: "", name: "", abbr: "", status: 1 });
 const emptyUnit = (orgid, unitType, parentUnitId) => ({
@@ -17,6 +18,7 @@ const emptyUnit = (orgid, unitType, parentUnitId) => ({
 
 export default {
     name: "OrgManage",
+    components: { OrgSelect },
     data() {
         return {
             divisions: [],
@@ -39,6 +41,17 @@ export default {
         };
     },
     computed: {
+        // รายการหน่วยงานให้ช่องค้นหา OrgSelect (ค้นได้จาก ตัวย่อ ชื่อเต็ม และรหัส)
+        // หน่วยงานที่ปิดใช้งานยังเลือกได้ เพื่อเข้าไปเปิดกลับหรือแก้ไข
+        divisionOptions() {
+            return this.divisions.map((d) => ({
+                value: d.costctr,
+                abbr: d.abbr,
+                name: d.name,
+                code: d.costctr,
+                label: `${d.abbr || d.name} (${d.costctr})${d.status === 0 ? " · ปิดใช้งาน" : ""}`,
+            }));
+        },
         selectedDivision() {
             return this.divisions.find((d) => d.costctr === this.selectedCostctr) || null;
         },
@@ -264,11 +277,7 @@ export default {
                 <div class="bg-white border border-line rounded-xl shadow-sm p-4 mb-4">
                     <label class="block max-w-xl">
                         <span class="text-sm text-slate-600">เลือกหน่วยงาน</span>
-                        <select v-model="selectedCostctr" class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-                            <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">
-                                {{ d.abbr }} ({{ d.costctr }}){{ d.status === 0 ? " · ปิดใช้งาน" : "" }}
-                            </option>
-                        </select>
+                        <OrgSelect v-model="selectedCostctr" :options="divisionOptions" class="mt-1" />
                     </label>
                 </div>
 

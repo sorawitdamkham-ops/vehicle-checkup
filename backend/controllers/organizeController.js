@@ -68,7 +68,7 @@ exports.vehicleOwners = async (req, res) => {
           COUNT(*) AS owned,
           SUM(CASE WHEN pl.id IS NULL THEN 1 ELSE 0 END) AS available,
           o.abbr AS org_abbr, o.name AS org_name,
-          u.unit_type, u.abbr AS unit_abbr, u.name AS unit_name,
+          u.unit_type, u.abbr AS unit_abbr, u.name AS unit_name, u.costctr AS unit_costctr,
           p.abbr AS parent_abbr, p.name AS parent_name
        FROM chk_vehicles v
        JOIN chk_organize o ON o.costctr = v.orgid
@@ -79,7 +79,7 @@ exports.vehicleOwners = async (req, res) => {
              AND pl.year = :year
        WHERE v.status = :active
        GROUP BY v.orgid, v.unit_id, o.abbr, o.name,
-                u.unit_type, u.abbr, u.name, p.abbr, p.name
+                u.unit_type, u.abbr, u.name, u.costctr, p.abbr, p.name
        ORDER BY v.orgid, u.unit_type IS NULL DESC, u.unit_type, u.abbr`,
       { replacements: { year, active: VEHICLE_ACTIVE } },
     );
@@ -116,6 +116,9 @@ exports.vehicleOwners = async (req, res) => {
         // ถ้าเป็นระดับฝ่าย/ผช. ก็ใช้ตัวย่อของฝ่ายนั้นเอง
         abbr: r.unit_abbr || r.org_abbr,
         name: r.unit_name || r.org_name,
+        // รหัสของหน่วยนั้นเอง ใช้แสดงในวงเล็บและค้นหา (กอง/แผนกมีรหัสของตัวเอง)
+        // ต่างจาก orgid ซึ่งเป็นรหัสฝ่ายแม่ และเป็นค่าที่หน้าถัดไปใช้ดึงรถ/สร้างแผน
+        code: r.unit_costctr || r.orgid,
         unit_type: r.unit_type || null,
         // กองที่แผนกนี้สังกัด มีไว้แสดงเส้นทางให้ดูว่าอยู่ใต้กองไหน
         parent_abbr: r.parent_abbr || null,

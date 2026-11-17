@@ -4,6 +4,7 @@
 <script>
 import Swal from "sweetalert2";
 import api from "@/services/api";
+import OrgSelect from "@/components/OrgSelect.vue";
 
 const emptyUser = () => ({
     user_id: null,
@@ -20,6 +21,7 @@ const emptyUser = () => ({
 
 export default {
     name: "UserManage",
+    components: { OrgSelect },
     data() {
         return {
             users: [],
@@ -48,6 +50,10 @@ export default {
         };
     },
     computed: {
+        // รายการฝ่ายให้ช่องค้นหา OrgSelect (ค้นได้จาก ตัวย่อ ชื่อเต็ม และรหัส)
+        divisionOptions() {
+            return this.divisions.map((d) => ({ value: d.costctr, abbr: d.abbr, name: d.name, code: d.costctr }));
+        },
         currentUser() {
             return this.$store.state.user;
         },
@@ -369,11 +375,8 @@ export default {
                     </label>
                     <label class="block">
                         <span class="text-sm text-slate-600">หน่วยงาน</span>
-                        <select v-model="filters.orgid" @change="loadList"
-                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-                            <option value="">ทุกหน่วยงาน</option>
-                            <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">{{ d.abbr }} ({{ d.costctr }})</option>
-                        </select>
+                        <OrgSelect v-model="filters.orgid" :options="divisionOptions" empty-label="ทุกหน่วยงาน"
+                            class="mt-1" @change="loadList" />
                     </label>
                     <label class="block">
                         <span class="text-sm text-slate-600">สิทธิ์</span>
@@ -554,11 +557,8 @@ export default {
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <label class="block">
                         <span class="text-sm text-slate-600">หน่วยงาน</span>
-                        <select v-model="draft.orgid" :disabled="readonly" @change="onOrgChange"
-                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-                            <option value="">— เลือกหน่วยงาน —</option>
-                            <option v-for="d in divisions" :key="d.costctr" :value="d.costctr">{{ d.abbr }} ({{ d.costctr }})</option>
-                        </select>
+                        <OrgSelect v-model="draft.orgid" :options="divisionOptions" empty-label="— เลือกหน่วยงาน —"
+                            :disabled="readonly" class="mt-1" @change="onOrgChange" />
                     </label>
 
                     <label class="block">

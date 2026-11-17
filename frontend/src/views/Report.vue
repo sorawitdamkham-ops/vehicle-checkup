@@ -5,10 +5,11 @@ import api from "@/services/api";
 import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
 import BusySpinner from "@/components/BusySpinner.vue";
+import OrgSelect from "@/components/OrgSelect.vue";
 
 export default {
   name: "Report",
-  components: { BusySpinner },
+  components: { BusySpinner, OrgSelect },
 
   // กำหนดตัวแปรข้อมูลที่จะใช้ให้ computed จำไว้
   data() {
@@ -44,6 +45,16 @@ export default {
 
   // computed จะทำการคำนวณใหม่ทุกครั้งที่ตัวแปรมีการเปลี่ยนแปลงข้อมูล ไม่ต้องเรียกใหม่ทุกครั้ง (ต่างจาก method)
   computed: {
+    // รายการฝ่ายให้ช่องค้นหา OrgSelect (ค้นได้จาก ตัวย่อ ชื่อเต็ม และรหัส)
+    orgOptions() {
+      return this.orgs.map((org) => ({
+        value: org.costctr,
+        abbr: org.abbr,
+        name: org.name,
+        code: org.costctr,
+      }));
+    },
+
     selectedYear: {
       get() {
         return String(this.$store.getters.selectedYear || "");
@@ -278,7 +289,8 @@ export default {
 <template>
   <div class="min-h-screen bg-mist">
     <div class="container mx-auto p-4">
-      <div class="bg-white border border-line rounded-xl shadow-sm my-6 relative overflow-hidden">
+      <!-- ไม่ใส่ overflow-hidden: รายการของช่องเลือกฝ่าย (OrgSelect) ต้องล้นกล่องลงมาได้ -->
+      <div class="bg-white border border-line rounded-xl shadow-sm my-6 relative">
         <div class="h-1"></div>
         <div class="p-4">
         <div class="flex justify-end items-center mb-4">
@@ -321,15 +333,12 @@ export default {
 
             <div>
               <label class="block text-sm text-slate-600 mb-1">ฝ่าย</label>
-              <select
+              <OrgSelect
                 v-model="exportOrgid"
-                class="bg-white border border-line text-navy rounded-lg px-3 py-2 min-w-[240px] focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
-              >
-                <option value="">ทุกฝ่าย</option>
-                <option v-for="org in orgs" :key="org.costctr" :value="org.costctr">
-                  {{ org.abbr }}
-                </option>
-              </select>
+                :options="orgOptions"
+                empty-label="ทุกฝ่าย"
+                class="min-w-[240px]"
+              />
             </div>
 
             <div>

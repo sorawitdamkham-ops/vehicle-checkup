@@ -188,8 +188,10 @@ export default {
 
         <!-- จะแสดงส่วน modal ต่อไปนี้เมื่อ isModalOpen=true -->
         <div v-if="isModalOpen" class="fixed inset-0 bg-navy/50 flex justify-center items-center p-4">
-          <div class="bg-white border border-line rounded-xl shadow-lg max-w-lg w-full overflow-hidden">
-            <div class="h-1 bg-gold"></div>
+          <!-- ไม่ใส่ overflow-hidden: รายการของช่องเลือกหน่วยงาน (OrgSelect) ต้องล้นกล่องลงมาได้
+               ถ้าใส่ รายการจะถูกตัดหายใต้ขอบล่างของกล่อง จึงทำมุมโค้งที่แถบทองแทน -->
+          <div class="bg-white border border-line rounded-xl shadow-lg max-w-lg w-full">
+            <div class="h-1 bg-gold rounded-t-xl"></div>
             <div class="p-4">
             <h2 class="text-xl font-semibold text-navy mb-4">สร้างแผนการตรวจสภาพยานพาหนะ</h2>
 
@@ -201,12 +203,12 @@ export default {
             </div>
 
             <div class="mb-4 flex items-center gap-2">
-              <p>หน่วยงานเจ้าของยานพาหนะ :</p>
+              <p class="shrink-0">หน่วยงานเจ้าของยานพาหนะ :</p>
               <!-- แนบ emit ให้กับ component OrgDropdown -->
               <!-- กำหนดให้พารามิเตอร์ที่ส่งเข้า handleOrgSelected เป็นอันที่เลือกไปเลย -->
               <!-- ส่งปีเข้าไปด้วย เพราะจำนวนรถที่เหลือขึ้นอยู่กับปีที่เลือก
                    (1 คันสร้างแผนได้ครั้งเดียวต่อปี) -->
-              <OrgDropdown :year="selectedYear" @org-selected="handleOrgSelected" />
+              <OrgDropdown class="flex-1 min-w-0" :year="selectedYear" @org-selected="handleOrgSelected" />
             </div>
 
             <div class="flex justify-end gap-2">
