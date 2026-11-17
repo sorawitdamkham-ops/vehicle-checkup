@@ -1,5 +1,6 @@
 const { ChkVehicle, ChkOrganize, ChkForm, ChkCheckupplan } = require("../models");
 const { Op } = require("sequelize");
+const { canActOn, forbidden, sendForbidden } = require("../services/orgAccess");
 
 // GET /vehicles/available?orgid=O0002&year=2569&unit_id=500
 // ดึงรถที่ status=1 ของหน่วยงาน (orgid + unit_id) ที่ "ยังไม่อยู่ในแผน" ของปี (year) นั้น
@@ -116,6 +117,11 @@ exports.updateForm = async (req, res) => {
 
     if (!vehicle) {
       return res.status(404).json({ message: "ไม่พบยานพาหนะ" });
+    }
+
+    // เปลี่ยนแบบฟอร์มได้เฉพาะรถในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
+    if (!canActOn(req.user, vehicle.orgid)) {
+      return sendForbidden(res, await forbidden(vehicle.orgid));
     }
 
     await vehicle.update({ form_id });

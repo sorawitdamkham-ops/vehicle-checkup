@@ -42,6 +42,7 @@ const {
   notifyReturned,
 } = require("../services/signerNotify");
 const { checkAccess } = require("../services/accessYear");
+const { canActOn, forbidden, sendForbidden } = require("../services/orgAccess");
 
 const STATUS_SAVED = 3; // บันทึกผล (รอผู้ลงนาม)
 const STATUS_SIGNED = 4; // ลงนามแล้ว รออนุมัติ
@@ -268,7 +269,9 @@ exports.getSigners = async (req, res) => {
       stage,
       legacy: parts.isLegacy,
       // กรอกรหัสผู้ลงนามได้เมื่อส่งผลแล้ว และยังไม่เคยกรอก
-      can_assign: plan.statusid >= STATUS_SAVED && plan.statusid !== STATUS_DONE && rows.length === 0,
+      // และต้องเป็นรถในฝ่ายของผู้ใช้ (services/orgAccess.js) คนนอกฝ่ายไม่เห็นช่องกรอก
+      can_assign: plan.statusid >= STATUS_SAVED && plan.statusid !== STATUS_DONE && rows.length === 0 &&
+        canActOn(req.user, ctx.vehicle.orgid),
       signers,
       approvals_done: parts.approvals.length,
       approvals_required: APPROVALS_REQUIRED,
@@ -450,6 +453,11 @@ exports.assignSigners = async (req, res) => {
     if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
 
     const { plan, vehicle } = ctx;
+
+    // ระบุผู้ลงนามได้เฉพาะรถในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
+    if (!canActOn(req.user, vehicle.orgid)) {
+      return sendForbidden(res, await forbidden(vehicle.orgid));
+    }
 
     if (plan.statusid < STATUS_SAVED) {
       return res.status(400).json({

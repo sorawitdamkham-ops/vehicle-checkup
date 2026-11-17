@@ -37,6 +37,9 @@ export default {
             planStatusId: null,
             signersKey: 0,
             editable: true,
+            // ฝ่ายเจ้าของรถ เมื่อผู้ใช้อยู่นอกฝ่าย (null = ผู้ใช้ทำได้)
+            // แยกจาก editable เพื่อขึ้นแถบแจ้งให้ถูกเรื่อง: นอกฝ่าย กับ ปิดงานแล้ว
+            orgLockedOwner: null,
             saving: false,
             // ปุ่มที่กำลังรอ (draft | submit) ไอคอนหมุนขึ้นเฉพาะปุ่มที่กด
             // ส่งผลใหม่หลังถูกตีกลับ หลังบ้านจะส่งอีเมลถึงผู้ลงนาม ใช้เวลาราว 2 วินาที
@@ -229,6 +232,7 @@ export default {
                 this.template = data.template;
                 this.planStatusId = data.plan.statusid;
                 this.editable = data.editable;
+                this.orgLockedOwner = data.org_access && !data.org_access.can_act ? data.org_access.owner : null;
 
                 const ins = data.inspection;
                 if (ins.inspection_date) this.inspectionDate = ins.inspection_date;
@@ -435,7 +439,12 @@ export default {
     <div class="min-h-screen bg-mist text-left">
         <div v-if="!editable"
             class="bg-orange-100 border-b border-orange-300 text-orange-900 text-sm px-4 py-2 text-center">
-            ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว ดูได้แต่แก้ไขไม่ได้ (ต้องให้ผู้ดูแลระบบแก้)
+            <template v-if="orgLockedOwner">
+                ยานพาหนะนี้อยู่ในฝ่าย {{ orgLockedOwner }} ดูได้อย่างเดียว แก้ไขได้เฉพาะผู้ใช้ในฝ่ายนั้น
+            </template>
+            <template v-else>
+                ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว ดูได้แต่แก้ไขไม่ได้ (ต้องให้ผู้ดูแลระบบแก้)
+            </template>
         </div>
 
         <div class="container mx-auto p-4">

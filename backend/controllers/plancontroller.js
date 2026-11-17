@@ -6,6 +6,8 @@ const ChkVehicle = require("../models/chk_vehicle.js");
 const ChkForm = require("../models/chk_forms.js");
 const { Sequelize } = require("sequelize");
 const { Op } = require("sequelize");
+// ทุกคนดูแผนได้ทุกฝ่าย แต่สร้าง/ลบ/เริ่มตรวจได้เฉพาะรถในฝ่ายตัวเอง
+const { checkVehicleIds, checkPlanIds, sendForbidden } = require("../services/orgAccess");
 
 const STATUS_WAITING = 1; // รอตรวจ
 const STATUS_INSPECTING = 2; // กำลังตรวจ
@@ -232,6 +234,13 @@ exports.findVehiclePlans = async (req, res) => {
               // chk_forms ใหม่ไม่มีคอลัมน์ form_type แล้ว (ใช้ id/form_title แทน)
               attributes: ["id", "form_title"],
             },
+            {
+              // ฝ่ายปัจจุบันของรถ หน้าเว็บใช้ตัดสินว่ากดปุ่มได้ไหม (services/orgAccess.js)
+              // และใช้ตัวย่อเขียนบนปุ่มที่กดไม่ได้ เช่น "เฉพาะฝ่าย อบค."
+              model: ChkOrganize,
+              as: "organization",
+              attributes: ["costctr", "abbr", "name"],
+            },
           ],
         },
       ],
@@ -268,6 +277,9 @@ exports.updatestatus = async (req, res) => {
       return res.status(404).json({ error: "Record not found" });
     }
 
+    const denied = await checkPlanIds(req.user, [record.id]);
+    if (denied) return sendForbidden(res, denied);
+
     // เส้นนี้เปลี่ยนสถานะได้แค่ตอนกด "เริ่มตรวจ" (รอตรวจ -> กำลังตรวจ) เท่านั้น
     // สถานะหลังจากนี้ต้องผ่านการส่งผลตรวจและการลงนาม ซึ่งมีด่านตรวจของตัวเอง
     // ถ้าเปิดให้เดินทีละขั้นได้ จะยิงซ้ำจนถึง "เสร็จสิ้น" โดยไม่มีใครลงนามได้
@@ -302,6 +314,16 @@ exports.deleteSelectedPlans = async (req, res) => {
       return res
         .status(400)
         .json({ error: "No plans selected for deletion." });
+    }
+
+    // มีแผนของฝ่ายอื่นปนมาแม้คันเดียว ปฏิเสธทั้งชุด ไม่ลบบางส่วน
+    const denied = await checkPlanIds(req.user, id);
+    if (denied) {
+      return res.status(403).json({
+        message: "ไม่สามารถลบแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้",
+        code: denied.code,
+        owner: denied.owner,
+      });
     }
 
     await Chkplan.destroy({
@@ -407,6 +429,17 @@ exports.addPlan = async (req, res) => {
     ) {
       return res.status(400).json({
         message: "vehicleIds, year and org are required",
+      });
+    }
+
+    // สร้างแผนได้เฉพาะรถในฝ่ายตัวเอง ทั้งฝ่ายที่จะบันทึกเป็นเจ้าของแผน (org)
+    // และรถทุกคันที่ส่งมา (กันยิงรหัสรถของฝ่ายอื่นปนมา)
+    const notOwnOrg = req.user.role !== "superadmin" && String(org) !== String(req.user.orgid);
+    const denied = notOwnOrg ? { code: "ORG_FORBIDDEN" } : await checkVehicleIds(req.user, vehicleIds);
+    if (denied) {
+      return res.status(403).json({
+        message: "ไม่สามารถสร้างแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้",
+        code: denied.code,
       });
     }
 

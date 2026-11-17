@@ -29,7 +29,8 @@
 
 const fs = require("fs");
 const path = require("path");
-const { ChkCheckupplan, ChkInspection, InspectionFile } = require("../models");
+const { ChkCheckupplan, ChkInspection, ChkVehicle, InspectionFile } = require("../models");
+const { canActOn, ownerLabel } = require("../services/orgAccess");
 const { convertHeicToJpeg } = require("../services/imageConvert");
 
 const STATUS_DONE = 6; // เสร็จสิ้น (ปิดงานแล้ว)
@@ -69,6 +70,7 @@ function parseId(value) {
 
 // แก้ไขไฟล์แนบได้ตามกฎเดียวกับการแก้ผลตรวจ: แก้ได้จนกว่าจะอนุมัติครบและปิดงาน
 // หลังปิดงานเหลือเฉพาะผู้ดูแลระบบ
+// และต้องเป็นรถในฝ่ายของผู้ใช้ (services/orgAccess.js) คนนอกฝ่ายดูได้อย่างเดียว
 async function loadEditableContext(inspectionId, user) {
   const inspection = await ChkInspection.findByPk(inspectionId);
   if (!inspection) return { error: { code: 404, message: "ไม่พบรอบการตรวจนี้" } };
@@ -76,9 +78,13 @@ async function loadEditableContext(inspectionId, user) {
   const plan = await ChkCheckupplan.findByPk(inspection.plan_id);
   if (!plan) return { error: { code: 404, message: "ไม่พบแผนการตรวจของรอบนี้" } };
 
-  const editable = plan.statusid !== STATUS_DONE || user.role === "superadmin";
+  const vehicle = await ChkVehicle.findByPk(plan.vehicle_id, { attributes: ["orgid"] });
+  const vehicleOrgid = vehicle ? vehicle.orgid : null;
+  const canAct = canActOn(user, vehicleOrgid);
 
-  return { inspection, plan, editable };
+  const editable = (plan.statusid !== STATUS_DONE || user.role === "superadmin") && canAct;
+
+  return { inspection, plan, editable, canAct, vehicleOrgid };
 }
 
 // ลบไฟล์จริงออกจากดิสก์ ไม่ให้ไฟล์ขยะค้าง
@@ -118,6 +124,16 @@ async function prepare(req, { requireEditable }) {
 
   const ctx = await loadEditableContext(inspectionId, req.user);
   if (ctx.error) return { error: ctx.error };
+
+  if (requireEditable && !ctx.canAct) {
+    const owner = await ownerLabel(ctx.vehicleOrgid);
+    return {
+      error: {
+        code: 403,
+        message: `ยานพาหนะนี้อยู่ในฝ่าย ${owner} ทำรายการได้เฉพาะผู้ใช้ในฝ่ายนั้น`,
+      },
+    };
+  }
 
   if (requireEditable && !ctx.editable) {
     return {

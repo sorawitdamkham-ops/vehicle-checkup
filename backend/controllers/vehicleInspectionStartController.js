@@ -10,6 +10,8 @@ const inspectionsubitems = require("../models/chk_inspectionsubitem.js");
 const inspectiondetail = require("../models/chk_inspectiondetail.js");
 const inspections = require("../models/chk_inspection.js");
 const inspectionsubdetail = require("../models/chk_inspecsubdetail");
+// เริ่มตรวจได้เฉพาะรถในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
+const { checkPlanIds, checkInspectionId, sendForbidden } = require("../services/orgAccess");
 
 // GET /vehicle-inspection/form-items/:form_id - ดึงหมวดการตรวจ (items) ของแบบฟอร์มนั้น
 exports.getFormItems = async (req, res) => {
@@ -39,6 +41,9 @@ exports.createInspection = async (req, res) => {
   }
 
   try {
+    const denied = await checkPlanIds(req.user, [plan_id]);
+    if (denied) return sendForbidden(res, denied);
+
     const existingInspection = await inspections.findOne({
       where: { plan_id },
     });
@@ -76,6 +81,9 @@ exports.createDetails = async (req, res) => {
   const { item_id } = req.body;
 
   try {
+    const denied = await checkInspectionId(req.user, inspection_id);
+    if (denied) return sendForbidden(res, denied);
+
     // uq_details_inspection_item กันแถวซ้ำอยู่แล้ว จึงใช้ findOrCreate เพื่อให้กดซ้ำได้
     const [detail, created] = await inspectiondetail.findOrCreate({
       where: { inspection_id, item_id },
@@ -97,6 +105,9 @@ exports.createSubDetails = async (req, res) => {
   const { inspection_id } = req.body;
 
   try {
+    const denied = await checkInspectionId(req.user, inspection_id);
+    if (denied) return sendForbidden(res, denied);
+
     const details = await inspectiondetail.findAll({
       where: { inspection_id },
       attributes: ["detail_id", "item_id"],

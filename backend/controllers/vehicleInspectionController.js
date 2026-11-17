@@ -18,6 +18,7 @@ const { loadTemplate } = require("../services/templateService");
 const { photoSlotsFor } = require("../services/photoSlots");
 const { scoreInspection, sanitizeAnswers } = require("../services/scoring");
 const { notifyNextSigner } = require("../services/signerNotify");
+const { canActOn, ownerLabel, forbidden, sendForbidden } = require("../services/orgAccess");
 
 const STATUS_SAVED = 3; // บันทึกผล
 const STATUS_RETURNED = 7; // ส่งกลับแก้ไข
@@ -106,6 +107,8 @@ exports.getOne = async (req, res) => {
 
     const { inspection, plan, vehicle, template } = ctx;
     const answers = await loadAnswers(inspectionId);
+    // คนนอกฝ่ายเปิดดูได้ แต่แก้ไม่ได้ (services/orgAccess.js)
+    const canAct = canActOn(req.user, vehicle.orgid);
 
     // คะแนน ตรอ. ที่กรอกด้วยมือ (กรณีรถยังไม่ถึงเกณฑ์ต้องตรวจ ตรอ.)
     // เก็บอยู่ใน chk_inspectiondetails ของหมวด TOR ไม่ได้มีคอลัมน์แยกใน chk_inspections
@@ -204,7 +207,11 @@ exports.getOne = async (req, res) => {
       // ให้ผู้อนุมัติคนถัดไปเห็นก่อนตัดสินใจ (ดู vehicleSignController)
       // เทียบเท่ากับ 6 เป๊ะ ไม่ใช่ >= เพราะสถานะ 7 (ส่งกลับแก้ไข) เลขมากกว่า 6
       // แต่เป็นสถานะที่ "ต้องแก้ได้"
-      editable: plan.statusid !== STATUS_DONE || req.user.role === "superadmin",
+      //
+      // และต้องเป็นรถในฝ่ายของผู้ใช้ด้วย คนนอกฝ่ายได้หน้าแบบอ่านอย่างเดียว
+      editable: (plan.statusid !== STATUS_DONE || req.user.role === "superadmin") && canAct,
+      // หน้าเว็บใช้แยกเหตุผลที่แก้ไม่ได้ เพื่อขึ้นแถบแจ้งให้ถูกเรื่อง
+      org_access: { can_act: canAct, owner: canAct ? null : await ownerLabel(vehicle.orgid) },
     });
   } catch (error) {
     console.error("getOne vehicle-inspection error:", error);
@@ -229,6 +236,12 @@ exports.save = async (req, res) => {
     if (ctx.error) return res.status(ctx.error.code).json({ message: ctx.error.message });
 
     const { inspection, plan, vehicle, template } = ctx;
+
+    // บันทึก/ส่งผลได้เฉพาะรถในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
+    if (!canActOn(req.user, vehicle.orgid)) {
+      return sendForbidden(res, await forbidden(vehicle.orgid));
+    }
+
     const body = req.body || {};
     const submit = body.submit === true;
     // ต้องจำไว้ก่อนเข้า transaction เพราะ statusid จะถูกเปลี่ยนเป็น 3 ระหว่างทาง

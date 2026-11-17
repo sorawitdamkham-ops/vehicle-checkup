@@ -111,9 +111,11 @@
                 </td>
 
                 <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
+                  <!-- คนนอกฝ่ายเปลี่ยนแบบฟอร์มไม่ได้ ดูได้อย่างเดียว -->
                   <select v-if="item.detail && item.detail.form" v-model="item.detail.form.id"
-                    @change="updateForm(item)"
-                    class="bg-white border border-line text-navy rounded-lg px-2 py-1 w-full min-w-[180px] text-sm focus:outline-none focus:border-navy">
+                    @change="updateForm(item)" :disabled="!canAct(item)"
+                    :title="canAct(item) ? '' : lockedText(item)"
+                    class="bg-white border border-line text-navy rounded-lg px-2 py-1 w-full min-w-[180px] text-sm focus:outline-none focus:border-navy disabled:bg-gray-100 disabled:text-slate-400 disabled:cursor-not-allowed">
                     <option v-for="form in forms" :key="form.id" :value="form.id">
                       {{ form.form_title }}
                     </option>
@@ -144,8 +146,19 @@
 
                 <td v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="text-center py-2">
                   <div class="flex justify-center items-center">
+                    <!-- แท็บบันทึกผล: ปุ่มไปแก้คะแนน เฉพาะคนในฝ่ายของรถ คนนอกฝ่ายเห็นเป็นปุ่มเทา -->
+                    <button v-if="activeTab === 'บันทึกผล' && item.inspections?.[0]?.inspection_id" type="button"
+                      :disabled="!canAct(item)" @click="editScoring(item)"
+                      class="mr-2.5 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap transition-colors"
+                      :class="canAct(item)
+                        ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
+                        : 'bg-gray-200 text-slate-500 cursor-not-allowed'">
+                      {{ canAct(item) ? "แก้ไขการให้คะแนน" : lockedText(item) }}
+                    </button>
+
+                    <!-- แท็บอื่น: ไอคอนดูรายละเอียด ทุกคนเปิดได้ (คนนอกฝ่ายได้หน้าอ่านอย่างเดียว) -->
                     <button style="margin-right: 10px" class="text-navy hover:text-gold transition-colors"
-                      v-if="item.inspections?.[0]?.inspection_id" @click="
+                      v-if="activeTab !== 'บันทึกผล' && item.inspections?.[0]?.inspection_id" @click="
                       viewInspection(item.inspections[0].inspection_id)
                       " type="button">
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
@@ -174,14 +187,17 @@
 
                 <!--เมื่อกดปุ่มเริ่มตรวจ จะเรียกใช้ createInspection พร้อมอัพเดทสถานะ-->
                 <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
-                  <button @click="
+                  <button type="button" :disabled="!canAct(item)" @click="
                     createInspection(
                       2,
                       item.id,
                       item.detail?.form?.id,
+                      item,
                     )
-                    " class="inline-block bg-gold hover:bg-gold-deep text-navy font-semibold px-4 py-2 rounded-lg text-center transition-colors">
-                    เริ่มตรวจ
+                    " class="inline-block px-4 py-2 rounded-lg text-center whitespace-nowrap transition-colors" :class="canAct(item)
+                      ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
+                      : 'bg-gray-200 text-slate-500 font-medium cursor-not-allowed'">
+                    {{ canAct(item) ? "เริ่มตรวจ" : lockedText(item) }}
                   </button>
 
                   <!-- ปุ่มรอง เป็นการเปิดดูเฉย ๆ ไม่ใช่สิ่งที่อยากให้กดก่อน
@@ -195,10 +211,12 @@
                 </td>
 
                 <td v-if="activeTab === 'กำลังตรวจ'" class="text-center py-2">
-                  <button v-if="item.inspections?.[0]?.inspection_id" @click="
-                    viewInspection(item.inspections[0].inspection_id)
-                    " class="inline-block bg-gold hover:bg-gold-deep text-navy font-semibold px-4 py-2 rounded-lg text-center transition-colors">
-                    บันทึกผลการตรวจสภาพ
+                  <button v-if="item.inspections?.[0]?.inspection_id" type="button" :disabled="!canAct(item)"
+                    @click="editScoring(item)"
+                    class="inline-block px-4 py-2 rounded-lg text-center whitespace-nowrap transition-colors" :class="canAct(item)
+                      ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
+                      : 'bg-gray-200 text-slate-500 font-medium cursor-not-allowed'">
+                    {{ canAct(item) ? "บันทึกผลการตรวจสภาพ" : lockedText(item) }}
                   </button>
                 </td>
               </tr>
@@ -389,6 +407,7 @@ export default {
 
     // อัปเดตแบบฟอร์มของยานพาหนะ
     async updateForm(item) {
+      if (!this.canAct(item)) return;
       try {
         if (!item?.detail?.form?.id) {
           alert("ไม่พบข้อมูลแบบฟอร์ม");
@@ -418,7 +437,8 @@ export default {
     },
 
     // vehicleId ใช้ส่งต่อไปหน้าให้คะแนน (VehicleScoring) หลังสร้างรอบตรวจสำเร็จ
-    async createInspection(statusid, plan_id, form_id) {
+    async createInspection(statusid, plan_id, form_id, item) {
+      if (item && !this.canAct(item)) return;
       if (!form_id) {
         alert("ไม่พบข้อมูลแบบฟอร์ม");
         return;
@@ -482,6 +502,27 @@ export default {
 
     viewInspection(inspection_id) {
       this.goToScoring(inspection_id);
+    },
+
+    // ทุกคนดูแผนได้ทุกฝ่าย แต่ลงมือทำได้เฉพาะรถในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
+    // เทียบ orgid ปัจจุบันของรถ กฎเดียวกับหลังบ้าน (backend/services/orgAccess.js)
+    // ตรงนี้แค่บอกผู้ใช้ล่วงหน้า หลังบ้านปฏิเสธซ้ำอีกชั้นเสมอ
+    canAct(item) {
+      const user = this.$store.state.user;
+      if (!user) return false;
+      if (user.role === "superadmin") return true;
+      return String(user.orgid || "") === String(item.detail?.orgid || "");
+    },
+
+    // ข้อความบนปุ่มที่กดไม่ได้ บอกว่ารถคันนี้เป็นของฝ่ายไหน
+    lockedText(item) {
+      const org = item.detail?.organization;
+      return `เฉพาะฝ่าย ${org?.abbr || org?.name || item.detail?.orgid || "อื่น"}`;
+    },
+
+    editScoring(item) {
+      if (!this.canAct(item)) return;
+      this.goToScoring(item.inspections[0].inspection_id);
     },
 
     viewHistory(vehicleId) {

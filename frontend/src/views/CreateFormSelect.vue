@@ -1,4 +1,5 @@
 <script>
+import Swal from "sweetalert2";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
 
@@ -159,14 +160,28 @@ export default {
       }
     },
 
+    // ข้อความแจ้งผลของการสร้างแผน ใช้ sweetalert2 ทั้งหมด ไม่ใช้ alert() ของเบราว์เซอร์
+    notify(icon, title, text = "") {
+      return Swal.fire({ icon, title, text, confirmButtonText: "ตกลง" });
+    },
+
     // เมื่อกดปุ่ม "Submit" — เพิ่มยานพาหนะเข้าแผน
     async handleSubmit() {
       if (this.selectedVehicles.length === 0) {
-        alert("กรุณาเลือกยานพาหนะอย่างน้อย 1 รายการ");
+        this.notify("warning", "กรุณาเลือกยานพาหนะอย่างน้อย 1 รายการ");
         return;
       }
       // กด Enter ในช่องค้นหาก็ส่งฟอร์มได้ จึงกันซ้ำที่นี่ด้วย ไม่ใช่แค่ปิดปุ่ม
       if (this.submitting) return;
+
+      // ดูรถของหน่วยงานอื่นได้ แต่สร้างแผนได้เฉพาะหน่วยงานในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
+      // costctr ของหน่วยงานที่เลือกคือรหัสฝ่าย จึงเทียบกับ orgid ของผู้ใช้ได้ตรง ๆ
+      // หลังบ้านปฏิเสธซ้ำอีกชั้นที่ planController.addPlan
+      const user = this.$store.state.user;
+      if (user?.role !== "superadmin" && String(user?.orgid || "") !== String(this.receivedOrg?.costctr || "")) {
+        this.notify("error", "สร้างแผนไม่ได้", "ไม่สามารถสร้างแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้");
+        return;
+      }
 
       this.submitting = true;
       try {
@@ -176,9 +191,8 @@ export default {
           org: this.receivedOrg.costctr,
         });
 
-        alert(
-          `เพิ่มยานพาหนะเรียบร้อยแล้ว จำนวน ${response.data.added} รายการ`,
-        );
+        // รอให้กดตกลงก่อนค่อยเปลี่ยนหน้า เหมือนตอนใช้ alert() เดิม
+        await this.notify("success", "สร้างแผนเรียบร้อย", `เพิ่มยานพาหนะเข้าแผนแล้ว จำนวน ${response.data.added} รายการ`);
 
         this.$router.push({
           name: "CreateForm",
@@ -187,12 +201,18 @@ export default {
         console.error(error);
 
         if (error.response?.status === 409) {
-          alert("ยานพาหนะที่เลือกถูกสร้างแผนแล้วทั้งหมด");
+          this.notify("info", "ยานพาหนะที่เลือกถูกสร้างแผนแล้วทั้งหมด");
           this.fetchVehicles();
           return;
         }
 
-        alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล");
+        if (error.response?.status === 403) {
+          this.notify("error", "สร้างแผนไม่ได้",
+            error.response.data?.message || "ไม่สามารถสร้างแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้");
+          return;
+        }
+
+        this.notify("error", "สร้างแผนไม่สำเร็จ", "เกิดข้อผิดพลาดในการบันทึกข้อมูล");
       } finally {
         this.submitting = false;
       }

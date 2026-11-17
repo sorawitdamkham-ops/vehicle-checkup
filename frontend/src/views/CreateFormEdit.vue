@@ -89,6 +89,7 @@
 </template>
 
 <script>
+import Swal from "sweetalert2";
 import api from "@/services/api";
 
 export default {
@@ -176,6 +177,11 @@ export default {
       return age >= 100 || age < 0 ? "-" : age;
     },
 
+    // ข้อความแจ้งผลของการลบแผน ใช้ sweetalert2 ทั้งหมด ไม่ใช้ alert() ของเบราว์เซอร์
+    notify(icon, title, text = "") {
+      return Swal.fire({ icon, title, text, confirmButtonText: "ตกลง" });
+    },
+
     async deleteSelected() {
       try {
         const selectedVehicles = this.vehicles.filter(
@@ -185,7 +191,17 @@ export default {
         const planIds = selectedVehicles.map((item) => item.id);
 
         if (planIds.length === 0) {
-          alert("กรุณาเลือกยานพาหนะที่ต้องการลบ");
+          this.notify("warning", "กรุณาเลือกยานพาหนะที่ต้องการลบ");
+          return;
+        }
+
+        // ดูแผนของฝ่ายอื่นได้ แต่ลบได้เฉพาะแผนในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
+        // เทียบ orgid ปัจจุบันของรถทุกคันที่เลือก กฎเดียวกับหลังบ้าน (services/orgAccess.js)
+        const user = this.$store.state.user;
+        const otherOrg = user?.role !== "superadmin" &&
+          selectedVehicles.some((item) => String(item.detail?.orgid || "") !== String(user?.orgid || ""));
+        if (otherOrg) {
+          this.notify("error", "ลบแผนไม่ได้", "ไม่สามารถลบแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้");
           return;
         }
 
@@ -197,11 +213,16 @@ export default {
 
         if (response.status === 200) {
           this.vehicles = this.vehicles.filter((item) => !item.selected);
-          alert("ดำเนินการลบข้อมูลแล้ว");
+          this.notify("success", "ลบแผนเรียบร้อย", `ลบยานพาหนะออกจากแผนแล้ว จำนวน ${planIds.length} รายการ`);
         }
       } catch (error) {
         console.error("Error deleting vehicles:", error);
-        alert("ไม่สามายานพาหนะลบข้อมูลได้");
+        if (error.response?.status === 403) {
+          this.notify("error", "ลบแผนไม่ได้",
+            error.response.data?.message || "ไม่สามารถลบแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้");
+        } else {
+          this.notify("error", "ลบแผนไม่สำเร็จ", "เกิดข้อผิดพลาดในการลบข้อมูล");
+        }
       }
     },
   },

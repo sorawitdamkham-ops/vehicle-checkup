@@ -1,5 +1,5 @@
 <!--หน้า "ลงนาม" -->
-<!--งานที่เกี่ยวกับผู้ใช้คนนี้ แบ่งเป็น ถึงคิวฉัน / รออนุมัติ (superadmin) / มีชื่อลงนาม / ลงนามหรืออนุมัติแล้ว-->
+<!--งานที่เกี่ยวกับผู้ใช้คนนี้ แบ่งเป็น ถึงคิวฉัน / มีชื่อลงนาม / รออนุมัติ (superadmin) / ลงนามหรืออนุมัติแล้ว-->
 <script>
 import api from "@/services/api";
 
@@ -20,15 +20,15 @@ export default {
             return this.$store.state.user?.role === "superadmin";
         },
         tabs() {
-            const tabs = [{ key: "my_turn", label: "ถึงคิวฉัน", count: this.counts.my_turn }];
+            const tabs = [
+                { key: "my_turn", label: "ถึงคิวฉัน", count: this.counts.my_turn },
+                { key: "waiting", label: "มีชื่อลงนาม", count: this.counts.waiting },
+            ];
             // งานรออนุมัติมีเฉพาะ superadmin
             if (this.isSuperadmin) {
                 tabs.push({ key: "to_approve", label: "รออนุมัติ", count: this.counts.to_approve });
             }
-            tabs.push(
-                { key: "waiting", label: "มีชื่อลงนาม", count: this.counts.waiting },
-                { key: "signed", label: "ลงนาม/อนุมัติแล้ว", count: this.counts.signed },
-            );
+            tabs.push({ key: "signed", label: "ลงนาม/อนุมัติแล้ว", count: this.counts.signed });
             return tabs;
         },
         filteredItems() {
