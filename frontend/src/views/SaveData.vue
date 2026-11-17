@@ -8,221 +8,227 @@
       <div class="bg-white border border-line rounded-xl shadow-sm my-6 relative overflow-hidden">
         <div class="h-1"></div>
         <div class="p-4">
-        <div class="flex justify-end items-center mb-4 gap-2">
-          <h2 class="text-xl font-semibold text-navy">เลือกปี</h2>
-          <select v-model="selectedYear"
-            class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-            <option v-for="year in years" :key="year" :value="year">
-              {{ year }}
-            </option>
-          </select>
-        </div>
+          <div class="flex justify-end items-center mb-4 gap-2">
+            <h2 class="text-xl font-semibold text-navy">เลือกปี</h2>
+            <select v-model="selectedYear"
+              class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
+              <option v-for="year in years" :key="year" :value="year">
+                {{ year }}
+              </option>
+            </select>
+          </div>
 
-        <h1 class="text-navy text-3xl font-bold mb-4">
-          บันทึกผลการตรวจสภาพยานพาหนะ
-          <span v-if="selectedYear">ปี {{ selectedYear }}</span>
-        </h1>
+          <h1 class="text-navy text-3xl font-bold mb-4">
+            บันทึกผลการตรวจสภาพยานพาหนะ
+            <span v-if="selectedYear">ปี {{ selectedYear }}</span>
+          </h1>
 
-        <input v-model="searchKeyword" list="carNumOption" id="SearchCar" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
-          class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 mb-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
+          <input v-model="searchKeyword" list="carNumOption" id="SearchCar"
+            placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
+            class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 mb-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
-        <div class="flex flex-wrap gap-2 mb-4">
-          <button :class="tabClass('รอตรวจ')" @click="activeTab = 'รอตรวจ'">
-            รอตรวจ
-          </button>
+          <div class="flex flex-wrap gap-2 mb-4">
+            <button :class="tabClass('รอตรวจ')" @click="activeTab = 'รอตรวจ'">
+              รอตรวจ
+            </button>
 
-          <button :class="tabClass('กำลังตรวจ')" @click="activeTab = 'กำลังตรวจ'">
-            กำลังตรวจ
-          </button>
+            <button :class="tabClass('กำลังตรวจ')" @click="activeTab = 'กำลังตรวจ'">
+              กำลังตรวจ
+            </button>
 
-          <button :class="tabClass('บันทึกผล')" @click="activeTab = 'บันทึกผล'">
-            บันทึกผล
-          </button>
+            <button :class="tabClass('บันทึกผล')" @click="activeTab = 'บันทึกผล'">
+              บันทึกผล
+            </button>
 
-          <button :class="tabClass('เสร็จสิ้น')" @click="activeTab = 'เสร็จสิ้น'">
-            เสร็จสิ้น
-          </button>
+            <button :class="tabClass('เสร็จสิ้น')" @click="activeTab = 'เสร็จสิ้น'">
+              เสร็จสิ้น
+            </button>
 
-          <button :class="tabClass('ทั้งหมด')" @click="activeTab = 'ทั้งหมด'">
-            ทั้งหมด
-          </button>
-        </div>
+            <!-- งานที่ถูกตีกลับ (สถานะ 7) เดิมหาได้แค่ในแท็บทั้งหมด ซึ่งรายการเยอะจนหายาก
+               แท็บทั้งหมดยังแสดงงานนี้เหมือนเดิม เพราะแท็บนั้นไม่กรองสถานะ -->
+            <button :class="tabClass('ส่งกลับแก้ไข')" @click="activeTab = 'ส่งกลับแก้ไข'">
+              ส่งกลับแก้ไข
+            </button>
 
-        <div class="overflow-x-auto">
-          <table class="min-w-full bg-white">
-            <thead class="bg-blue-200 text-navy border-b-2">
-              <tr>
-                <th class="w-1/12 text-center py-2">ลำดับ</th>
-                <th class="w-2/12 text-center py-2">ทะเบียน</th>
+            <button :class="tabClass('ทั้งหมด')" @click="activeTab = 'ทั้งหมด'">
+              ทั้งหมด
+            </button>
+          </div>
 
-                <!--แสดงคอลัมน์ยี่ห้อ/รุ่นเฉพาะแท็บ ทั้งหมด และ รอตรวจ-->
-                <th v-if="activeTab === 'ทั้งหมด' || activeTab === 'รอตรวจ'" class="w-2/12 text-center py-2">
-                  ยี่ห้อ / รุ่น
-                </th>
+          <div class="overflow-x-auto">
+            <table class="min-w-full bg-white">
+              <thead class="bg-blue-200 text-navy border-b-2">
+                <tr>
+                  <th class="w-1/12 text-center py-2">ลำดับ</th>
+                  <th class="w-2/12 text-center py-2">ทะเบียน</th>
 
-                <th class="w-1/12 text-center py-2">หน่วยงาน</th>
+                  <!--แสดงคอลัมน์ยี่ห้อ/รุ่นเฉพาะแท็บ ทั้งหมด และ รอตรวจ-->
+                  <th v-if="activeTab === 'ทั้งหมด' || activeTab === 'รอตรวจ'" class="w-2/12 text-center py-2">
+                    ยี่ห้อ / รุ่น
+                  </th>
 
-                <th v-if="activeTab === 'รอตรวจ'" class="w-1/12 text-center py-2">
-                  แบบฟอร์ม
-                </th>
+                  <th class="w-1/12 text-center py-2">หน่วยงาน</th>
 
-                <th class="w-2/12 text-center py-2">สถานะ</th>
+                  <th v-if="activeTab === 'รอตรวจ'" class="w-1/12 text-center py-2">
+                    แบบฟอร์ม
+                  </th>
 
-                <th v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="w-2/12 text-center py-2">
-                  วันที่ตรวจ
-                </th>
+                  <th class="w-2/12 text-center py-2">สถานะ</th>
 
-                <th v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="w-2/12 text-center py-2">
-                  ผลการตรวจสภาพ
-                </th>
+                  <th v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="w-2/12 text-center py-2">
+                    วันที่ตรวจ
+                  </th>
 
-                <th v-if="activeTab === 'รอตรวจ' || activeTab === 'กำลังตรวจ'" class="w-3/12 text-center py-2">
-                  การดำเนินการ
-                </th>
-              </tr>
-            </thead>
+                  <th v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="w-2/12 text-center py-2">
+                    ผลการตรวจสภาพ
+                  </th>
 
-            <tbody>
-              <tr v-if="loading">
-                <td colspan="8" class="text-center py-4 text-slate-500">
-                  กำลังโหลดข้อมูล...
-                </td>
-              </tr>
+                  <th v-if="activeTab === 'รอตรวจ' || activeTab === 'กำลังตรวจ'" class="w-3/12 text-center py-2">
+                    การดำเนินการ
+                  </th>
+                </tr>
+              </thead>
 
-              <tr v-else-if="filteredItems.length === 0">
-                <td colspan="8" class="text-center py-4 text-slate-500">
-                  ไม่พบข้อมูล
-                </td>
-              </tr>
+              <tbody>
+                <tr v-if="loading">
+                  <td colspan="8" class="text-center py-4 text-slate-500">
+                    กำลังโหลดข้อมูล...
+                  </td>
+                </tr>
 
-              <tr v-else v-for="(item, index) in filteredItems" :key="item.id"
-                class="even:bg-mist/40 hover:bg-mist transition-colors">
-                <td class="text-center py-2">{{ index + 1 }}</td>
+                <tr v-else-if="filteredItems.length === 0">
+                  <td colspan="8" class="text-center py-4 text-slate-500">
+                    ไม่พบข้อมูล
+                  </td>
+                </tr>
 
-                <td class="text-center py-2">{{ item.detail?.plate_no || "-" }}</td>
+                <tr v-else v-for="(item, index) in filteredItems" :key="item.id"
+                  class="even:bg-mist/40 hover:bg-mist transition-colors">
+                  <td class="text-center py-2">{{ index + 1 }}</td>
 
-                <!--ยี่ห้อ / รุ่น-->
-                <td v-if="activeTab === 'ทั้งหมด' || activeTab === 'รอตรวจ'" class="text-center py-2">
-                  {{ [item.detail?.brand, item.detail?.model].filter(Boolean).join(" ") || "-" }}
-                </td>
+                  <td class="text-center py-2">{{ item.detail?.plate_no || "-" }}</td>
 
-                <td class="text-center py-2">
-                  {{ item.organization?.abbr || "-" }}
-                </td>
+                  <!--ยี่ห้อ / รุ่น-->
+                  <td v-if="activeTab === 'ทั้งหมด' || activeTab === 'รอตรวจ'" class="text-center py-2">
+                    {{ [item.detail?.brand, item.detail?.model].filter(Boolean).join(" ") || "-" }}
+                  </td>
 
-                <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
-                  <!-- คนนอกฝ่ายเปลี่ยนแบบฟอร์มไม่ได้ ดูได้อย่างเดียว -->
-                  <select v-if="item.detail && item.detail.form" v-model="item.detail.form.id"
-                    @change="updateForm(item)" :disabled="!canAct(item)"
-                    :title="canAct(item) ? '' : lockedText(item)"
-                    class="bg-white border border-line text-navy rounded-lg px-2 py-1 w-full min-w-[180px] text-sm focus:outline-none focus:border-navy disabled:bg-gray-100 disabled:text-slate-400 disabled:cursor-not-allowed">
-                    <option v-for="form in forms" :key="form.id" :value="form.id">
-                      {{ form.form_title }}
-                    </option>
-                  </select>
+                  <td class="text-center py-2">
+                    {{ item.organization?.abbr || "-" }}
+                  </td>
 
-                  <span v-else>-</span>
-                </td>
+                  <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
+                    <!-- คนนอกฝ่ายเปลี่ยนแบบฟอร์มไม่ได้ ดูได้อย่างเดียว -->
+                    <select v-if="item.detail && item.detail.form" v-model="item.detail.form.id"
+                      @change="updateForm(item)" :disabled="!canAct(item)" :title="canAct(item) ? '' : lockedText(item)"
+                      class="bg-white border border-line text-navy rounded-lg px-2 py-1 w-full min-w-[180px] text-sm focus:outline-none focus:border-navy disabled:bg-gray-100 disabled:text-slate-400 disabled:cursor-not-allowed">
+                      <option v-for="form in forms" :key="form.id" :value="form.id">
+                        {{ form.form_title }}
+                      </option>
+                    </select>
 
-                <!--มีสีพร้อมชื่อสเตตัสติดไปพร้อมกัน-->
-                <td class="text-center py-2">
-                  <span :style="{ backgroundColor: statusColor(item.statusid) }" class="inline-block w-3 h-3 rounded-full mr-2"></span>
-                  {{ item.status?.status || "-" }}
-                </td>
+                    <span v-else>-</span>
+                  </td>
 
-                <td v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="text-center py-2">
-                  {{
-                    item.inspections?.[0]?.inspection_date
-                      ? new Date(
-                        item.inspections[0].inspection_date,
-                      ).toLocaleDateString("th-TH", {
-                        day: "2-digit",
-                        month: "2-digit",
-                        year: "2-digit",
-                      })
-                      : "-"
-                  }}
-                </td>
+                  <!--มีสีพร้อมชื่อสเตตัสติดไปพร้อมกัน-->
+                  <td class="text-center py-2">
+                    <span :style="{ backgroundColor: statusColor(item.statusid) }"
+                      class="inline-block w-3 h-3 rounded-full mr-2"></span>
+                    {{ item.status?.status || "-" }}
+                  </td>
 
-                <td v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="text-center py-2">
-                  <div class="flex justify-center items-center">
-                    <!-- แท็บบันทึกผล: ปุ่มไปแก้คะแนน เฉพาะคนในฝ่ายของรถ คนนอกฝ่ายเห็นเป็นปุ่มเทา -->
-                    <button v-if="activeTab === 'บันทึกผล' && item.inspections?.[0]?.inspection_id" type="button"
-                      :disabled="!canAct(item)" @click="editScoring(item)"
-                      class="mr-2.5 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap transition-colors"
-                      :class="canAct(item)
-                        ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
-                        : 'bg-gray-200 text-slate-500 cursor-not-allowed'">
-                      {{ canAct(item) ? "แก้ไขการให้คะแนน" : lockedText(item) }}
-                    </button>
+                  <td v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="text-center py-2">
+                    {{
+                      item.inspections?.[0]?.inspection_date
+                        ? new Date(
+                          item.inspections[0].inspection_date,
+                        ).toLocaleDateString("th-TH", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "2-digit",
+                        })
+                        : "-"
+                    }}
+                  </td>
 
-                    <!-- แท็บอื่น: ไอคอนดูรายละเอียด ทุกคนเปิดได้ (คนนอกฝ่ายได้หน้าอ่านอย่างเดียว) -->
-                    <button style="margin-right: 10px" class="text-navy hover:text-gold transition-colors"
-                      v-if="activeTab !== 'บันทึกผล' && item.inspections?.[0]?.inspection_id" @click="
-                      viewInspection(item.inspections[0].inspection_id)
-                      " type="button">
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                        stroke="currentColor" class="size-6">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                          d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
-                      </svg>
-                    </button>
+                  <td v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ'" class="text-center py-2">
+                    <div class="flex justify-center items-center">
+                      <!-- แท็บบันทึกผลและส่งกลับแก้ไข: ปุ่มไปแก้คะแนน เฉพาะคนในฝ่ายของรถ คนนอกฝ่ายเห็นเป็นปุ่มเทา -->
+                      <button v-if="isEditTab && item.inspections?.[0]?.inspection_id" type="button"
+                        :disabled="!canAct(item)" @click="editScoring(item)"
+                        class="mr-2.5 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap transition-colors" :class="canAct(item)
+                          ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
+                          : 'bg-gray-200 text-slate-500 cursor-not-allowed'">
+                        {{ canAct(item) ? "แก้ไขการให้คะแนน" : lockedText(item) }}
+                      </button>
 
-                    <button v-if="item.inspections?.[0]?.inspection_id" type="button"
-                      :title="pdfBusyId === item.inspections[0].inspection_id ? 'กำลังดำเนินการ...' : 'ออกใบรายงานผล (PDF)'"
-                      :disabled="pdfBusyId !== null" :aria-busy="pdfBusyId === item.inspections[0].inspection_id"
-                      class="text-navy hover:text-gold disabled:cursor-wait transition-colors"
-                      @click="handleGeneratePdf(item.inspections[0].inspection_id)">
-                      <BusySpinner v-if="pdfBusyId === item.inspections[0].inspection_id" size="size-6" />
-                      <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                        stroke="currentColor" class="size-6">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                      </svg>
-                    </button>
+                      <!-- แท็บอื่น: ไอคอนดูรายละเอียด ทุกคนเปิดได้ (คนนอกฝ่ายได้หน้าอ่านอย่างเดียว) -->
+                      <button style="margin-right: 10px" class="text-navy hover:text-gold transition-colors"
+                        v-if="!isEditTab && item.inspections?.[0]?.inspection_id" @click="
+                          viewInspection(item.inspections[0].inspection_id)
+                          " type="button">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                          stroke="currentColor" class="size-6">
+                          <path stroke-linecap="round" stroke-linejoin="round"
+                            d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
+                        </svg>
+                      </button>
 
-                    <span v-if="!item.inspections?.[0]?.inspection_id">-</span>
-                  </div>
-                </td>
+                      <button v-if="item.inspections?.[0]?.inspection_id" type="button"
+                        :title="pdfBusyId === item.inspections[0].inspection_id ? 'กำลังดำเนินการ...' : 'ออกใบรายงานผล (PDF)'"
+                        :disabled="pdfBusyId !== null" :aria-busy="pdfBusyId === item.inspections[0].inspection_id"
+                        class="text-navy hover:text-gold disabled:cursor-wait transition-colors"
+                        @click="handleGeneratePdf(item.inspections[0].inspection_id)">
+                        <BusySpinner v-if="pdfBusyId === item.inspections[0].inspection_id" size="size-6" />
+                        <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                          stroke-width="1.5" stroke="currentColor" class="size-6">
+                          <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                        </svg>
+                      </button>
 
-                <!--เมื่อกดปุ่มเริ่มตรวจ จะเรียกใช้ createInspection พร้อมอัพเดทสถานะ-->
-                <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
-                  <button type="button" :disabled="!canAct(item)" @click="
-                    createInspection(
-                      2,
-                      item.id,
-                      item.detail?.form?.id,
-                      item,
-                    )
-                    " class="inline-block px-4 py-2 rounded-lg text-center whitespace-nowrap transition-colors" :class="canAct(item)
+                      <span v-if="!item.inspections?.[0]?.inspection_id">-</span>
+                    </div>
+                  </td>
+
+                  <!--เมื่อกดปุ่มเริ่มตรวจ จะเรียกใช้ createInspection พร้อมอัพเดทสถานะ-->
+                  <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
+                    <button type="button" :disabled="!canAct(item)" @click="
+                      createInspection(
+                        2,
+                        item.id,
+                        item.detail?.form?.id,
+                        item,
+                      )
+                      " class="inline-block px-4 py-2 rounded-lg text-center whitespace-nowrap transition-colors" :class="canAct(item)
                       ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
                       : 'bg-gray-200 text-slate-500 font-medium cursor-not-allowed'">
-                    {{ canAct(item) ? "เริ่มตรวจ" : lockedText(item) }}
-                  </button>
+                      {{ canAct(item) ? "เริ่มตรวจ" : lockedText(item) }}
+                    </button>
 
-                  <!-- ปุ่มรอง เป็นการเปิดดูเฉย ๆ ไม่ใช่สิ่งที่อยากให้กดก่อน
+                    <!-- ปุ่มรอง เป็นการเปิดดูเฉย ๆ ไม่ใช่สิ่งที่อยากให้กดก่อน
                        จึงทำเป็นปุ่มโปร่งให้ถอยไปอยู่หลังปุ่มเริ่มตรวจ -->
-                  <!-- ปิดไว้ก่อนจนกว่าจะทำฟีเจอร์ประวัติการตรวจ เพราะหน้าเดิมเป็นของระบบเครื่องจักรกล
+                    <!-- ปิดไว้ก่อนจนกว่าจะทำฟีเจอร์ประวัติการตรวจ เพราะหน้าเดิมเป็นของระบบเครื่องจักรกล
                        เปิดแล้วจะได้ลิงก์ที่ใช้งานไม่ได้ -->
-                  <button disabled title="ยังไม่เปิดใช้งาน"
-                    class="inline-block bg-white border border-line text-navy font-medium px-4 py-2 ml-2 rounded-lg text-center opacity-50 cursor-not-allowed">
-                    ประวัติการตรวจ
-                  </button>
-                </td>
+                    <button disabled title="ยังไม่เปิดใช้งาน"
+                      class="inline-block bg-white border border-line text-navy font-medium px-4 py-2 ml-2 rounded-lg text-center opacity-50 cursor-not-allowed">
+                      ประวัติการตรวจ
+                    </button>
+                  </td>
 
-                <td v-if="activeTab === 'กำลังตรวจ'" class="text-center py-2">
-                  <button v-if="item.inspections?.[0]?.inspection_id" type="button" :disabled="!canAct(item)"
-                    @click="editScoring(item)"
-                    class="inline-block px-4 py-2 rounded-lg text-center whitespace-nowrap transition-colors" :class="canAct(item)
-                      ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
-                      : 'bg-gray-200 text-slate-500 font-medium cursor-not-allowed'">
-                    {{ canAct(item) ? "บันทึกผลการตรวจสภาพ" : lockedText(item) }}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                  <td v-if="activeTab === 'กำลังตรวจ'" class="text-center py-2">
+                    <button v-if="item.inspections?.[0]?.inspection_id" type="button" :disabled="!canAct(item)"
+                      @click="editScoring(item)"
+                      class="inline-block px-4 py-2 rounded-lg text-center whitespace-nowrap transition-colors" :class="canAct(item)
+                        ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
+                        : 'bg-gray-200 text-slate-500 font-medium cursor-not-allowed'">
+                      {{ canAct(item) ? "บันทึกผลการตรวจสภาพ" : lockedText(item) }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -293,6 +299,12 @@ export default {
       },
     },
 
+    // แท็บที่ปุ่มท้ายแถวเป็น "แก้ไขการให้คะแนน" แทนไอคอนดูรายละเอียด
+    // งานในสองแท็บนี้ยังแก้ได้ (ยังไม่ปิดงาน) ส่วนแท็บเสร็จสิ้น/ทั้งหมดเป็นไอคอนดูเหมือนเดิม
+    isEditTab() {
+      return this.activeTab === "บันทึกผล" || this.activeTab === "ส่งกลับแก้ไข";
+    },
+
     filteredItems() {
       let filtered = [];
 
@@ -302,6 +314,9 @@ export default {
         // ถ้ากดปุ่มบันทึกผล ให้แสดงรายการที่ส่งผลแล้วแต่ยังไม่ปิดงาน
         // 3 บันทึกผล / 4 ลงนามแล้ว รออนุมัติ / 5 อนุมัติแล้ว 1 คน
         // เทียบด้วยเลขสถานะ ไม่ใช่ชื่อ เพราะชื่อสถานะเปลี่ยนได้ (migration 021 เปลี่ยนชื่อ 4 และ 5)
+      } else if (this.activeTab === "ส่งกลับแก้ไข") {
+        // 7 ส่งกลับแก้ไข (ถูกตีกลับ รอผู้ตรวจแก้แล้วส่งผลใหม่)
+        filtered = this.vehicles.filter((item) => Number(item.statusid) === 7);
       } else if (this.activeTab === "บันทึกผล") {
         filtered = this.vehicles.filter((item) => [3, 4, 5].includes(Number(item.statusid)));
       } else {
@@ -601,7 +616,7 @@ export default {
           Swal.fire(
             "ดาวน์โหลดไฟล์แล้ว",
             "เบราว์เซอร์บล็อกการเปิดแท็บใหม่ จึงบันทึกไฟล์ลงเครื่องให้แทน " +
-              "ถ้าต้องการดูพรีวิว ให้อนุญาตป๊อปอัปของเว็บนี้",
+            "ถ้าต้องการดูพรีวิว ให้อนุญาตป๊อปอัปของเว็บนี้",
             "info",
           );
         }
