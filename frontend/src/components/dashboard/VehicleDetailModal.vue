@@ -1,4 +1,6 @@
 <!-- หน้าต่างรายละเอียดรถจากแดชบอร์ด 9.2 ดูอย่างเดียว ไม่มีทางแก้ข้อมูล
+     ผัง: ทะเบียน -> แถบสรุป (สถานะ + ผลการตรวจ) -> การ์ดข้อมูลรถ -> การ์ดการตรวจสภาพ
+          (รวมผู้ลงนาม/ผู้อนุมัติเป็นขั้นตอน ✔ ทำแล้ว / ○ ยังรอ) -> ปุ่ม PDF กึ่งกลาง
      ข้อมูลรถมาจากแถวในตาราง (โหลดมากับแดชบอร์ดแล้ว)
      ผู้ลงนาม/ผู้อนุมัติโหลดเพิ่มเฉพาะเมื่อมีผลตรวจ
      ปุ่ม PDF ใช้ตัวสร้างรายงานเดิม แสดงเมื่อมีผลตรวจแล้วเท่านั้น -->
@@ -44,6 +46,30 @@ export default {
     },
     canPdf() {
       return Boolean(this.v.inspection_id);
+    },
+    // มีผลส่งแล้ว (บันทึกผลขึ้นไป) จึงมีขั้นตอนผู้ลงนามให้แสดง
+    hasResult() {
+      return Boolean(this.v.inspection_id) && HAS_RESULT.has(this.v.statusid);
+    },
+    // ผู้ลงนาม/ผู้อนุมัติเป็นขั้นตอนเรียงกัน ผู้อนุมัติใส่ลำดับ จะได้รู้ว่าขาดคนที่เท่าไร
+    steps() {
+      let approver = 0;
+      return this.signerRows.map((s) => {
+        const isApprover = s.role === "approve" || s.placeholder;
+        if (isApprover) approver += 1;
+        return {
+          label: isApprover ? `ผู้อนุมัติคนที่ ${approver}` : roleLabel(s),
+          name: s.placeholder ? "—" : s.name || s.usercode,
+          done: !!s.signed,
+          status: rowStatus(s) + (s.signed && s.approve_date ? ` ${thaiDate(s.approve_date)}` : ""),
+        };
+      });
+    },
+    // ข้อความในแถบสรุปเมื่อยังไม่มีคะแนน
+    scoreHint() {
+      if (this.v.score !== null && this.v.score !== undefined) return "";
+      if (this.v.statusid === 0) return "ยังไม่มีแผนการตรวจในปีนี้";
+      return "คะแนนแสดงเมื่ออนุมัติครบแล้ว";
     },
   },
   created() {
@@ -112,65 +138,84 @@ export default {
           </button>
         </div>
 
-        <!-- ข้อมูลรถ -->
-        <section>
-          <h3 class="text-sm font-semibold text-navy mb-2">ข้อมูลรถ</h3>
-          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
-            <div><dt class="text-slate-500">ยี่ห้อ / รุ่น</dt><dd>{{ [v.brand, v.model].filter(Boolean).join(" ") || "-" }}</dd></div>
-            <div><dt class="text-slate-500">หน่วยงาน</dt><dd>{{ unitText }}</dd></div>
-            <div><dt class="text-slate-500">อายุการใช้งาน</dt><dd>{{ ageText(v.age) }}<span v-if="v.first_use_date" class="text-slate-500"> (เริ่มใช้ {{ thaiDate(v.first_use_date) }})</span></dd></div>
-            <div><dt class="text-slate-500">สถานะการใช้งาน</dt><dd>{{ v.vehicle_status_label }}</dd></div>
-          </dl>
-        </section>
-
-        <!-- ผลตรวจของปีที่เลือก -->
-        <section>
-          <h3 class="text-sm font-semibold text-navy mb-2">การตรวจสภาพปี {{ year }}</h3>
-          <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-2 text-sm">
-            <div>
-              <dt class="text-slate-500">สถานะ</dt>
-              <dd class="flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: statusColor(v.statusid) }"></span>
-                {{ statusName }}
-              </dd>
-            </div>
-            <div><dt class="text-slate-500">วันที่ตรวจ</dt><dd>{{ v.inspection_date ? thaiDate(v.inspection_date) : "-" }}</dd></div>
-            <div>
-              <dt class="text-slate-500">ผลการตรวจ</dt>
-              <dd :style="v.is_unfit === null ? {} : { color: v.is_unfit ? resultColors.fail : resultColors.pass }"
-                class="font-medium">{{ scoreText(v) }}</dd>
-            </div>
-          </dl>
-          <p v-if="v.statusid !== 6 && v.statusid !== 0" class="mt-2 text-xs text-slate-500">
-            คะแนนแสดงเมื่อการตรวจเสร็จสิ้น (อนุมัติครบ) แล้วเท่านั้น
+        <!-- แถบสรุป: สิ่งที่คนเปิดหน้าต่างนี้อยากรู้ก่อน -->
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-mist border border-line px-4 py-3 text-left">
+          <p class="flex items-center gap-2 font-medium text-navy">
+            <span class="w-3 h-3 rounded-full shrink-0" :style="{ backgroundColor: statusColor(v.statusid) }"></span>
+            {{ statusName }}
           </p>
+          <p v-if="!scoreHint" class="font-semibold"
+            :style="v.is_unfit === null ? {} : { color: v.is_unfit ? resultColors.fail : resultColors.pass }">
+            {{ scoreText(v) }}
+          </p>
+          <p v-else class="text-sm text-slate-500">{{ scoreHint }}</p>
+        </div>
+
+        <!-- ข้อมูลรถ -->
+        <section class="border border-line rounded-lg overflow-hidden text-left">
+          <h3 class="bg-mist border-b border-line px-4 py-2 text-sm font-semibold text-navy">ข้อมูลรถ</h3>
+          <!-- คอลัมน์เดียว ลาเบลกว้างเท่ากันทุกแถว ข้อมูลจึงเริ่มที่แนวเดียวกัน -->
+          <div class="grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-2 px-4 py-3 text-sm">
+            <span class="text-slate-500">ยี่ห้อ / รุ่น</span>
+            <span class="text-navy">{{ [v.brand, v.model].filter(Boolean).join(" ") || "-" }}</span>
+            <span class="text-slate-500">หน่วยงาน</span>
+            <span class="text-navy">{{ unitText }}</span>
+            <span class="text-slate-500">อายุการใช้งาน</span>
+            <span class="text-navy">
+              {{ ageText(v.age) }}
+              <span v-if="v.first_use_date" class="text-slate-500">(เริ่มใช้ {{ thaiDate(v.first_use_date) }})</span>
+            </span>
+            <span class="text-slate-500">สถานะการใช้งาน</span>
+            <span class="text-navy">{{ v.vehicle_status_label }}</span>
+          </div>
         </section>
 
-        <!-- ผู้ลงนามและผู้อนุมัติ -->
-        <section v-if="signInfo || signError">
-          <h3 class="text-sm font-semibold text-navy mb-2">ผู้ลงนามและผู้อนุมัติ</h3>
-          <p v-if="signError" class="text-sm text-red-700">{{ signError }}</p>
-          <p v-else-if="!signerRows.length" class="text-sm text-slate-500">ยังไม่ได้ระบุผู้ลงนาม</p>
-          <ul v-else class="divide-y divide-line border border-line rounded-lg text-sm">
-            <li v-for="(s, i) in signerRows" :key="i" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <div>
-                <span class="text-navy">{{ s.placeholder ? "—" : s.name || s.usercode }}</span>
-                <span class="text-slate-500"> · {{ roleLabel(s) }}</span>
-              </div>
-              <span class="text-xs" :class="s.signed ? 'text-green-700' : 'text-slate-500'">
-                {{ rowStatus(s) }}<template v-if="s.signed && s.approve_date"> {{ thaiDate(s.approve_date) }}</template>
-              </span>
-            </li>
-          </ul>
+        <!-- การตรวจสภาพของปีที่เลือก + ขั้นตอนลงนาม/อนุมัติ -->
+        <section class="border border-line rounded-lg overflow-hidden text-left">
+          <h3 class="bg-mist border-b border-line px-4 py-2 text-sm font-semibold text-navy">การตรวจสภาพปี {{ year }}</h3>
+          <div class="px-4 py-3 text-sm space-y-2">
+            <div class="grid grid-cols-[8.5rem_1fr] gap-x-3">
+              <span class="text-slate-500">วันที่ตรวจ</span>
+              <span class="text-navy">{{ v.inspection_date ? thaiDate(v.inspection_date) : "-" }}</span>
+            </div>
+
+            <p v-if="signError" class="text-red-700">{{ signError }}</p>
+            <p v-else-if="!hasResult" class="text-slate-500">ยังไม่ได้ส่งผลการตรวจ จึงยังไม่มีผู้ลงนาม</p>
+            <p v-else-if="!signInfo" class="text-slate-500">กำลังโหลดผู้ลงนาม...</p>
+            <p v-else-if="!steps.length" class="text-slate-500">ยังไม่ได้ระบุผู้ลงนาม</p>
+            <!-- ตารางมีเส้น 3 คอลัมน์ ชื่อและสถานะจัดกึ่งกลาง อ่านทีละแถวได้ง่าย -->
+            <table v-else class="w-full border border-line text-sm">
+              <thead class="bg-mist text-navy">
+                <tr>
+                  <th class="border border-line px-3 py-1.5 text-left font-medium">บทบาท</th>
+                  <th class="border border-line px-3 py-1.5 text-center font-medium">ชื่อ</th>
+                  <th class="border border-line px-3 py-1.5 text-center font-medium">สถานะ</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(st, i) in steps" :key="i">
+                  <td class="border border-line px-3 py-2 text-left text-slate-600">
+                    <span class="inline-block w-4 font-semibold" :class="st.done ? 'text-green-700' : 'text-slate-400'"
+                      :aria-label="st.done ? 'ทำแล้ว' : 'ยังรอ'">{{ st.done ? "✔" : "○" }}</span>
+                    {{ st.label }}
+                  </td>
+                  <td class="border border-line px-3 py-2 text-center text-navy">{{ st.name }}</td>
+                  <td class="border border-line px-3 py-2 text-center text-xs whitespace-nowrap"
+                    :class="st.done ? 'text-green-700' : 'text-slate-500'">{{ st.status }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-line">
+        <!-- ปุ่มเดียวของหน้าต่าง วางกึ่งกลาง -->
+        <div class="flex flex-col items-center gap-2 pt-1">
           <button v-if="canPdf" type="button" :disabled="pdfBusy" @click="openPdf"
-            class="bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            class="bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-6 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
             {{ pdfBusy ? "กำลังสร้าง PDF..." : "ดูรายงาน PDF" }}
           </button>
           <span v-else class="text-sm text-slate-500">ยังไม่มีผลตรวจในปีนี้ จึงยังไม่มีรายงาน PDF</span>
-          <p v-if="pdfError" class="w-full text-sm text-orange-700">{{ pdfError }}</p>
+          <p v-if="pdfError" class="text-sm text-orange-700 text-center">{{ pdfError }}</p>
         </div>
       </div>
     </div>
