@@ -33,7 +33,8 @@ const {
   inspectiondetails,
   inspecsubdetails,
 } = require("../models");
-const { loadTemplate } = require("../services/templateService");
+// ใช้เกณฑ์ที่ล็อกไว้กับรอบตรวจตอนเริ่มตรวจ ไม่ใช่เกณฑ์ปัจจุบัน (services/criteriaService.js)
+const { loadTemplateFor } = require("../services/criteriaService");
 const { scoreInspection } = require("../services/scoring");
 const {
   notifyAfterAssign,
@@ -66,7 +67,7 @@ async function loadContext(inspectionId) {
   const vehicle = await ChkVehicle.findByPk(plan.vehicle_id);
   if (!vehicle) return { error: { code: 404, message: "ไม่พบยานพาหนะของรอบนี้" } };
 
-  const template = await loadTemplate(vehicle.form_id);
+  const template = await loadTemplateFor(vehicle.form_id, inspection.criteria_snapshot);
   if (!template) return { error: { code: 404, message: "ไม่พบแบบตรวจของยานพาหนะนี้" } };
 
   return { inspection, plan, vehicle, template };

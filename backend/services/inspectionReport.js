@@ -6,6 +6,7 @@
 // ผลที่ยังไม่อนุมัติครบ ยังไม่ใช่ผลทางการ
 const { sequelize } = require("../models");
 const { loadTemplate } = require("./templateService");
+const { applySnapshot } = require("./criteriaService");
 const { scoreInspection } = require("./scoring");
 
 const STATUS_DONE = 6;
@@ -64,7 +65,7 @@ async function buildReport({ year, orgid, verdict }) {
   const [rows] = await sequelize.query(
     `SELECT
         i.inspection_id, i.inspection_date, i.mile, i.age_source, i.age_years, i.age_months,
-        i.tor_required, i.tor_result, i.summary_score, i.is_unfit,
+        i.tor_required, i.tor_result, i.summary_score, i.is_unfit, i.criteria_snapshot,
         i.unit_id_snapshot, i.division_snapshot, i.section_snapshot,
         p.id AS plan_id, p.year, p.orgid AS plan_orgid,
         v.vehicle_id,
@@ -152,7 +153,8 @@ async function buildReport({ year, orgid, verdict }) {
   let seq = 0;
 
   for (const row of rows) {
-    const template = templates[row.form_id];
+    // เกณฑ์ที่ล็อกไว้ตอนเริ่มตรวจของรอบนี้ (ไม่มีสำเนา = เกณฑ์ปัจจุบัน)
+    const template = applySnapshot(templates[row.form_id], row.criteria_snapshot);
     const answerList = answersByInspection[row.inspection_id] || [];
 
     const answers = {};

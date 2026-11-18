@@ -12,6 +12,16 @@ const inspections = require("../models/chk_inspection.js");
 const inspectionsubdetail = require("../models/chk_inspecsubdetail");
 // เริ่มตรวจได้เฉพาะรถในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
 const { checkPlanIds, checkInspectionId, sendForbidden } = require("../services/orgAccess");
+// ล็อกเกณฑ์คะแนนไว้กับรอบตรวจตอนเริ่มตรวจ (migration 022)
+const { snapshotForForm } = require("../services/criteriaService");
+const { ChkCheckupplan, ChkVehicle } = require("../models");
+
+// สำเนาเกณฑ์ปัจจุบันของแบบตรวจที่รถของแผนนี้ใช้
+async function criteriaForPlan(planId) {
+  const plan = await ChkCheckupplan.findByPk(planId, { attributes: ["vehicle_id"] });
+  const vehicle = plan ? await ChkVehicle.findByPk(plan.vehicle_id, { attributes: ["form_id"] }) : null;
+  return vehicle ? snapshotForForm(vehicle.form_id) : null;
+}
 
 // GET /vehicle-inspection/form-items/:form_id - ดึงหมวดการตรวจ (items) ของแบบฟอร์มนั้น
 exports.getFormItems = async (req, res) => {
@@ -52,6 +62,10 @@ exports.createInspection = async (req, res) => {
     // เดิมตอบ 400 ทำให้ "เริ่มตรวจ" ค้างถาวร เมื่อรอบก่อนสร้าง inspection สำเร็จ
     // แต่ไปพังตอนสร้างรายการตรวจ (details) ต่อ
     if (existingInspection) {
+      // รอบที่สร้างค้างไว้ก่อนมีระบบล็อกเกณฑ์ ยังไม่มีสำเนา ให้ล็อกตอนนี้
+      if (!existingInspection.criteria_snapshot) {
+        await existingInspection.update({ criteria_snapshot: await criteriaForPlan(plan_id) });
+      }
       return res.status(200).json({
         message: "Inspection already exists for this plan_id",
         inspection_id: existingInspection.inspection_id,
@@ -64,6 +78,8 @@ exports.createInspection = async (req, res) => {
       inspection_date: new Date(),
       summary_score: 0,
       update_by: req.user.usercode || req.user.name || null,
+      // เกณฑ์คะแนน ณ ตอนเริ่มตรวจ แก้เกณฑ์ภายหลังไม่กระทบรอบนี้
+      criteria_snapshot: await criteriaForPlan(plan_id),
     });
 
     res.status(201).json({

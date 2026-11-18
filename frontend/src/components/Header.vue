@@ -25,6 +25,7 @@ export default {
         { path: "/sign", label: "ลงนาม", roles: ["superadmin", "admin"] },
         { path: "/report", label: "รายงาน", roles: ["superadmin", "admin"] },
         { path: "/manage", label: "จัดการข้อมูล", roles: ["superadmin"] },
+        { path: "/criteria", label: "เกณฑ์คะแนน", roles: ["superadmin"] },
       ];
     },
 

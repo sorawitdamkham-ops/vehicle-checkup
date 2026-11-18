@@ -28,6 +28,8 @@ const ChkInspection = sequelize.define(
     // เลิกใช้แล้ว: ช่องบังคับต้องแนบรูปจริงเท่านั้น โค้ดไม่อ่านและไม่เขียนคอลัมน์นี้อีก
     // คงไว้ในโมเดลให้ตรงกับตารางจริง จนกว่าจะมี migration ลบคอลัมน์
     photo_missing_reasons: { type: DataTypes.JSON, allowNull: true },
+    // สำเนาเกณฑ์คะแนน ณ ตอนเริ่มตรวจ (migration 022) ดู services/criteriaService.js
+    criteria_snapshot: { type: DataTypes.JSON, allowNull: true },
     // สำเนาสังกัดระดับกอง/แผนก ณ ตอนส่งผล (migration 015)
     // เก็บทั้ง id และชื่อ เพราะ id ตอบว่า "หน่วยไหน" ส่วนชื่อตอบว่า "ตอนนั้นเรียกว่าอะไร"
     // ซึ่งต่างกันจริง เพราะ กฟผ. เปลี่ยนชื่อและควบหน่วยงานได้

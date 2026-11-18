@@ -1,5 +1,6 @@
-const { ChkVehicle } = require("../models");
+const { ChkVehicle, ChkInspection, ChkCheckupplan } = require("../models");
 const { loadTemplate } = require("../services/templateService");
+const { loadTemplateFor } = require("../services/criteriaService");
 const { scoreInspection, sanitizeAnswers } = require("../services/scoring");
 
 // POST /scoring/preview  คำนวณคะแนนจากคำตอบ โดยไม่บันทึกอะไรลงฐานข้อมูล
@@ -13,7 +14,18 @@ exports.preview = async (req, res) => {
         const vehicle = await ChkVehicle.findByPk(vehicleId);
         if (!vehicle) return res.status(404).json({ message: "ไม่พบรถ" });
 
-        const template = await loadTemplate(vehicle.form_id);
+        // มีรอบตรวจ = ใช้เกณฑ์ที่ล็อกไว้ตอนเริ่มตรวจ พรีวิวจะได้ตรงกับคะแนนที่บันทึกจริง
+        // ตรวจด้วยว่ารอบตรวจเป็นของรถคันนี้ ไม่งั้นยิง inspection_id ของคันอื่นมาปนได้
+        let template = null;
+        const inspectionId = Number(body.inspection_id);
+        if (Number.isInteger(inspectionId) && inspectionId > 0) {
+            const inspection = await ChkInspection.findByPk(inspectionId, { attributes: ["plan_id", "criteria_snapshot"] });
+            const plan = inspection ? await ChkCheckupplan.findByPk(inspection.plan_id, { attributes: ["vehicle_id"] }) : null;
+            if (plan && Number(plan.vehicle_id) === vehicleId) {
+                template = await loadTemplateFor(vehicle.form_id, inspection.criteria_snapshot);
+            }
+        }
+        if (!template) template = await loadTemplate(vehicle.form_id);
         if (!template) return res.status(404).json({ message: "ไม่พบแบบตรวจของรถคันนี้" });
 
         const result = scoreInspection(template, {

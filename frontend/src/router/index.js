@@ -20,6 +20,7 @@ import VehicleSignList from "../views/VehicleSignList.vue";
 import VehicleSign from "../views/VehicleSign.vue";
 import VehicleScoring from "../views/VehicleScoring.vue";
 import DashboardOrg from "../views/DashboardOrg.vue";
+import CriteriaManage from "../views/CriteriaManage.vue";
 
 // ── helper: หน้าหลักของทุก role ──────────────────────
 // เหลือ 2 role (superadmin, admin) ซึ่งใช้หน้าหลักเดียวกัน
@@ -219,6 +220,17 @@ const router = createRouter({
       component: UserManage,
       meta: {
         title: "จัดการผู้ใช้งาน - Checkup Online",
+        requiresAuth: true,
+        roles: ["superadmin"],
+      },
+    },
+    {
+      // แก้ไขเกณฑ์คะแนน (เฉพาะ superadmin หลังบ้านล็อกสิทธิ์ซ้ำที่ routes/criteriaRoutes.js)
+      path: "/criteria",
+      name: "CriteriaManage",
+      component: CriteriaManage,
+      meta: {
+        title: "แก้ไขเกณฑ์คะแนน - Checkup Online",
         requiresAuth: true,
         roles: ["superadmin"],
       },

@@ -21,6 +21,7 @@ const userManageRoutes = require("./routes/userManageRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const importRoutes = require("./routes/importRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const criteriaRoutes = require("./routes/criteriaRoutes");
 
 const { requireAuth, blockIfMustChangePassword } = require("./middlewares/authMiddleware");
 
@@ -71,6 +72,7 @@ app.use(BASE, userManageRoutes);
 app.use(BASE, reportRoutes);
 app.use(BASE, importRoutes);
 app.use(BASE, dashboardRoutes);
+app.use(BASE, criteriaRoutes);
 app.use(BASE, chkOrganizeRoutes);
 app.use(BASE, planRoutes);
 

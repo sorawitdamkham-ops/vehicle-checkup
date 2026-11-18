@@ -367,6 +367,8 @@ export default {
             const blank = (v) => (v === "" ? null : v);
             return {
                 vehicle_id: this.selectedVehicle?.vehicle_id,
+                // ให้พรีวิวใช้เกณฑ์ที่ล็อกไว้ตอนเริ่มตรวจของรอบนี้ ตรงกับคะแนนที่บันทึกจริง
+                inspection_id: this.planInspectionId,
                 inspection_date: this.inspectionDate,
                 mileage: blank(this.mileage),
                 age_manual: this.hasFirstUseDate ? null : { years: blank(this.ageYears), months: blank(this.ageMonths) },
