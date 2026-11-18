@@ -40,9 +40,11 @@ function toResponse({ source, plan, existingCount }) {
 
     // ตัวอย่างแถวที่จะเพิ่ม/อัปเดต ให้ผู้ใช้ตรวจตาว่าสังกัดและแบบตรวจถูกไหม
     sample_inserts: take(plan.inserts, SAMPLE_LIMIT).map((i) => i.data),
+    // แถวที่จะแก้ พร้อมรายการช่องที่เปลี่ยน (เดิม -> ใหม่) รถที่เหมือนเดิมไม่อยู่ในนี้
     sample_updates: take(plan.updates, SAMPLE_LIMIT).map((u) => ({
       ...u.data,
       moved_org: u.movedOrg,
+      changes: u.changes,
     })),
 
     // รถที่ไม่อยู่ในไฟล์ ส่งรายชื่อไปให้ดูก่อนตัดสินใจติ๊ก
@@ -93,7 +95,7 @@ exports.importVehicles = async (req, res) => {
       ...payload,
       confirmed: true,
       written: stats,
-      message: `นำเข้าเรียบร้อย เพิ่ม ${stats.inserted} คัน อัปเดต ${stats.updated} คัน`,
+      message: `นำเข้าเรียบร้อย เพิ่ม ${stats.inserted} คัน แก้ไข ${stats.updated} คัน`,
     });
   } catch (error) {
     console.error("import vehicles error:", error);

@@ -84,6 +84,16 @@ export default {
                 },
             ].filter((x) => x.rows.length);
         },
+        // ไม่มีอะไรต้องเขียน เพราะอะไร (ใช้เลือกข้อความในส่วนยืนยัน)
+        //   same        ทุกแถวเหมือนเดิม ไม่มีแถวถูกข้าม
+        //   allSkipped  ไม่มีแถวที่ใช้ได้เลย
+        //   partSkipped บางแถวเหมือนเดิม ที่เหลือถูกข้ามเพราะมีปัญหา
+        // รหัสที่ไม่ใช่ 7 หลักไม่นับเป็นปัญหา เพราะเป็นปกติของไฟล์ผังองค์กร
+        noWorkReason() {
+            if (!this.result || this.willAdd + this.willChange > 0) return null;
+            if (!this.unchanged) return "allSkipped";
+            return this.skipped ? "partSkipped" : "same";
+        },
         canConfirm() {
             return !!this.result && !this.written && !this.busy && this.willAdd + this.willChange > 0;
         },
@@ -302,7 +312,15 @@ export default {
                 </p>
             </div>
 
-            <p v-else-if="willAdd + willChange === 0" class="p-3 rounded bg-mist border border-line text-sm text-navy">
+            <p v-else-if="noWorkReason === 'allSkipped'" class="p-3 rounded bg-red-50 border border-red-200 text-sm text-red-800">
+                ไม่มีแถวที่นำเข้าได้ ไฟล์นี้อาจไม่ใช่ไฟล์ผังองค์กร หรือมีปัญหาตามรายการด้านบน
+                กรุณาแก้ไฟล์แล้วตรวจสอบใหม่
+            </p>
+            <p v-else-if="noWorkReason === 'partSkipped'" class="p-3 rounded bg-amber-50 border border-amber-200 text-sm text-amber-800">
+                ไม่มีข้อมูลใหม่หรือข้อมูลที่ต้องแก้ แถวที่เหลือ {{ skipped }} แถวถูกข้ามเพราะมีปัญหา
+                (ดูรายการด้านบน)
+            </p>
+            <p v-else-if="noWorkReason === 'same'" class="p-3 rounded bg-mist border border-line text-sm text-navy">
                 ข้อมูลในระบบตรงกับไฟล์นี้แล้ว ไม่มีอะไรต้องนำเข้า
             </p>
 

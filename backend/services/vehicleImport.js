@@ -153,6 +153,26 @@ const chassisKey = (value) => String(value || "").toUpperCase().replace(/\s+/g, 
 
 const plateText = (v) => `${v.plate_no || ""} ${v.plate_province || ""}`.trim();
 
+// ช่องที่มาจากไฟล์ (หรือคำนวณจากไฟล์) ใช้เทียบว่ารถคันเดิมเปลี่ยนอะไร และเขียนเฉพาะช่องเหล่านี้
+// ไม่รวม model / fuel_type / note เพราะไฟล์ไม่มีคอลัมน์นี้ ถ้าเขียนทั้งแถว
+// ค่าที่ผู้ดูแลกรอกไว้ที่หน้าจัดการยานพาหนะจะถูกล้างเป็นค่าว่างทุกครั้งที่นำเข้าซ้ำ
+// ไม่รวม status เพราะการนำเข้าไม่เปลี่ยนสถานะรถเดิม (ดูรอบที่ 1)
+const FILE_FIELDS = {
+  asset_no: "เลข กฟผ.",
+  plate_no: "ทะเบียน",
+  plate_province: "จังหวัด",
+  chassis_no: "หมายเลขคัสซี",
+  engine_no: "หมายเลขเครื่องยนต์",
+  brand: "ชื่อยานพาหนะ",
+  vehicle_type: "ลักษณะ/ประเภท",
+  first_use_date: "วันจดทะเบียน",
+  form_id: "แบบตรวจ",
+  orgid: "ฝ่าย",
+  unit_id: "กอง/แผนก",
+};
+
+const sameValue = (a, b) => String(a ?? "") === String(b ?? "");
+
 /**
  * ตัดสินใจว่าแต่ละแถวจะเพิ่ม อัปเดต หรือข้าม และรวบรวมเรื่องที่ต้องเตือน
  * ไม่เขียนฐานข้อมูลเลย ใช้ได้ทั้งตอนพรีวิวและตอนยืนยัน
@@ -303,9 +323,19 @@ function buildPlan(rows, orgIndex, existing, { retireMissing = false } = {}) {
 
   const inserts = [];
   const updates = [];
+  const unchanged = [];
   accepted.forEach(({ current, data }) => {
     if (!current) {
       inserts.push({ data });
+      return;
+    }
+
+    // เทียบทีละช่อง เหมือนทุกช่อง = ไม่แตะรถคันนี้เลย
+    const changes = Object.entries(FILE_FIELDS)
+      .filter(([field]) => !sameValue(current[field], data[field]))
+      .map(([field, label]) => ({ field, label, before: current[field] ?? null, after: data[field] ?? null }));
+    if (!changes.length) {
+      unchanged.push({ vehicle_id: current.vehicle_id });
       return;
     }
 
@@ -318,9 +348,18 @@ function buildPlan(rows, orgIndex, existing, { retireMissing = false } = {}) {
       notes.identityChanged.push({ asset_no: data.asset_no, text: parts.join(" · ") });
     }
 
+    // เขียนเฉพาะช่องที่เปลี่ยน
+    // รถที่เปลี่ยนทะเบียน/เลข กฟผ. ต้องเขียนทั้ง 3 ช่องนี้เสมอ เพราะ writePlan
+    // ปลดค่าเดิมออกก่อน (ทะเบียนชั่วคราว / เลข กฟผ. ว่าง) แล้วค่อยใส่ค่าใหม่
+    const fields = new Set(changes.map((c) => c.field));
+    if (plateChanged || assetChanged) ["plate_no", "plate_province", "asset_no"].forEach((f) => fields.add(f));
+    const patch = Object.fromEntries([...fields].map((f) => [f, data[f]]));
+
     updates.push({
       vehicle_id: current.vehicle_id,
       data,
+      patch,
+      changes,
       before: { orgid: current.orgid, unit_id: current.unit_id, status: current.status },
       movedOrg: current.orgid !== data.orgid || current.unit_id !== data.unit_id,
       identityChanged: plateChanged || assetChanged,
@@ -352,6 +391,7 @@ function buildPlan(rows, orgIndex, existing, { retireMissing = false } = {}) {
       rowsRead: rows.length,
       willInsert: inserts.length,
       willUpdate: updates.length,
+      unchanged: unchanged.length,
       movedOrg: updates.filter((u) => u.movedOrg).length,
       identityChanged: notes.identityChanged.length,
       skipped:
@@ -392,8 +432,9 @@ async function writePlan(plan) {
       );
     }
 
+    // เขียนเฉพาะช่องที่เปลี่ยน (patch) รถที่เหมือนเดิมไม่อยู่ใน updates อยู่แล้ว
     for (const item of plan.updates) {
-      await ChkVehicle.update(item.data, {
+      await ChkVehicle.update(item.patch, {
         where: { vehicle_id: item.vehicle_id },
         transaction: t,
       });
@@ -433,8 +474,10 @@ async function analyze(buffer, { retireMissing = false } = {}) {
   const source = await readSheet(buffer);
   const orgIndex = await loadOrgIndex();
   const existing = await ChkVehicle.findAll({
+    // ต้องมีทุกช่องใน FILE_FIELDS เพื่อเทียบว่ารถคันเดิมเปลี่ยนอะไร
     attributes: [
       "vehicle_id", "chassis_no", "asset_no", "plate_no", "plate_province",
+      "engine_no", "brand", "vehicle_type", "first_use_date",
       "orgid", "unit_id", "form_id", "status",
     ],
   });
