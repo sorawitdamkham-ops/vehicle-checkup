@@ -55,4 +55,7 @@ const onlySuperadmin = requireRole("superadmin");
 // ถ้าแยกแล้ววันหลังมีคนแก้ฝั่งเดียว พรีวิวกับของจริงจะไม่ตรงกัน
 router.post("/import/vehicles", onlySuperadmin, handleSheetUpload, importController.importVehicles);
 
+// ผังองค์กร (ฝ่าย/กอง/แผนก) ควรนำเข้าก่อนรถ เพราะไฟล์รถอ้างรหัสหน่วยงาน
+router.post("/import/orgs", onlySuperadmin, handleSheetUpload, importController.importOrgs);
+
 module.exports = router;

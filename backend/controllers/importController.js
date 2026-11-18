@@ -107,3 +107,90 @@ exports.importVehicles = async (req, res) => {
     return res.status(400).json({ message });
   }
 };
+
+// ───────────────────────────────────────────────────────────
+// POST /import/orgs   นำเข้าผังองค์กร (แท็บ "หน่วยงาน")
+// multipart: file (.xlsx), confirm ("true" = เขียนจริง)
+//
+// ตรรกะอยู่ที่ services/orgImport.js ใช้ร่วมกับคำสั่ง npm run import:orgs
+// ใช้ดีไซน์ 2 เฟสแบบเดียวกับนำเข้ารถ (ส่งไฟล์มาใหม่พร้อมธง confirm)
+// ไม่ลบและไม่ปิดใช้งานหน่วยงานที่ไม่มีในไฟล์ จึงไม่มีตัวเลือกแบบ retire_missing
+const orgImport = require("../services/orgImport");
+
+// ตัดฟิลด์ภายในออก ส่งเฉพาะที่หน้าเว็บใช้แสดง
+const orgRow = (x) => ({
+  costctr: x.costctr,
+  level: x.level,
+  abbr: x.abbr,
+  name: x.name,
+  parent: x.parentCode || null,
+  changes: x.changes || [],
+});
+
+function toOrgResponse({ source, cls, plan, existing, summary }) {
+  const all = [...plan.organizes, ...plan.sections, ...plan.departments];
+  const ofState = (state) => all.filter((x) => x.state === state);
+
+  return {
+    file: { sheet_name: source.sheetName, total_rows: source.totalRows, rows_read: summary.rows_read },
+    existing,
+    summary,
+    // ตัวอย่างแถวที่จะเพิ่ม และแถวที่จะแก้ (พร้อมค่าเดิม -> ค่าใหม่) ให้ผู้ใช้ตรวจตาก่อนยืนยัน
+    sample_new: take(ofState("new"), SAMPLE_LIMIT).map(orgRow),
+    sample_changed: take(ofState("changed"), SAMPLE_LIMIT).map(orgRow),
+    notes: {
+      missing_org: take(plan.notes.missingOrg, NOTE_LIMIT),
+      orphan_department: take(plan.notes.orphanDepartment, NOTE_LIMIT),
+      abbr_taken: take(plan.notes.abbrTaken, NOTE_LIMIT),
+      name_taken: take(plan.notes.nameTaken, NOTE_LIMIT),
+      name_too_long: take(plan.notes.nameTooLong, NOTE_LIMIT),
+      abbr_too_long: take(plan.notes.abbrTooLong, NOTE_LIMIT),
+      duplicate_in_file: take(cls.dropped.duplicate, NOTE_LIMIT),
+      // รหัสผิดรูปแบบมีได้เป็นพันแถว (ศูนย์ต้นทุนเครื่องจักร/สายส่ง) ส่งแค่ตัวอย่าง
+      bad_code: take(cls.dropped.badCode, 10),
+    },
+  };
+}
+
+exports.importOrgs = async (req, res) => {
+  try {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ message: "ไม่พบไฟล์ที่อัปโหลด" });
+    }
+
+    const confirm = req.body.confirm === "true" || req.body.confirm === true;
+
+    const analysis = await orgImport.analyze(req.file.buffer);
+    const payload = toOrgResponse(analysis);
+
+    if (analysis.summary.valid === 0) {
+      return res.status(400).json({
+        ...payload,
+        message: "ไม่พบรหัสหน่วยงาน 7 หลักในไฟล์ ตรวจว่ารหัสอยู่คอลัมน์ A และข้อมูลเริ่มแถว 4",
+      });
+    }
+
+    if (!confirm) {
+      return res.json({ ...payload, confirmed: false, message: "ตรวจไฟล์เรียบร้อย ยังไม่มีการเขียนฐานข้อมูล" });
+    }
+
+    const stats = await orgImport.writePlan(analysis.plan);
+    const added = stats.orgInserted + stats.unitInserted;
+    const updated = stats.orgUpdated + stats.unitUpdated;
+
+    return res.json({
+      ...payload,
+      confirmed: true,
+      written: stats,
+      message: `นำเข้าเรียบร้อย เพิ่ม ${added} หน่วยงาน แก้ไข ${updated} หน่วยงาน`,
+    });
+  } catch (error) {
+    console.error("import orgs error:", error);
+
+    const message = /zip|xlsx|corrupt|end of central/i.test(String(error.message))
+      ? "อ่านไฟล์ไม่สำเร็จ ไฟล์อาจไม่ใช่ .xlsx จริงหรือเสียหาย"
+      : error.message || "นำเข้าหน่วยงานไม่สำเร็จ";
+
+    return res.status(400).json({ message });
+  }
+};

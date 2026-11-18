@@ -1,4 +1,5 @@
-<!--เมนูนำเข้าข้อมูล (เฉพาะผู้ดูแลระบบ)-->
+<!--เมนูนำเข้าข้อมูล (เฉพาะผู้ดูแลระบบ) มี 2 แท็บ: ยานพาหนะ / หน่วยงาน-->
+<!--แท็บหน่วยงานอยู่ที่ components/OrgImportPanel.vue ส่วนแท็บยานพาหนะคือโค้ดในไฟล์นี้-->
 <!--
   ทำงานสองจังหวะ: ตรวจสอบ -> อ่านผล -> ยืนยัน
   ผู้ใช้เลือกไฟล์ครั้งเดียว กด 2 ครั้ง
@@ -11,11 +12,16 @@
 <script>
 import Swal from "sweetalert2";
 import api from "@/services/api";
+import OrgImportPanel from "@/components/OrgImportPanel.vue";
 
 export default {
     name: "ImportData",
+    components: { OrgImportPanel },
     data() {
         return {
+            // แท็บที่เปิดอยู่: vehicle | org
+            // ใช้ v-show ทั้งสองแท็บ สลับไปมาแล้วผลการตรวจที่ทำค้างไว้ไม่หาย
+            tab: "vehicle",
             file: null,
             result: null,      // ผลจากเฟสตรวจสอบ
             written: null,     // ผลจากเฟสยืนยัน
@@ -62,6 +68,14 @@ export default {
         },
     },
     methods: {
+        // สีปุ่มแท็บใช้กฎเดียวกับหน้าอื่น: แท็บที่เลือก พื้นกรมเข้ม ตัวอักษรทอง
+        tabClass(key) {
+            const base = "px-4 py-2 rounded-lg text-sm md:text-base font-medium transition-colors ";
+            return this.tab === key
+                ? base + "bg-navy text-gold shadow-sm"
+                : base + "bg-blue-200 text-navy hover:bg-blue-300";
+        },
+
         onFilePick(event) {
             this.file = event.target.files[0] || null;
             // เปลี่ยนไฟล์แล้วผลเดิมใช้ไม่ได้ ต้องกดตรวจสอบใหม่
@@ -132,8 +146,22 @@ export default {
                     class="bg-white border rounded px-3 py-1.5 text-sm hover:bg-gray-50">
                     &larr; กลับ
                 </button>
-                <h1 class="text-green-800 text-3xl font-bold">นำเข้าข้อมูลยานพาหนะ</h1>
+                <h1 class="text-green-800 text-3xl font-bold">นำเข้าข้อมูล</h1>
             </div>
+
+            <div class="flex flex-wrap gap-2 mb-2">
+                <button type="button" :class="tabClass('vehicle')" @click="tab = 'vehicle'">ยานพาหนะ</button>
+                <button type="button" :class="tabClass('org')" @click="tab = 'org'">หน่วยงาน</button>
+            </div>
+            <!-- ไฟล์รถอ้างรหัสหน่วยงาน ถ้าหน่วยงานยังไม่มีในระบบ รถคันนั้นจะถูกข้าม -->
+            <p class="mb-4 text-xs text-gray-600">
+                ถ้ามีทั้งไฟล์หน่วยงานและไฟล์ยานพาหนะ ให้นำเข้าหน่วยงานก่อน
+                เพราะไฟล์ยานพาหนะอ้างถึงหน่วยงาน ยานพาหนะของหน่วยงานที่ยังไม่มีในระบบจะถูกข้าม
+            </p>
+
+            <OrgImportPanel v-show="tab === 'org'" />
+
+            <div v-show="tab === 'vehicle'">
 
             <!-- ขั้นเลือกไฟล์ -->
             <section class="bg-white rounded-lg shadow p-5 mb-4">
@@ -317,6 +345,7 @@ export default {
                     </p>
                 </template>
             </section>
+            </div>
         </div>
     </div>
 </template>
