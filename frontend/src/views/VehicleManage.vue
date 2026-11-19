@@ -13,6 +13,7 @@ const emptyVehicle = () => ({
     plate_province: "",
     brand: "",
     vehicle_type: "",
+    color: "",
     chassis_no: "",
     engine_no: "",
     fuel_type: "",
@@ -42,6 +43,7 @@ export default {
             divisions: [],
             forms: [],
             vehicleTypes: [],
+            vehicleColors: [],
 
             filters: { search: "", orgid: "", form_id: "", status: "" },
 
@@ -82,6 +84,7 @@ export default {
                 this.divisions = res.data.divisions;
                 this.forms = res.data.forms;
                 this.vehicleTypes = res.data.vehicle_types;
+                this.vehicleColors = res.data.vehicle_colors || [];
             } catch (e) {
                 this.error = e.response?.data?.message || "โหลดตัวเลือกไม่สำเร็จ";
             }
@@ -131,6 +134,7 @@ export default {
                 plate_province: v.plate_province || "",
                 brand: v.brand || "",
                 vehicle_type: v.vehicle_type || "",
+                color: v.color || "",
                 chassis_no: v.chassis_no || "",
                 engine_no: v.engine_no || "",
                 fuel_type: v.fuel_type || "",
@@ -360,6 +364,7 @@ export default {
                                     <th class="text-center py-2 px-2">ทะเบียน</th>
                                     <th class="text-center py-2 px-2">ยี่ห้อ</th>
                                     <th class="text-center py-2 px-2">ลักษณะ/ประเภท</th>
+                                    <th class="text-center py-2 px-2">สี</th>
                                     <th class="text-center py-2 px-2">หน่วยงาน</th>
                                     <th class="text-center py-2 px-2">สถานะ</th>
                                     <th class="text-center py-2 px-2">การดำเนินการ</th>
@@ -373,6 +378,7 @@ export default {
                                     <td class="py-2 px-2">{{ v.plate_no }} {{ v.plate_province }}</td>
                                     <td class="py-2 px-2">{{ v.brand || "-" }}</td>
                                     <td class="py-2 px-2">{{ v.vehicle_type || "-" }}</td>
+                                    <td class="py-2 px-2">{{ v.color || "-" }}</td>
                                     <td class="py-2 px-2">{{ orgLabel(v) }}</td>
                                     <td class="text-center py-2 px-2">
                                         <span class="text-xs px-2 py-1 rounded"
@@ -392,7 +398,7 @@ export default {
                                     </td>
                                 </tr>
                                 <tr v-if="!vehicles.length">
-                                    <td colspan="7" class="text-center py-4 text-slate-500">ไม่พบข้อมูล</td>
+                                    <td colspan="8" class="text-center py-4 text-slate-500">ไม่พบข้อมูล</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -466,6 +472,18 @@ export default {
                             :class="{ '!bg-gray-100': readonly }" placeholder="พิมพ์เองหรือเลือกจากรายการแนะนำ" />
                         <datalist id="vehicleTypeList">
                             <option v-for="t in vehicleTypes" :key="t" :value="t" />
+                        </datalist>
+                    </label>
+
+                    <!-- สีปัจจุบันของรถ ผู้ตรวจยืนยัน/แก้สีจริงตอนตรวจได้ แต่ค่านี้เปลี่ยนเฉพาะที่หน้านี้
+                         หรือปุ่ม "อัปเดตสีในข้อมูลรถ" ในหน้าลงนาม (superadmin) -->
+                    <label class="block">
+                        <span class="text-sm text-slate-600">สี</span>
+                        <input v-model="draft.color" :readonly="readonly" list="vehicleColorList" maxlength="50"
+                            class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
+                            :class="{ '!bg-gray-100': readonly }" placeholder="พิมพ์เองหรือเลือกจากรายการแนะนำ" />
+                        <datalist id="vehicleColorList">
+                            <option v-for="c in vehicleColors" :key="c" :value="c" />
                         </datalist>
                     </label>
 

@@ -15,6 +15,7 @@ const {
   validateVehicle,
   toVehicleRow,
   VEHICLE_TYPE_SUGGESTIONS,
+  VEHICLE_COLOR_SUGGESTIONS,
 } = require("../services/vehicleRules");
 
 const includeRefs = [
@@ -97,6 +98,7 @@ exports.options = async (req, res) => {
       divisions,
       forms,
       vehicle_types: VEHICLE_TYPE_SUGGESTIONS,
+      vehicle_colors: VEHICLE_COLOR_SUGGESTIONS,
     });
   } catch (error) {
     console.error("vehicle options error:", error);

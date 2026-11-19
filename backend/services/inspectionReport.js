@@ -74,6 +74,8 @@ async function buildReport({ year, orgid, verdict }) {
         COALESCE(i.plate_snapshot, v.plate_no) AS plate_no,
         COALESCE(i.plate_province_snapshot, v.plate_province) AS plate_province,
         v.brand, v.model,
+        -- สีที่ผู้ตรวจยืนยันก่อน ถ้ายังไม่มีใช้สีปัจจุบันของรถ (กติกาเดียวกับใบรายงาน PDF)
+        COALESCE(i.color_snapshot, v.color) AS color,
         v.vehicle_type, v.first_use_date, v.form_id, v.orgid AS vehicle_orgid,
         o.name AS org_name, o.abbr AS org_abbr,
         f.form_title,
@@ -252,6 +254,7 @@ async function buildReport({ year, orgid, verdict }) {
       plateProvince: row.plate_province,
       brand: row.brand,
       vehicleType: row.vehicle_type,
+      color: row.color,
       formTitle: row.form_title,
       firstUseDate: thaiDate(row.first_use_date),
       ageYears: result ? result.age.years : null,

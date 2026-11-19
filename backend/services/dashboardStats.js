@@ -100,7 +100,7 @@ async function loadStatuses() {
  */
 async function loadVehicles(year, orgid = null) {
   const [rows] = await sequelize.query(
-    `SELECT v.vehicle_id, v.asset_no, v.plate_no, v.plate_province, v.brand, v.model,
+    `SELECT v.vehicle_id, v.asset_no, v.plate_no, v.plate_province, v.brand, v.model, v.color,
             v.first_use_date, v.orgid, v.unit_id, v.status AS vehicle_status,
             p.id AS plan_id, p.statusid,
             i.inspection_id, i.inspection_date, i.summary_score, i.is_unfit
@@ -278,6 +278,7 @@ async function orgDashboard(year, orgid) {
       asset_no: v.asset_no,
       brand: v.brand,
       model: v.model,
+      color: v.color, // สีปัจจุบันของรถ (หน้าต่างรายละเอียดรถ)
       first_use_date: dateOnly(v.first_use_date),
       age: ageOf(v.first_use_date, today),
       unit: unit ? { unit_id: unit.unit_id, abbr: unit.abbr, name: unit.name, unit_type: unit.unit_type } : null,

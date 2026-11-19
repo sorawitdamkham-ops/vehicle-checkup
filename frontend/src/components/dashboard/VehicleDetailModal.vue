@@ -158,6 +158,8 @@ export default {
           <div class="grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-2 px-4 py-3 text-sm">
             <span class="text-slate-500">ยี่ห้อ / รุ่น</span>
             <span class="text-navy">{{ [v.brand, v.model].filter(Boolean).join(" ") || "-" }}</span>
+            <span class="text-slate-500">สี</span>
+            <span class="text-navy">{{ v.color || "-" }}</span>
             <span class="text-slate-500">หน่วยงาน</span>
             <span class="text-navy">{{ unitText }}</span>
             <span class="text-slate-500">อายุการใช้งาน</span>

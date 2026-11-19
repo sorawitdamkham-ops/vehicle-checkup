@@ -1,17 +1,19 @@
 <!--เมนูนำเข้าข้อมูล (เฉพาะผู้ดูแลระบบ) มี 2 แท็บ แต่ละแท็บเป็นคอมโพเนนต์ของตัวเอง
       ยานพาหนะ -> components/VehicleImportPanel.vue  (POST /import/vehicles)
       หน่วยงาน -> components/OrgImportPanel.vue      (POST /import/orgs)
+      ผู้ใช้งาน -> components/UserImportPanel.vue     (POST /import/users)
     หน้านี้มีแค่หัวหน้า ปุ่มแท็บ และคำเตือนเรื่องลำดับการนำเข้า-->
 <script>
 import VehicleImportPanel from "@/components/VehicleImportPanel.vue";
 import OrgImportPanel from "@/components/OrgImportPanel.vue";
+import UserImportPanel from "@/components/UserImportPanel.vue";
 
 export default {
     name: "ImportData",
-    components: { VehicleImportPanel, OrgImportPanel },
+    components: { VehicleImportPanel, OrgImportPanel, UserImportPanel },
     data() {
         return {
-            // แท็บที่เปิดอยู่: vehicle | org
+            // แท็บที่เปิดอยู่: vehicle | org | user
             // ใช้ v-show ทั้งสองแท็บ สลับไปมาแล้วผลการตรวจที่ทำค้างไว้ไม่หาย
             tab: "vehicle",
         };
@@ -42,15 +44,17 @@ export default {
             <div class="flex flex-wrap gap-2 mb-2">
                 <button type="button" :class="tabClass('vehicle')" @click="tab = 'vehicle'">ยานพาหนะ</button>
                 <button type="button" :class="tabClass('org')" @click="tab = 'org'">หน่วยงาน</button>
+                <button type="button" :class="tabClass('user')" @click="tab = 'user'">ผู้ใช้งาน</button>
             </div>
             <!-- ไฟล์รถอ้างรหัสหน่วยงาน ถ้าหน่วยงานยังไม่มีในระบบ รถคันนั้นจะถูกข้าม -->
             <p class="mb-4 text-xs text-gray-600">
-                ถ้ามีทั้งไฟล์หน่วยงานและไฟล์ยานพาหนะ ให้นำเข้าหน่วยงานก่อน
-                เพราะไฟล์ยานพาหนะอ้างถึงหน่วยงาน ยานพาหนะของหน่วยงานที่ยังไม่มีในระบบจะถูกข้าม
+                ให้นำเข้าหน่วยงานก่อนเสมอ เพราะไฟล์ยานพาหนะและไฟล์ผู้ใช้งานอ้างถึงหน่วยงาน
+                แถวที่อ้างหน่วยงานที่ยังไม่มีในระบบจะถูกข้าม
             </p>
 
             <VehicleImportPanel v-show="tab === 'vehicle'" />
             <OrgImportPanel v-show="tab === 'org'" />
+            <UserImportPanel v-show="tab === 'user'" />
         </div>
     </div>
 </template>

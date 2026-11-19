@@ -173,6 +173,8 @@ exports.getOne = async (req, res) => {
         plate_snapshot: inspection.plate_snapshot,
         plate_province_snapshot: inspection.plate_province_snapshot,
         asset_no_snapshot: inspection.asset_no_snapshot,
+        // สีที่ผู้ตรวจยืนยัน (null = ยังไม่เคยบันทึก หน้าเว็บเติมสีจากข้อมูลรถให้)
+        color_snapshot: inspection.color_snapshot,
         org_abbr_snapshot: inspection.org_abbr_snapshot,
         org_name_snapshot: inspection.org_name_snapshot,
       },
@@ -189,6 +191,7 @@ exports.getOne = async (req, res) => {
         chassis_no: vehicle.chassis_no,
         engine_no: vehicle.engine_no,
         vehicle_type: vehicle.vehicle_type,
+        color: vehicle.color,
         plate_no: vehicle.plate_no,
         plate_province: vehicle.plate_province,
         brand: vehicle.brand,
@@ -468,6 +471,19 @@ exports.save = async (req, res) => {
     // เลขที่ระบุตัวรถ (ทะเบียน จังหวัด เลข กฟผ.) ใช้กฎเดียวกัน
     // เพราะตัวนำเข้าอัปเดตเลขเหล่านี้บนรถคันเดิมได้ ใบรายงานย้อนหลังต้องแสดงเลขตอนตรวจ
     // (เดิม plate_snapshot เขียนทุกครั้งที่บันทึก รวมฉบับร่าง เปลี่ยนมาเขียนตอนส่งผลอย่างเดียว)
+    // ── สีรถ ──
+    // ผู้ตรวจยืนยันสีที่เห็นจริง (หน้าเว็บเติมสีจากข้อมูลรถไว้ให้ แก้ได้ถ้ารถทำสีใหม่)
+    // เก็บทั้งตอนร่างและตอนส่ง เพราะเป็นค่าที่ผู้ตรวจกรอก ไม่ใช่สำเนาจากข้อมูลรถ
+    // ถ้าร่างไม่เก็บ ผู้ตรวจที่แก้สีแล้วปิดหน้าไปก่อนส่ง จะเห็นสีเดิมกลับมา
+    // ตอนส่งผลถ้าว่าง ใช้สีในข้อมูลรถ (= ยืนยันว่าสีตรงกับข้อมูลรถ)
+    // ไม่แก้ chk_vehicles.color ที่นี่ ให้ superadmin กดอัปเดตจากหน้าลงนามเอง (applyColor)
+    const colorInput = body.color === undefined ? undefined : String(body.color || "").trim().slice(0, 50);
+    const colorSnapshot = colorInput !== undefined
+      ? { color_snapshot: colorInput || (submit ? vehicle.color || null : null) }
+      : submit && !inspection.color_snapshot
+        ? { color_snapshot: vehicle.color || null }
+        : {};
+
     const unit = vehicle.unit;
     const unitSnapshot = submit
       ? {
@@ -519,6 +535,7 @@ exports.save = async (req, res) => {
           modify_note: modifyNote || null,
           ...certification,
           ...unitSnapshot,
+          ...colorSnapshot,
         },
         { transaction: t },
       );
@@ -600,5 +617,38 @@ exports.save = async (req, res) => {
   } catch (error) {
     console.error("save vehicle-inspection error:", error);
     return res.status(500).json({ message: "บันทึกผลการตรวจไม่สำเร็จ" });
+  }
+};
+
+// ───────────────────────────────────────────────────────────
+// PUT /vehicle-inspection/:inspection_id/apply-color   (เฉพาะ superadmin ล็อกที่ route)
+// อัปเดตสีในข้อมูลรถให้ตรงกับสีที่ผู้ตรวจยืนยันในรอบนี้
+// ใช้เมื่อรถทำสีใหม่แล้วข้อมูลรถยังไม่ถูกแก้ หน้าลงนามจะเตือนเมื่อสองค่าไม่ตรงกัน
+// แก้เฉพาะ chk_vehicles.color ไม่แตะผลตรวจหรือสำเนาของรอบตรวจใด ๆ
+exports.applyColor = async (req, res) => {
+  try {
+    const inspectionId = Number(req.params.inspection_id);
+    if (!Number.isInteger(inspectionId)) {
+      return res.status(400).json({ message: "inspection_id ไม่ถูกต้อง" });
+    }
+    const inspection = await ChkInspection.findByPk(inspectionId, { attributes: ["plan_id", "color_snapshot"] });
+    if (!inspection) return res.status(404).json({ message: "ไม่พบรอบการตรวจนี้" });
+    if (!inspection.color_snapshot) {
+      return res.status(400).json({ message: "รอบตรวจนี้ยังไม่มีสีที่ผู้ตรวจยืนยัน" });
+    }
+    const plan = await ChkCheckupplan.findByPk(inspection.plan_id, { attributes: ["vehicle_id"] });
+    const vehicle = plan ? await ChkVehicle.findByPk(plan.vehicle_id) : null;
+    if (!vehicle) return res.status(404).json({ message: "ไม่พบยานพาหนะของรอบนี้" });
+
+    const before = vehicle.color || null;
+    await vehicle.update({ color: inspection.color_snapshot });
+    return res.json({
+      message: `อัปเดตสีในข้อมูลรถเป็น "${inspection.color_snapshot}" เรียบร้อย`,
+      before,
+      color: inspection.color_snapshot,
+    });
+  } catch (error) {
+    console.error("applyColor error:", error);
+    return res.status(500).json({ message: "อัปเดตสีไม่สำเร็จ" });
   }
 };

@@ -33,6 +33,7 @@ const SUMMARY_COLUMNS = [
   { header: "จังหวัด", key: "plateProvince", width: 14 },
   { header: "ยี่ห้อ", key: "brand", width: 14 },
   { header: "ประเภทรถ", key: "vehicleType", width: 18 },
+  { header: "สี", key: "color", width: 10 },
   { header: "แบบตรวจ", key: "formTitle", width: 30 },
   { header: "วันเริ่มใช้งาน", key: "firstUseDate", width: 13 },
   { header: "อายุรถ (ปี)", key: "ageYears", width: 10, numFmt: INT_FORMAT },

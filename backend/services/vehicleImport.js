@@ -12,7 +12,7 @@
 //
 // รูปแบบไฟล์: ชีตแรก หัวตาราง 2 บรรทัด (แถว 2-3) ข้อมูลเริ่มแถว 4
 //   A ลำดับ | B สังกัด | C เลข กฟผ. | D ทะเบียนรถ | E จังหวัด
-//   F ชื่อรถ | G หมายเลขเครื่องยนต์ | H หมายเลขคัสซี | I ลักษณะ/ประเภท | J วันจดทะเบียน
+//   F ชื่อรถ | G หมายเลขเครื่องยนต์ | H หมายเลขคัสซี | I ลักษณะ/ประเภท | J วันจดทะเบียน | K สี
 //
 // กุญแจจับคู่ตอนนำเข้าซ้ำคือ chassis_no (หมายเลขคัสซี)
 // เพราะเป็นเลขที่ติดมากับตัวรถ ไม่ซ้ำและไม่เปลี่ยน
@@ -45,6 +45,7 @@ const COL = {
   chassis: 8,
   vehicleType: 9,
   registerDate: 10,
+  color: 11,
 };
 
 // ───────────────────────────────────────────────────────────
@@ -94,6 +95,7 @@ async function readSheet(buffer) {
       chassis_no: cellText(row, COL.chassis),
       vehicle_type: cellText(row, COL.vehicleType),
       first_use_date: cellText(row, COL.registerDate),
+      color: cellText(row, COL.color),
     };
     // แถวที่ไม่มีทั้งเลข กฟผ. ทะเบียน และหมายเลขคัสซี ถือว่าเป็นแถวว่าง/แถวท้ายตาราง
     // แถวที่มีข้อมูลแต่ไม่มีคัสซีต้องเก็บไว้ เพื่อไปแจ้งผู้ใช้ว่าถูกข้าม
@@ -166,6 +168,7 @@ const FILE_FIELDS = {
   brand: "ชื่อยานพาหนะ",
   vehicle_type: "ลักษณะ/ประเภท",
   first_use_date: "วันจดทะเบียน",
+  color: "สี",
   form_id: "แบบตรวจ",
   orgid: "ฝ่าย",
   unit_id: "กอง/แผนก",
@@ -477,7 +480,7 @@ async function analyze(buffer, { retireMissing = false } = {}) {
     // ต้องมีทุกช่องใน FILE_FIELDS เพื่อเทียบว่ารถคันเดิมเปลี่ยนอะไร
     attributes: [
       "vehicle_id", "chassis_no", "asset_no", "plate_no", "plate_province",
-      "engine_no", "brand", "vehicle_type", "first_use_date",
+      "engine_no", "brand", "vehicle_type", "first_use_date", "color",
       "orgid", "unit_id", "form_id", "status",
     ],
   });

@@ -125,6 +125,8 @@ router.post("/vehicle-inspection/subdetails/create", vehicleInspectionStartContr
 // บันทึกผลการตรวจสภาพ (สคีมาใหม่)
 router.get("/vehicle-inspection/:inspection_id", vehicleInspectionController.getOne);
 router.put("/vehicle-inspection/:inspection_id", vehicleInspectionController.save);
+// อัปเดตสีในข้อมูลรถตามสีที่ผู้ตรวจยืนยัน (เตือนอยู่ในหน้าลงนาม) เฉพาะ superadmin
+router.put("/vehicle-inspection/:inspection_id/apply-color", requireRole("superadmin"), vehicleInspectionController.applyColor);
 
 // ลงนาม 3 ขั้น
 router.get("/vehicle-inspection/:inspection_id/signers", vehicleSignController.getSigners);

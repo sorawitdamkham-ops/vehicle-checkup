@@ -19,6 +19,8 @@ export default {
     data() {
         return {
             selectedVehicle: null, // มาจากรอบตรวจที่เปิดอยู่
+            // สีที่ผู้ตรวจยืนยัน เติมจากข้อมูลรถไว้ให้ แก้ได้ถ้ารถทำสีใหม่ (ไม่เปลี่ยนสีในข้อมูลรถ)
+            vehicleColor: "",
             template: null,
             inspectionDate: todayYmd(),
             mileage: "",
@@ -66,6 +68,14 @@ export default {
         };
     },
     computed: {
+        // สีที่ผู้ตรวจกรอกต่างจากสีในข้อมูลรถไหม (ว่างทั้งคู่ถือว่าตรง)
+        colorDiffers() {
+            if (!this.selectedVehicle) return false;
+            return this.vehicleColor.trim() !== String(this.selectedVehicle.color || "").trim() && this.vehicleColor.trim() !== "";
+        },
+        colorSuggestions() {
+            return ["ขาว", "ดำ", "เทา", "บรอนซ์เงิน", "บรอนซ์ทอง", "น้ำตาล", "แดง", "ส้ม", "เหลือง", "เขียว", "ฟ้า", "น้ำเงิน", "ชมพู", "ม่วง"];
+        },
         hasFirstUseDate() {
             return !!(this.selectedVehicle && this.selectedVehicle.first_use_date);
         },
@@ -229,6 +239,7 @@ export default {
                 const data = res.data;
 
                 this.selectedVehicle = data.vehicle;
+                this.vehicleColor = data.inspection?.color_snapshot ?? data.vehicle.color ?? "";
                 this.template = data.template;
                 this.planStatusId = data.plan.statusid;
                 this.editable = data.editable;
@@ -292,6 +303,7 @@ export default {
                     is_modified: this.isModified,
                     modify_note: this.modifyNote,
                     certified: this.certified,
+                    color: this.vehicleColor,
                     submit,
                 });
 
@@ -485,6 +497,22 @@ export default {
                                 <b v-else class="text-orange-700">ไม่ทราบ</b>
                             </div>
                         </div>
+
+                        <!-- สีที่ผู้ตรวจเห็นจริง เติมจากข้อมูลรถไว้ให้ ถ้ารถทำสีใหม่ให้แก้ตรงนี้
+                             สีในข้อมูลรถไม่เปลี่ยน ผู้อนุมัติจะเห็นแถบเตือนและกดอัปเดตเอง -->
+                        <label v-if="selectedVehicle" class="mt-3 block max-w-sm">
+                            <span class="text-sm text-slate-600">สีรถ (ตามที่เห็นจริงตอนตรวจ)</span>
+                            <input v-model.trim="vehicleColor" :disabled="!editable" list="scoringColorList" maxlength="50"
+                                class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy disabled:bg-gray-100"
+                                placeholder="เช่น ขาว" />
+                            <datalist id="scoringColorList">
+                                <option v-for="c in colorSuggestions" :key="c" :value="c" />
+                            </datalist>
+                            <span v-if="colorDiffers" class="mt-1 block text-xs text-orange-700">
+                                ต่างจากสีในข้อมูลรถ ({{ selectedVehicle.color || "ไม่ได้ระบุ" }})
+                                ผู้อนุมัติจะเห็นและอัปเดตข้อมูลรถให้
+                            </span>
+                        </label>
                     </section>
 
                     <template v-if="selectedVehicle && template">

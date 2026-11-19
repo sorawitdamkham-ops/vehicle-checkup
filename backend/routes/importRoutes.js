@@ -58,4 +58,7 @@ router.post("/import/vehicles", onlySuperadmin, handleSheetUpload, importControl
 // ผังองค์กร (ฝ่าย/กอง/แผนก) ควรนำเข้าก่อนรถ เพราะไฟล์รถอ้างรหัสหน่วยงาน
 router.post("/import/orgs", onlySuperadmin, handleSheetUpload, importController.importOrgs);
 
+// รายชื่อผู้ใช้งานประจำปี (ต้องนำเข้าหน่วยงานก่อน เพราะไฟล์อ้างตัวย่อหน่วยงาน)
+router.post("/import/users", onlySuperadmin, handleSheetUpload, importController.importUsers);
+
 module.exports = router;

@@ -14,6 +14,7 @@ const ChkVehicle = sequelize.define(
     model: { type: DataTypes.STRING(100), allowNull: true },
     // ลักษณะ/ประเภท เช่น รถตรวจการณ์ กระบะบรรทุก (ข้อความอิสระ)
     vehicle_type: { type: DataTypes.STRING(150), allowNull: true },
+    color: { type: DataTypes.STRING(50), allowNull: true }, // สีปัจจุบันของรถ (migration 023)
     fuel_type: { type: DataTypes.STRING(30), allowNull: true },
     first_use_date: { type: DataTypes.DATEONLY, allowNull: true }, // วันที่ล้วน ไม่มีเวลา ไม่มีปัญหา timezone
     form_id: { type: DataTypes.INTEGER, allowNull: false },

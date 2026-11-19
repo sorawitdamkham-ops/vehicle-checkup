@@ -155,7 +155,7 @@ export default {
             <p class="mt-2 text-xs text-gray-500">
                 ไฟล์ .xlsx ขนาดไม่เกิน 10 MB · หัวตาราง 2 บรรทัด ข้อมูลเริ่มแถวที่ 4 ·
                 คอลัมน์: สังกัด, เลข กฟผ., ทะเบียนยานพาหนะ, จังหวัด, ชื่อยานพาหนะ,
-                หมายเลขเครื่องยนต์, หมายเลขคัสซี, ลักษณะ/ประเภท, วันจดทะเบียน
+                หมายเลขเครื่องยนต์, หมายเลขคัสซี, ลักษณะ/ประเภท, วันจดทะเบียน, สี (คอลัมน์ K)
             </p>
 
             <button type="button" :disabled="!file || busy" @click="send(false)"
@@ -285,6 +285,7 @@ export default {
                                 <th class="border px-2 py-1 text-left">ฝ่าย</th>
                                 <th class="border px-2 py-1 text-left">กอง/แผนก</th>
                                 <th class="border px-2 py-1 text-left">วันจดทะเบียน</th>
+                                <th class="border px-2 py-1 text-left">สี</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -296,6 +297,7 @@ export default {
                                 <td class="border px-2 py-1">{{ v.orgid }}</td>
                                 <td class="border px-2 py-1">{{ v.unit_id || "-" }}</td>
                                 <td class="border px-2 py-1">{{ v.first_use_date }}</td>
+                                <td class="border px-2 py-1">{{ v.color || "-" }}</td>
                             </tr>
                         </tbody>
                     </table>

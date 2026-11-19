@@ -70,6 +70,7 @@ function validateVehicle(input, { isNew = true } = {}) {
   if (clean(input.plate_no).length > 20) errors.push("ทะเบียนรถยาวเกิน 20 ตัวอักษร");
   if (clean(input.plate_province).length > 50) errors.push("จังหวัดยาวเกิน 50 ตัวอักษร");
   if (clean(input.asset_no).length > 30) errors.push("เลข กฟผ. ยาวเกิน 30 ตัวอักษร");
+  if (clean(input.color).length > COLOR_MAX) errors.push(`สียาวเกิน ${COLOR_MAX} ตัวอักษร`);
 
   // หมายเลขคัสซีเป็นตัวระบุรถตอนนำเข้าซ้ำ (ไม่ซ้ำและไม่เปลี่ยน) จึงบังคับกรอก
   if (!clean(input.chassis_no)) errors.push("กรุณากรอกหมายเลขคัสซี");
@@ -105,6 +106,7 @@ function toVehicleRow(input) {
     brand: clean(input.brand) || null,
     model: clean(input.model) || null,
     vehicle_type: clean(input.vehicle_type) || null,
+    color: clean(input.color) || null,
     fuel_type: clean(input.fuel_type) || null,
     first_use_date: toIsoDate(input.first_use_date),
     form_id: Number(input.form_id),
@@ -117,6 +119,13 @@ function toVehicleRow(input) {
 
 // รายการลักษณะ/ประเภทรถที่พบในข้อมูลจริง ใช้เป็นตัวเลือกแนะนำ
 // เป็นข้อความอิสระ พิมพ์เองได้ ไม่ได้บังคับให้เลือกจากรายการนี้
+// สีรถ เป็นข้อความอิสระ รายการนี้เป็นแค่ตัวเลือกแนะนำ (หน้าจัดการยานพาหนะ / หน้าบันทึกผล)
+const COLOR_MAX = 50;
+const VEHICLE_COLOR_SUGGESTIONS = [
+  "ขาว", "ดำ", "เทา", "บรอนซ์เงิน", "บรอนซ์ทอง", "น้ำตาล", "แดง", "ส้ม", "เหลือง",
+  "เขียว", "ฟ้า", "น้ำเงิน", "ชมพู", "ม่วง",
+];
+
 const VEHICLE_TYPE_SUGGESTIONS = [
   "รถเก๋ง",
   "รถตรวจการณ์",
@@ -144,6 +153,8 @@ module.exports = {
   validateVehicle,
   toVehicleRow,
   VEHICLE_TYPE_SUGGESTIONS,
+  VEHICLE_COLOR_SUGGESTIONS,
+  COLOR_MAX,
   ASSET_PREFIX_TO_FORM,
   VEHICLE_STATUS,
   VEHICLE_STATUS_LABEL,

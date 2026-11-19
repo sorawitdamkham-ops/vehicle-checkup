@@ -19,6 +19,8 @@ const ChkInspection = sequelize.define(
     // รายงานย้อนหลังต้องแสดงเลขตอนตรวจ ไม่ใช่เลขปัจจุบันที่อาจเปลี่ยนไปแล้ว
     plate_snapshot: { type: DataTypes.STRING(20), allowNull: true },
     asset_no_snapshot: { type: DataTypes.STRING(30), allowNull: true },
+    // สีที่ผู้ตรวจยืนยัน ณ ตอนตรวจ (migration 023) ใบรายงานใช้ค่านี้ก่อนสีปัจจุบันของรถ
+    color_snapshot: { type: DataTypes.STRING(50), allowNull: true },
     plate_province_snapshot: { type: DataTypes.STRING(50), allowNull: true },
     // สำเนาฝ่าย ณ ตอนส่งผล (migration 018) รถบางคันสังกัดถึงระดับฝ่ายเท่านั้น
     orgid_snapshot: { type: DataTypes.STRING(8), allowNull: true },

@@ -23,6 +23,7 @@ export default {
             // ปุ่มที่กำลังรอหลังบ้าน (sign | approve | return) ทุกขั้นตอนส่งอีเมล ใช้เวลาราว 2 วินาที
             // ไอคอนหมุนขึ้นเฉพาะปุ่มที่กด ส่วนปุ่มอื่นกดไม่ได้ด้วย saving
             busyAction: null,
+            applyingColor: false,
             error: "",
             message: "",
             guideTopic: null, // คู่มือที่เปิดอยู่: age, tor, checklist, summary หรือ null
@@ -37,6 +38,14 @@ export default {
         },
         vehicle() {
             return this.detail ? this.detail.vehicle : null;
+        },
+        // สีที่ผู้ตรวจยืนยันไม่ตรงกับสีในข้อมูลรถ = รถอาจทำสีใหม่แล้วข้อมูลรถยังไม่อัปเดต
+        // เตือนทุกคนที่เปิดหน้านี้ แต่ปุ่มอัปเดตเห็นเฉพาะ superadmin (หลังบ้านล็อกสิทธิ์ซ้ำ)
+        inspectedColor() {
+            return this.detail ? String(this.detail.inspection.color_snapshot || "").trim() : "";
+        },
+        colorMismatch() {
+            return !!this.inspectedColor && this.inspectedColor !== String(this.vehicle?.color || "").trim();
         },
         result() {
             return this.detail ? this.detail.result : null;
@@ -295,6 +304,30 @@ export default {
             }
         },
 
+        // อัปเดตสีในข้อมูลรถให้ตรงกับที่ผู้ตรวจยืนยัน (superadmin) แก้เฉพาะข้อมูลรถ ไม่แตะผลตรวจ
+        async applyColor() {
+            const ok = await Swal.fire({
+                title: "อัปเดตสีในข้อมูลรถ?",
+                html: `จาก <b>${this.vehicle.color || "ไม่ได้ระบุ"}</b> เป็น <b>${this.inspectedColor}</b>`,
+                icon: "question",
+                showCancelButton: true,
+                confirmButtonText: "อัปเดต",
+                cancelButtonText: "ยกเลิก",
+            });
+            if (!ok.isConfirmed) return;
+
+            this.applyingColor = true;
+            try {
+                const res = await api.put(`/vehicle-inspection/${this.inspectionId}/apply-color`);
+                this.detail.vehicle.color = res.data.color;
+                Swal.fire({ icon: "success", title: res.data.message, confirmButtonText: "ตกลง" });
+            } catch (e) {
+                Swal.fire({ icon: "error", title: "อัปเดตสีไม่สำเร็จ", text: e.response?.data?.message || "", confirmButtonText: "ตกลง" });
+            } finally {
+                this.applyingColor = false;
+            }
+        },
+
         async sendBack() {
             this.saving = true;
             this.busyAction = "return";
@@ -390,6 +423,21 @@ export default {
                         <div class="text-left">แบบตรวจ: <b>{{ vehicle.form ? vehicle.form.form_title : "-" }}</b></div>
                         <div class="text-left">วันที่ตรวจ: <b>{{ thaiDate(detail.inspection.inspection_date) }}</b></div>
                         <div class="text-left">เลขไมล์: <b>{{ detail.inspection.mile !== null ? detail.inspection.mile : "-" }}</b></div>
+                        <div class="text-left">สี (ตามที่ผู้ตรวจยืนยัน): <b>{{ inspectedColor || vehicle.color || "-" }}</b></div>
+                    </div>
+
+                    <div v-if="colorMismatch"
+                        class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900 text-left flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                            ⚠ สีที่ผู้ตรวจบันทึก: <b>{{ inspectedColor }}</b> ·
+                            สีในข้อมูลรถ: <b>{{ vehicle.color || "ไม่ได้ระบุ" }}</b>
+                            <span class="block text-xs">รถอาจทำสีใหม่แล้ว แต่ข้อมูลรถยังไม่ได้อัปเดต</span>
+                        </span>
+                        <button v-if="isSuperadmin" type="button" :disabled="applyingColor" @click="applyColor"
+                            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-navy text-navy hover:bg-navy hover:text-white disabled:opacity-50 transition-colors">
+                            <BusySpinner v-if="applyingColor" />
+                            {{ applyingColor ? "กำลังดำเนินการ..." : `อัปเดตสีในข้อมูลรถเป็น "${inspectedColor}"` }}
+                        </button>
                     </div>
 
                     <table class="min-w-full text-sm mb-3">

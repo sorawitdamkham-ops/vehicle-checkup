@@ -196,3 +196,93 @@ exports.importOrgs = async (req, res) => {
     return res.status(400).json({ message });
   }
 };
+
+// ───────────────────────────────────────────────────────────
+// POST /import/users   นำเข้ารายชื่อผู้ใช้งาน (แท็บ "ผู้ใช้งาน")
+// multipart: file (.xlsx), year (พ.ศ. ของรายชื่อ), confirm ("true" = เขียนจริง)
+//
+// ตรรกะอยู่ที่ services/userImport.js ดีไซน์ 2 เฟสเหมือนนำเข้ารถ/หน่วยงาน
+// ไม่ลบและไม่ปิดบัญชีคนที่ไม่อยู่ในไฟล์ ไม่แตะรหัสผ่าน/สถานะล็อก/สถานะบัญชีของคนเดิม
+const userImport = require("../services/userImport");
+const { validateAccessYear } = require("../services/userRules");
+
+function toUserResponse({ source, plan, existingCount, label }) {
+  // สังกัดเปลี่ยน (orgid / unit_id) รวมเป็นบรรทัดเดียวที่อ่านรู้เรื่อง
+  const readable = (u) => {
+    const orgChanged = u.changes.some((c) => c.field === "orgid" || c.field === "unit_id");
+    const rest = u.changes.filter((c) => c.field !== "orgid" && c.field !== "unit_id");
+    if (orgChanged) {
+      rest.unshift({
+        field: "org",
+        label: "สังกัด",
+        before: label(u.before.orgid, u.before.unit_id),
+        after: label(u.patch.orgid ?? u.before.orgid, "unit_id" in u.patch ? u.patch.unit_id : u.before.unit_id),
+      });
+    }
+    return rest;
+  };
+
+  return {
+    file: { sheet_name: source.sheetName, total_rows: source.totalRows, rows_read: plan.summary.rowsRead },
+    year: plan.year,
+    existing_count: existingCount,
+    summary: plan.summary,
+    gain_super: plan.gainSuper,
+    lose_super: plan.loseSuper.map(({ usercode, name }) => ({ usercode, name })),
+    sample_inserts: take(plan.inserts, SAMPLE_LIMIT).map((i) => ({
+      ...i.data,
+      org_label: label(i.data.orgid, i.data.unit_id),
+    })),
+    sample_updates: take(plan.updates, SAMPLE_LIMIT).map((u) => ({
+      usercode: u.usercode,
+      name: u.name,
+      changes: readable(u),
+    })),
+    notes: {
+      invalid: take(plan.notes.invalid, NOTE_LIMIT),
+      unknown_org: take(plan.notes.unknownOrg, NOTE_LIMIT),
+      unknown_role: take(plan.notes.unknownRole, NOTE_LIMIT),
+      duplicate_in_file: take(plan.notes.duplicateInFile, NOTE_LIMIT),
+      no_email: take(plan.notes.noEmail, NOTE_LIMIT),
+      inactive: take(plan.notes.inactive, NOTE_LIMIT),
+      self_demote: take(plan.notes.selfDemote, NOTE_LIMIT),
+    },
+  };
+}
+
+exports.importUsers = async (req, res) => {
+  try {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ message: "ไม่พบไฟล์ที่อัปโหลด" });
+    }
+    const yearError = validateAccessYear(req.body.year);
+    if (yearError) return res.status(400).json({ message: `ปีของรายชื่อ: ${yearError}` });
+
+    const confirm = req.body.confirm === "true" || req.body.confirm === true;
+    const analysis = await userImport.analyze(req.file.buffer, {
+      year: Number(req.body.year),
+      actingUserId: req.user.user_id,
+    });
+    const payload = toUserResponse(analysis);
+
+    if (!confirm) {
+      return res.json({ ...payload, confirmed: false, message: "ตรวจไฟล์เรียบร้อย ยังไม่มีการเขียนฐานข้อมูล" });
+    }
+
+    const stats = await userImport.writePlan(analysis.plan, req.user.user_id);
+    return res.json({
+      ...payload,
+      confirmed: true,
+      written: stats,
+      message: `นำเข้าเรียบร้อย เพิ่ม ${stats.inserted} คน แก้ไข ${stats.updated} คน ให้สิทธิ์ปี ${analysis.plan.year} เพิ่ม ${stats.yearGranted} คน`,
+    });
+  } catch (error) {
+    if (!error.userFacing) console.error("import users error:", error);
+    const message = error.userFacing
+      ? error.message
+      : /zip|xlsx|corrupt|end of central/i.test(String(error.message))
+        ? "อ่านไฟล์ไม่สำเร็จ ไฟล์อาจไม่ใช่ .xlsx จริงหรือเสียหาย"
+        : error.message || "นำเข้าผู้ใช้งานไม่สำเร็จ";
+    return res.status(400).json({ message });
+  }
+};
