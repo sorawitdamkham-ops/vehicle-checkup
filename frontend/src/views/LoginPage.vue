@@ -253,6 +253,11 @@ export default {
   <!-- ── หน้าลืมรหัสผ่าน (3 จังหวะในหน้าเดียว) ───────── -->
   <div v-if="fpStep" class="login-wrapper">
     <div class="login-card">
+      <!-- ชื่อระบบบนสุดของฟอร์ม แสดงเฉพาะจอเล็ก (จอใหญ่มีชื่ออยู่ในรูปพื้นหลังแล้ว)
+           อยู่ในกล่อง แท็บเล็ตที่มีกรอบจึงเห็นชื่ออยู่ในกรอบด้วย -->
+      <div class="login-brand" aria-hidden="true">
+        <p class="login-brand-name">ระบบตรวจสภาพยานพาหนะ กฟผ.</p>
+      </div>
       <div class="login-header">
         <h1>สร้างรหัสผ่านครั้งแรก หรือลืมรหัสผ่าน</h1>
         <p class="login-subtitle">
@@ -343,6 +348,11 @@ export default {
   <!-- ── หน้าเปลี่ยนรหัสผ่าน ─────────────────────────── -->
   <div v-else-if="mustChangePassword" class="login-wrapper">
     <div class="login-card">
+      <!-- ชื่อระบบบนสุดของฟอร์ม แสดงเฉพาะจอเล็ก (จอใหญ่มีชื่ออยู่ในรูปพื้นหลังแล้ว)
+           อยู่ในกล่อง แท็บเล็ตที่มีกรอบจึงเห็นชื่ออยู่ในกรอบด้วย -->
+      <div class="login-brand" aria-hidden="true">
+        <p class="login-brand-name">ระบบตรวจสภาพยานพาหนะ กฟผ.</p>
+      </div>
       <div class="login-header">
         <h1>เปลี่ยนรหัสผ่าน</h1>
         <p class="login-subtitle">กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งานระบบ</p>
@@ -375,8 +385,14 @@ export default {
   <!-- ── หน้าล็อกอิน ─────────────────────────────────── -->
   <div v-else class="login-wrapper">
     <div class="login-card">
+      <!-- ชื่อระบบบนสุดของฟอร์ม แสดงเฉพาะจอเล็ก (จอใหญ่มีชื่ออยู่ในรูปพื้นหลังแล้ว)
+           อยู่ในกล่อง แท็บเล็ตที่มีกรอบจึงเห็นชื่ออยู่ในกรอบด้วย -->
+      <div class="login-brand" aria-hidden="true">
+        <p class="login-brand-name">ระบบตรวจสภาพยานพาหนะ กฟผ.</p>
+      </div>
       <div class="login-header">
-        <h1>ระบบตรวจสภาพยานพาหนะ</h1>
+        <!-- จอเล็กซ่อนบรรทัดนี้ เพราะซ้ำกับชื่อระบบเหนือฟอร์ม -->
+        <h1 class="login-title-dup">ระบบตรวจสภาพยานพาหนะ</h1>
         <p class="login-subtitle">เข้าสู่ระบบ</p>
       </div>
 
@@ -453,17 +469,37 @@ export default {
   }
 }
 
-/* จอแคบ: background-size: cover จะซูมรูปจนเห็นแค่เสี้ยวกลางภาพ
-   องค์ประกอบดูไม่รู้เรื่องอยู่แล้ว จึงใส่ฝ้าขาวทับให้ฟอร์มอ่านชัด
-   แล้วถือว่ารูปเป็นพื้นผิวเฉย ๆ ไม่ใช่ภาพที่ต้องมองเห็นรายละเอียด */
-@media (max-width: 1023px) {
-  .login-wrapper::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: rgba(255, 255, 255, 0.78);
-  }
+/* ชื่อระบบบนสุดของฟอร์ม ซ่อนบนจอใหญ่ (เปิดใน media query จอเล็กท้ายไฟล์) */
+.login-brand {
+  display: none;
+  text-align: center;
+  margin-bottom: 1.5rem;
 }
+
+/* ชื่อระบบบรรทัดเดียว ขนาดย่อตามความกว้างจอ (5vw) แต่ไม่เกิน 1.25rem และไม่เล็กกว่า 0.95rem
+   ห้ามตัดบรรทัด (nowrap) จอ 320px ยังพอดีบรรทัดเดียว
+   inline-block = กว้างเท่าตัวหนังสือ ขีดทองด้านล่าง (width 100%) จึงยาวเท่าประโยคพอดี */
+.login-brand-name {
+  display: inline-block;
+  margin: 0;
+  color: var(--navy);
+  font-size: clamp(0.95rem, 5vw, 1.25rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ขีดทองใต้ชื่อระบบ ยาวเต็มประโยค แทนแถบทองบนหัวกล่องของจอ PC (สีทองจุดเดียวของหน้า) */
+.login-brand-name::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 0.4rem;
+  border-radius: 2px;
+  background: var(--gold);
+}
+
+
 
 .login-card {
   /* z-index ให้ลอยเหนือฝ้าขาวของจอแคบ */
@@ -589,6 +625,7 @@ export default {
 }
 
 .btn-link {
+  min-height: 44px;
   background: none;
   border: none;
   color: var(--navy);
@@ -609,6 +646,8 @@ export default {
 }
 
 .btn-login {
+  /* ปุ่มกดสูงอย่างน้อย 44px ตามขนาดนิ้วบนจอสัมผัส */
+  min-height: 44px;
   padding: 0.75em;
   background: var(--navy);
   color: #fff;
@@ -648,6 +687,7 @@ export default {
 }
 
 .btn-first-time {
+  min-height: 44px;
   padding: 0.7em;
   background: #fff;
   color: var(--navy);
@@ -667,5 +707,100 @@ export default {
 .btn-first-time:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
+}
+
+/* ── จอเล็ก: มือถือ / แท็บเล็ต (ต่ำกว่า 1024px) ──
+   ** ต้องอยู่ท้ายไฟล์เสมอ ** กฎใน media query มีความเจาะจงเท่ากับสไตล์หลัก
+   ถ้าวางไว้ก่อน สไตล์หลักที่มาทีหลังจะทับคืนหมด (เคยพลาดมาแล้ว: กรอบกับขนาดไม่เปลี่ยน)
+
+   รูปพื้นหลังถูก cover ซูมจนเห็นแค่เสี้ยวกลางภาพ จึงเอาออก เหลือพื้นขาวโล่ง
+   ไม่มีกล่อง: เอากรอบ เงา พื้น และแถบทองออก เหลือแค่ชื่อระบบ หัวข้อ ช่องกรอก และปุ่ม
+   ชื่อระบบเหนือฟอร์มบอกว่าเป็นระบบอะไร (บนจอใหญ่ชื่ออยู่ในรูปพื้นหลัง)
+   ความสูงใช้ dvh: แถบที่อยู่ของเบราว์เซอร์มือถือหด/ขยายแล้วหน้าไม่กระโดด
+   จัดกลางด้วย margin: auto จอที่เตี้ยกว่าฟอร์ม (เช่น แป้นพิมพ์เด้ง) เลื่อนดูได้ ไม่ถูกตัดหัว */
+@media (max-width: 1023px) {
+  .login-wrapper {
+    min-height: 100vh;
+    min-height: 100dvh;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    padding: 2.5rem 1.5rem;
+    background: #fff;
+  }
+
+  .login-brand {
+    display: block;
+  }
+
+  /* ขนาดฐาน 0.9rem (จอ PC ใช้ 1.1rem) ทุกอย่างข้างในเป็น em จึงเล็กลงพร้อมกัน
+     กว้างไม่เกิน 20rem มือถือมีที่ว่างซ้ายขวา แท็บเล็ตฟอร์มไม่ยืดยาวกลางจอ */
+  .login-card {
+    margin: auto;
+    width: 100%;
+    max-width: 20rem;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    overflow: visible;
+    font-size: 0.9rem;
+  }
+
+  .login-card::before {
+    display: none;
+  }
+
+  .login-header {
+    margin-bottom: 1.25em;
+  }
+
+  .login-title-dup {
+    display: none;
+  }
+
+  .login-form {
+    gap: 0.9em;
+  }
+
+  /* ช่องกรอกต้อง 16px พอดี ต่ำกว่านี้ iPhone จะซูมหน้าเองตอนแตะช่องกรอก */
+  .form-group input {
+    font-size: 16px;
+    padding: 0.55em 0.7em;
+  }
+
+  /* ปุ่มเล็กลง แต่ยังสูง 40px ให้นิ้วกดได้สบาย */
+  .btn-login,
+  .btn-first-time {
+    min-height: 40px;
+    padding: 0.55em;
+  }
+
+  .btn-link {
+    min-height: 36px;
+  }
+
+  .first-time {
+    margin-top: 1em;
+    padding-top: 0.9em;
+  }
+}
+
+/* ── แท็บเล็ต (640-1023px) ──
+   จอกว้าง ฟอร์มลอยกลางพื้นขาวดูโล่งเกินไป จึงใส่กรอบกลับ (กรอบ มุมโค้ง เงาอ่อน)
+   ข้างในเหมือนมือถือทุกอย่าง ทั้งขนาดตัวอักษร ช่องกรอก และปุ่ม
+   ความกว้างบวกระยะขอบเข้าไป พื้นที่ฟอร์มข้างในจึงกว้าง 20rem เท่ามือถือ
+   ไม่ใส่แถบทองบนกรอบ เพราะมีขีดทองใต้ชื่อระบบแล้ว (สีทองจุดเดียวของหน้า)
+   ต้องอยู่ต่อจาก media query ของจอเล็ก ไม่งั้นถูกทับ */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .login-card {
+    max-width: calc(20rem + 4rem);
+    padding: 2rem;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    box-shadow: 0 12px 32px rgba(11, 42, 91, 0.08);
+  }
 }
 </style>
