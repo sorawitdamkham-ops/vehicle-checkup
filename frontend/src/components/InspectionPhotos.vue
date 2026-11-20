@@ -136,10 +136,10 @@ export default {
 <template>
     <section class="bg-white rounded-lg shadow p-4">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-            <h2 class="font-bold text-lg">
+            <h2 class="font-bold text-sm lg:text-lg">
                 ภาพถ่ายประกอบการตรวจ <span class="text-red-600">*</span>
             </h2>
-            <span class="text-sm text-gray-500">
+            <span class="text-xs lg:text-sm text-gray-500">
                 แนบแล้ว {{ filledCount }}/{{ slots.length }} รูป
             </span>
         </div>
@@ -148,9 +148,9 @@ export default {
             ช่องที่เขียนว่า "ไม่บังคับ" เว้นว่างได้ถ้ารถไม่มีส่วนนั้น
         </p>
 
-        <p v-if="error" class="mb-3 p-2 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+        <p v-if="error" class="mb-3 p-2 rounded bg-red-100 text-red-800 text-xs lg:text-sm">{{ error }}</p>
 
-        <p v-if="!editable" class="mb-3 text-sm text-orange-700">
+        <p v-if="!editable" class="mb-3 text-xs lg:text-sm text-orange-700">
             <!-- แก้ไม่ได้มี 2 เหตุ: ปิดงานแล้ว หรือรถอยู่นอกฝ่ายของผู้ใช้ แถบด้านบนของหน้าบอกเหตุผลไว้แล้ว -->
             ภาพถ่ายชุดนี้ดูได้อย่างเดียว แก้ไขไม่ได้
         </p>
@@ -160,7 +160,7 @@ export default {
              6 ช่องจึงเรียงเป็น 2 คอลัมน์ 3 แถว -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div v-for="row in rows" :key="row.slot.file_index" class="border rounded p-3">
-                <p class="text-sm font-semibold text-navy">
+                <p class="text-xs lg:text-sm font-semibold text-navy">
                     {{ row.slot.file_index }}. {{ row.name }}
                     <span v-if="row.required" class="text-red-600">*</span>
                     <span v-else
@@ -174,7 +174,7 @@ export default {
                          ส่ง cookie ไปด้วย ไม่งั้นตอน dev (คนละพอร์ต) จะได้ 401 -->
                     <img v-if="row.slot.file_path" :src="imageUrl(row.slot.file_path)" :alt="row.name"
                         crossorigin="use-credentials" class="max-h-full max-w-full object-contain" />
-                    <span v-else class="text-sm text-gray-400">ไม่มีภาพ</span>
+                    <span v-else class="text-xs lg:text-sm text-gray-400">ไม่มีภาพ</span>
                 </div>
 
                 <div class="flex gap-2 mt-2">
@@ -201,7 +201,7 @@ export default {
             </div>
         </div>
 
-        <p v-if="missingCount && editable" class="mt-3 text-sm text-orange-700">
+        <p v-if="missingCount && editable" class="mt-3 text-xs lg:text-sm text-orange-700">
             ยังขาดรูปบังคับอีก {{ missingCount }} ช่อง
         </p>
 

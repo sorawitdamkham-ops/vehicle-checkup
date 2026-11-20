@@ -2,6 +2,7 @@
 <!--งานที่เกี่ยวกับผู้ใช้คนนี้ แบ่งเป็น ถึงคิวฉัน / มีชื่อลงนาม / รออนุมัติ (superadmin) / ลงนามหรืออนุมัติแล้ว-->
 <script>
 import api from "@/services/api";
+import { statusColor, RESULT_COLORS } from "@/utils/statusPalette";
 
 export default {
     name: "VehicleSignList",
@@ -52,10 +53,26 @@ export default {
         this.load();
     },
     methods: {
+        statusColor,
+
+        // ป้ายสถานะแบบเม็ดยาในการ์ดมือถือ: พื้นอ่อน (สีสถานะโปร่ง 12%) ขอบจาง ตัวอักษรกรมท่า
+        pillStyle(statusid) {
+            const c = statusColor(statusid);
+            return { backgroundColor: c + "1f", borderColor: c + "66" };
+        },
+
+        // คะแนนในการ์ด: เขียว = ผ่าน แดง = ต่ำกว่าเกณฑ์ ยังไม่มีผล = กรมท่า
+        scoreStyle(item) {
+            if (item.is_unfit === 1) return { color: RESULT_COLORS.fail };
+            if (item.is_unfit === 0) return { color: RESULT_COLORS.pass };
+            return { color: "#0b2a5b" };
+        },
+
         // สีของปุ่มแท็บ ใช้กฎเดียวกับปุ่มหมวดในหน้า SaveData เพื่อให้ทั้งเว็บเป็นภาษาเดียวกัน
         // แท็บที่เลือกอยู่: พื้นกรมเข้ม ตัวอักษรทอง / แท็บอื่น: พื้นฟ้าอ่อน ตัวอักษรกรม
         tabClass(key) {
-            const base = "px-3 py-2 rounded-lg text-sm md:text-base font-medium transition-colors ";
+            // shrink-0 + nowrap: มือถือแท็บอยู่แถวเดียวเลื่อนได้ / ขนาดเท่าหน้าบันทึกข้อมูล (12px จนถึงแท็บเล็ต)
+            const base = "shrink-0 whitespace-nowrap px-3 py-1.5 lg:py-2 rounded-lg text-xs lg:text-base font-medium transition-colors ";
             return this.activeTab === key
                 ? base + "bg-navy text-gold shadow-sm"
                 : base + "bg-blue-200 text-navy hover:bg-blue-300";
@@ -118,19 +135,21 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-mist">
+    <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px แท็บ 12px เท่าหน้าบันทึกข้อมูล จอ PC ขนาดเดิม -->
+    <div class="min-h-screen bg-mist text-[13px] lg:text-base">
         <div class="container mx-auto p-4">
             <div class="bg-white border border-line rounded-xl shadow-sm my-6 overflow-hidden">
                 <div class="h-1"></div>
                 <div class="p-4">
-                <h1 class="text-navy text-3xl font-bold mb-4">ลงนามผลการตรวจสภาพยานพาหนะ</h1>
+                <h1 class="text-navy text-base lg:text-3xl font-bold mb-4">ลงนามผลการตรวจสภาพยานพาหนะ</h1>
 
                 <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
 
                 <input v-model="searchKeyword" placeholder="ค้นหา (ทะเบียน, ยี่ห้อ, หน่วยงาน)"
-                    class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 mb-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
+                    class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 mb-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
-                <div class="flex flex-wrap gap-2 mb-4">
+                <!-- มือถือ: แท็บแถวเดียวเลื่อนซ้ายขวาได้ / แท็บเล็ตขึ้นไปตัดบรรทัดตามปกติ -->
+                <div class="flex flex-nowrap md:flex-wrap gap-2 mb-4 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
                     <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key" :class="tabClass(tab.key)">
                         {{ tab.label }}
                         <!-- ป้ายจำนวนเป็นพื้นขาวตัวอักษรกรม ใช้ได้ทั้งบนพื้นกรมและพื้นฟ้าอ่อน
@@ -141,7 +160,59 @@ export default {
                     </button>
                 </div>
 
-                <div class="overflow-x-auto">
+                <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดทีละงานแทนตาราง (แบบเดียวกับหน้าบันทึกข้อมูล) ──
+                     ปุ่มทอง = ถึงคิวเรา (ลงนาม/อนุมัติ) / ปุ่มขอบ = ดูรายละเอียด แยกให้เห็นว่างานไหนต้องทำ -->
+                <div class="md:hidden">
+                    <p v-if="loading" class="text-center py-6 text-slate-500">กำลังโหลดข้อมูล...</p>
+                    <p v-else-if="filteredItems.length === 0" class="text-center py-6 text-slate-500">ไม่มีรายการในกลุ่มนี้</p>
+
+                    <ul v-else class="space-y-3">
+                        <!-- การ์ด 3 ชั้นแบบเดียวกับหน้าบันทึกข้อมูล: หัว / เนื้อหา (ป้าย + ค่า) / ปุ่ม
+                             คะแนนสีเขียว = ผ่าน สีแดง = ต่ำกว่าเกณฑ์ -->
+                        <li v-for="item in filteredItems" :key="'card-' + item.inspection_id"
+                            class="border border-line rounded-xl bg-white text-left overflow-hidden">
+                            <div class="flex items-center justify-between gap-2 px-3 py-2.5">
+                                <p class="text-sm font-semibold text-navy leading-snug">
+                                    {{ item.vehicle?.plate_no || "-" }}
+                                    <span class="text-xs font-normal text-slate-500">{{ item.vehicle?.plate_province }}</span>
+                                </p>
+                                <span class="inline-flex items-center gap-1.5 shrink-0 rounded-full border px-2 py-0.5 text-xs text-navy whitespace-nowrap"
+                                    :style="pillStyle(item.statusid)">
+                                    <span :style="{ backgroundColor: statusColor(item.statusid) }" class="w-2 h-2 rounded-full"></span>
+                                    {{ item.status_name || "-" }}
+                                </span>
+                            </div>
+
+                            <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 items-center">
+                                <span class="text-xs text-slate-500">ยี่ห้อ/รุ่น :</span>
+                                <span class="text-navy">{{ [item.vehicle?.brand, item.vehicle?.model].filter(Boolean).join(" ") || "-" }}</span>
+                                <span class="text-xs text-slate-500">หน่วยงาน :</span>
+                                <span class="text-navy">{{ item.organization?.abbr || "-" }}</span>
+                                <span class="text-xs text-slate-500">วันที่ตรวจ :</span>
+                                <span class="text-navy">{{ thaiDate(item.inspection_date) }}</span>
+                                <span class="text-xs text-slate-500">คะแนน :</span>
+                                <span class="font-semibold" :style="scoreStyle(item)">
+                                    {{ fmt(item.summary_score) }}
+                                    <span v-if="item.is_unfit === 1" class="text-xs font-normal">(ต่ำกว่าเกณฑ์)</span>
+                                </span>
+                                <span class="text-xs text-slate-500">บทบาทของฉัน :</span>
+                                <span class="text-navy">{{ roleText(item) }}</span>
+                            </div>
+
+                            <div class="border-t border-line px-3 py-2.5">
+                                <button type="button" @click="openSign(item)"
+                                    class="w-full min-h-[36px] px-3 rounded-lg transition-colors" :class="item.is_my_turn
+                                        ? 'bg-gold hover:bg-gold-deep text-navy font-semibold'
+                                        : 'border border-navy text-navy font-medium hover:bg-mist'">
+                                    {{ actionText(item) }}
+                                </button>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- แท็บเล็ตขึ้นไป (768px+) ใช้ตารางเหมือนเดิม -->
+                <div class="hidden md:block overflow-x-auto">
                     <table class="min-w-full bg-white">
                         <thead class="bg-blue-200 text-navy border-b-2">
                             <tr>

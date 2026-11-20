@@ -226,7 +226,8 @@ exports.findVehiclePlans = async (req, res) => {
         {
           model: ChkVehicle,
           as: "detail",
-          attributes: ["plate_no", "brand", "model", "orgid"],
+          // plate_province ใช้ในการ์ดของหน้าบันทึกข้อมูลบนมือถือ
+          attributes: ["plate_no", "plate_province", "brand", "model", "orgid"],
           include: [
             {
               model: ChkForm,

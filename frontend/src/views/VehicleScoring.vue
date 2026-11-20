@@ -423,7 +423,7 @@ export default {
             return String(this.answerOf(id).remark || "").trim().length;
         },
         btnClass(id, value) {
-            const base = "px-4 py-1.5 rounded border text-sm font-medium ";
+            const base = "px-4 py-1.5 rounded border text-xs lg:text-sm font-medium ";
             if (this.answerOf(id).result === value) {
                 return base + (value === 1 ? "bg-green-600 border-green-600 text-white" : "bg-red-600 border-red-600 text-white");
             }
@@ -450,9 +450,11 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-mist text-left">
+    <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษรทั้งหน้า 13px หัวข้อ 14-16px ข้อความรอง 12px จอ PC ขนาดเดิม
+         ช่องกรอก/ช่องเลือกยังเป็น 16px (style ท้ายไฟล์) ต่ำกว่านี้ iPhone ซูมหน้าเองตอนแตะ -->
+    <div class="scoring-page min-h-screen bg-mist text-left text-[13px] lg:text-base">
         <div v-if="!editable"
-            class="bg-orange-100 border-b border-orange-300 text-orange-900 text-sm px-4 py-2 text-center">
+            class="bg-orange-100 border-b border-orange-300 text-orange-900 text-xs lg:text-sm px-4 py-2 text-center">
             <template v-if="orgLockedOwner">
                 ยานพาหนะนี้อยู่ในฝ่าย {{ orgLockedOwner }} ดูได้อย่างเดียว แก้ไขได้เฉพาะผู้ใช้ในฝ่ายนั้น
             </template>
@@ -463,16 +465,16 @@ export default {
 
         <div class="container mx-auto p-4">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <h1 class="text-2xl font-bold text-navy">ให้คะแนนการตรวจสภาพยานพาหนะ</h1>
-                <div class="flex items-center gap-3 text-sm">
+                <h1 class="text-base lg:text-2xl font-bold text-navy">ให้คะแนนการตรวจสภาพยานพาหนะ</h1>
+                <div class="flex items-center gap-3 text-xs lg:text-sm">
                     
                     <button type="button" @click="backToSaveData"
-                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1.5 text-base transition-colors">
+                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1.5 text-sm lg:text-base transition-colors">
                         กลับหน้าบันทึกข้อมูล
                     </button>
                 </div>
             </div>
-            <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+            <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-xs lg:text-sm">{{ error }}</p>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <!-- ============ ฝั่งซ้าย: กรอกข้อมูล ============ -->
@@ -480,11 +482,11 @@ export default {
                     <!-- ข้อมูลรถ: ไม่มีเลขหัวข้อ เพราะไม่ใช่หมวดที่ให้คะแนน
                          เลขหัวข้อเริ่มนับที่หมวดแรกที่มีคะแนน (อายุรถและระยะทาง) -->
                     <section class="bg-white border border-line rounded-xl shadow-sm p-4">
-                        <h2 class="font-bold text-lg mb-3">
+                        <h2 class="font-bold text-sm lg:text-lg mb-3">
                             ยานพาหนะที่ตรวจ
                         </h2>
                         <div v-if="selectedVehicle"
-                            class="p-3 rounded-lg bg-mist border border-line text-sm grid grid-cols-1 md:grid-cols-2 gap-1">
+                            class="p-3 rounded-lg bg-mist border border-line text-xs lg:text-sm grid grid-cols-1 md:grid-cols-2 gap-1">
                             <div>ทะเบียน: <b>{{ selectedVehicle.plate_no }} {{ selectedVehicle.plate_province }}</b>
                             </div>
                             <div>ยี่ห้อ/รุ่น: <b>{{ selectedVehicle.brand }} {{ selectedVehicle.model }}</b></div>
@@ -501,7 +503,7 @@ export default {
                         <!-- สีที่ผู้ตรวจเห็นจริง เติมจากข้อมูลรถไว้ให้ ถ้ารถทำสีใหม่ให้แก้ตรงนี้
                              สีในข้อมูลรถไม่เปลี่ยน ผู้อนุมัติจะเห็นแถบเตือนและกดอัปเดตเอง -->
                         <label v-if="selectedVehicle" class="mt-3 block max-w-sm">
-                            <span class="text-sm text-slate-600">สีรถ (ตามที่เห็นจริงตอนตรวจ)</span>
+                            <span class="text-xs lg:text-sm text-slate-600">สีรถ (ตามที่เห็นจริงตอนตรวจ)</span>
                             <input v-model.trim="vehicleColor" :disabled="!editable" list="scoringColorList" maxlength="50"
                                 class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy disabled:bg-gray-100"
                                 placeholder="เช่น ขาว" />
@@ -524,16 +526,16 @@ export default {
                             <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <h2 class="font-bold text-lg">
+                                        <h2 class="font-bold text-sm lg:text-lg">
                                             1. อายุหรือระยะทาง
                                         </h2>
                                         <button type="button" @click="guideTopic = 'age'"
-                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                             ดูคู่มือการตรวจ
                                         </button>
                                     </div>
             
-                                    <div class="text-xl font-bold">
+                                    <div class="text-base lg:text-xl font-bold">
                                         {{ result ? sectionScoreText(result.sections[0].item_id) : "—" }} / 40
                                     </div>
                                 </div>
@@ -542,13 +544,13 @@ export default {
                             <div class="p-4">
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <label class="block">
-                                    <span class="text-sm text-slate-600">วันที่ตรวจ</span>
+                                    <span class="text-xs lg:text-sm text-slate-600">วันที่ตรวจ</span>
                                     <span class="text-red-600 ml-2">*</span>
                                     <input v-model="inspectionDate" type="date"
                                         class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15" />
                                 </label>
                                 <label class="block">
-                                    <span class="text-sm text-slate-600">เลขไมล์ (กม.)</span>
+                                    <span class="text-xs lg:text-sm text-slate-600">เลขไมล์ (กม.)</span>
                                     <span class="text-red-600 ml-2">*</span>
                                     <input v-model="mileage" type="number" min="0" placeholder="เช่น 96500"
                                         class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15" />
@@ -560,7 +562,7 @@ export default {
 
                             <div class="mt-3 p-3 rounded-lg bg-mist border border-line">
                                 <!-- รถที่ทราบวันเริ่มใช้งาน: คำนวณให้ ไม่ต้องกรอก -->
-                                <p v-if="hasFirstUseDate" class="text-sm">
+                                <p v-if="hasFirstUseDate" class="text-xs lg:text-sm">
                                     อายุยานพาหนะ :
                                     <b v-if="result && result.age.total_months !== null">{{ result.age.years }} ปี {{
                                         result.age.months }} เดือน</b>
@@ -568,9 +570,9 @@ export default {
                                 </p>
                                 <!-- รถที่ไม่ทราบวันเริ่มใช้งาน: ผู้ตรวจกรอกอายุเอง -->
                                 <div v-else>
-                                    <p class="text-sm text-orange-700 mb-2">ไม่ทราบวันเริ่มใช้งานของยานพาหนะคันนี้
+                                    <p class="text-xs lg:text-sm text-orange-700 mb-2">ไม่ทราบวันเริ่มใช้งานของยานพาหนะคันนี้
                                         กรุณากรอกอายุยานพาหนะเอง</p><span class="text-red-600">*</span>
-                                    <div class="flex items-center gap-2 text-sm">
+                                    <div class="flex items-center gap-2 text-xs lg:text-sm">
                                         <input v-model="ageYears" type="number" min="0" max="100" placeholder="ปี"
                                             class="w-24 bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy" />
                                         <span>ปี</span>
@@ -581,7 +583,7 @@ export default {
                                 </div>
                             </div>
 
-                            <p v-if="result" class="mt-3 text-sm text-slate-700">
+                            <p v-if="result" class="mt-3 text-xs lg:text-sm text-slate-700">
                                 คะแนนตามอายุ: <b>{{ fmt(result.age.score) }}</b> · คะแนนตามระยะทาง: <b>{{
                                     fmt(result.mileage.score) }}</b>
                                 <span class="text-slate-500"> → ใช้ค่าที่น้อยกว่า</span>
@@ -594,22 +596,22 @@ export default {
                             <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <h2 class="font-bold text-lg">
+                                        <h2 class="font-bold text-sm lg:text-lg">
                                             2. ตรอ./กรมขนส่งทางบก
                                         </h2>
                                         <button type="button" @click="guideTopic = 'tor'"
-                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                             ดูคู่มือการตรวจ
                                         </button>
                                     </div>
-                                    <div class="text-xl font-bold">
+                                    <div class="text-base lg:text-xl font-bold">
                                         {{ result ? sectionScoreText(result.sections[1].item_id) : "—" }} / 20
                                     </div>
                                 </div>
                             </div>
 
                             <div class="p-4">
-                            <p v-if="!result || result.tor.required === null" class="text-sm text-slate-500">
+                            <p v-if="!result || result.tor.required === null" class="text-xs lg:text-sm text-slate-500">
                                 ต้องทราบอายุยานพาหนะก่อน จึงจะรู้ว่ายานพาหนะคันนี้ต้องตรวจ ตรอ. หรือไม่
                             </p>
                             <div v-else-if="result.tor.required">
@@ -617,21 +619,21 @@ export default {
                                 <div class="flex gap-2">
                                     <button type="button" @click="torResult = 1"
                                         :class="torResult === 1 ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-300 text-slate-700 hover:bg-gray-100'"
-                                        class="px-5 py-1.5 rounded border text-sm font-medium">ผ่าน (20)</button>
+                                        class="px-5 py-1.5 rounded border text-xs lg:text-sm font-medium">ผ่าน (20)</button>
                                     <button type="button" @click="torResult = 0"
                                         :class="torResult === 0 ? 'bg-red-600 border-red-600 text-white' : 'bg-white border-gray-300 text-slate-700 hover:bg-gray-100'"
-                                        class="px-5 py-1.5 rounded border text-sm font-medium">ไม่ผ่าน (0)</button>
+                                        class="px-5 py-1.5 rounded border text-xs lg:text-sm font-medium">ไม่ผ่าน (0)</button>
                                 </div>
                             </div>
                             <div v-else>
-                                <p class="text-sm mb-2">
+                                <p class="text-xs lg:text-sm mb-2">
                                     ยานพาหนะยังไม่ถึงเกณฑ์ตรวจ ({{ torYears }} ปี) หน่วยงาน กพน.-ห. เป็นผู้ให้คะแนน 0-20
                                 </p>
 
                                 <!-- ผู้ตรวจส่งผลได้เลยโดยไม่ต้องกรอกช่องนี้
                                      ผู้ดูแลระบบจะกรอกตอนอนุมัติที่หน้าลงนาม -->
                                 <div v-if="!canScoreTor"
-                                    class="p-3 rounded bg-orange-50 border border-orange-200 text-sm text-orange-900">
+                                    class="p-3 rounded bg-orange-50 border border-orange-200 text-xs lg:text-sm text-orange-900">
                                     <b>{{ torManualScore === "" ? "รอ กพน.-ห. ให้คะแนน" : "คะแนนที่ กพน.-ห. ให้ไว้: " +
                                         torManualScore }}</b>
                                     <p class="text-xs mt-1">
@@ -658,15 +660,15 @@ export default {
                             <div class="bg-blue-200 text-navy border-b-2 border-navy/20 px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <h2 class="font-bold text-lg">
+                                        <h2 class="font-bold text-sm lg:text-lg">
                                             3. ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ
                                         </h2>
                                         <button type="button" @click="guideTopic = 'checklist'"
-                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                             ดูคู่มือการตรวจ
                                         </button>
                                     </div>
-                                    <div class="text-xl font-bold">
+                                    <div class="text-base lg:text-xl font-bold">
                                         {{ checklistScoreText }} / {{ checklistTotalScore }}
                                     </div>
                                 </div>
@@ -698,7 +700,7 @@ export default {
                                 </h3>
                                 
                                 <div class="text-right">
-                                    <div class="text-lg font-bold">{{ sectionScoreText(item.item_id) }} / {{
+                                    <div class="text-sm lg:text-lg font-bold">{{ sectionScoreText(item.item_id) }} / {{
                                         item.total_score }}</div>
                                     <div class="text-xs text-slate-500">{{ sectionProgress(item.item_id) }}</div>
                                 </div>
@@ -737,7 +739,7 @@ export default {
                                 <div v-if="answerOf(sub.subitem_id).result === 0" class="mt-2">
                                     <textarea v-model="answers[sub.subitem_id].remark" rows="2" :maxlength="remarkMax"
                                         placeholder="ระบุว่าไม่ปกติอย่างไร (จำเป็นต้องกรอก)"
-                                        class="w-full border rounded px-3 py-2 text-sm"
+                                        class="w-full border rounded px-3 py-2 text-xs lg:text-sm"
                                         :class="remarkMissing(sub.subitem_id) ? 'border-red-500' : 'border-gray-300'"></textarea>
                                     <div class="flex justify-between gap-2 mt-1 text-xs">
                                         <span class="text-red-600">
@@ -935,3 +937,35 @@ export default {
             @close="guideTopic = null" />
     </div>
 </template>
+
+<style scoped>
+/* ช่องกรอกบนจอเล็ก (ต่ำกว่า 1024px): ขนาดเท่าตัวอักษรทั้งหน้า (13px) และเตี้ยลง
+   ไม่ต้องบังคับ 16px แล้ว เพราะ public/index.html ปิดการซูมอัตโนมัติของ iOS ไว้
+   ใช้ :deep ให้ครอบช่องกรอกในคอมโพเนนต์ลูกด้วย (รูป ไฟล์แนบ ผู้ลงนาม) */
+@media (max-width: 1023px) {
+  .scoring-page :deep(input:not([type="radio"]):not([type="checkbox"]):not([type="file"])),
+  .scoring-page :deep(textarea),
+  .scoring-page :deep(select) {
+    font-size: 13px;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+  }
+}
+
+/* ช่องวันที่บน iPhone: Safari วาดช่องวันที่ด้วยความกว้างขั้นต่ำของตัวเอง
+   w-full จึงไม่มีผล ช่องยื่นทะลุขอบการ์ด และข้อความถูกจัดกึ่งกลาง
+   ปิดหน้าตาแบบระบบ (appearance) แล้วให้หดตามกล่องได้ (min-width: 0)
+   ความสูงขั้นต่ำกันช่องยุบตอนยังไม่เลือกวันที่ (Safari ไม่มีข้อความในช่องว่าง) */
+.scoring-page :deep(input[type="date"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.25rem;
+}
+
+.scoring-page :deep(input[type="date"]::-webkit-date-and-time-value) {
+  text-align: left;
+}
+</style>

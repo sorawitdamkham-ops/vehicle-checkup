@@ -3,31 +3,35 @@
 <!--กรองตามสถานะ(status)ของรายการตรวจ-->
 
 <template>
-  <div class="min-h-screen bg-mist">
+  <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษรทั้งหน้า 13px หัวข้อ 16px ข้อความรอง 12px จอ PC คงขนาดเดิม
+       ช่องกรอกเล็กกว่า 16px ได้ เพราะ public/index.html ปิดการซูมอัตโนมัติของ iPhone ไว้แล้ว -->
+  <div class="min-h-screen bg-mist text-[13px] lg:text-base">
     <div class="container mx-auto p-4">
       <div class="bg-white border border-line rounded-xl shadow-sm my-6 relative overflow-hidden">
         <div class="h-1"></div>
         <div class="p-4">
           <div class="flex justify-end items-center mb-4 gap-2">
-            <h2 class="text-xl font-semibold text-navy">เลือกปี</h2>
+            <h2 class="text-[13px] lg:text-xl font-semibold text-navy">เลือกปี</h2>
             <select v-model="selectedYear"
-              class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
+              class="text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
               <option v-for="year in years" :key="year" :value="year">
                 {{ year }}
               </option>
             </select>
           </div>
 
-          <h1 class="text-navy text-3xl font-bold mb-4">
+          <h1 class="text-navy text-base lg:text-3xl font-bold mb-4">
             บันทึกผลการตรวจสภาพยานพาหนะ
-            <span v-if="selectedYear">ปี {{ selectedYear }}</span>
+            <!-- มือถือขึ้นบรรทัดใหม่ ไม่ให้ปีตกไปอยู่กลางบรรทัด -->
+            <span v-if="selectedYear" class="block md:inline">ปี {{ selectedYear }}</span>
           </h1>
 
           <input v-model="searchKeyword" list="carNumOption" id="SearchCar"
             placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
-            class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 mb-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
+            class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 mb-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
-          <div class="flex flex-wrap gap-2 mb-4">
+          <!-- มือถือ: แท็บแถวเดียวเลื่อนซ้ายขวาได้ ไม่ตกหลายบรรทัดดันรายการลงไป / แท็บเล็ตขึ้นไปตัดบรรทัดตามปกติ -->
+          <div class="flex flex-nowrap md:flex-wrap gap-2 mb-4 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
             <button :class="tabClass('รอตรวจ')" @click="activeTab = 'รอตรวจ'">
               รอตรวจ
             </button>
@@ -55,7 +59,101 @@
             </button>
           </div>
 
-          <div class="overflow-x-auto">
+
+          <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดทีละคันแทนตาราง ──
+               ตาราง 6-8 คอลัมน์เบียดบนจอ 320-425px การ์ดเรียงข้อมูลตามความสำคัญ
+               ทะเบียน+สถานะบรรทัดแรก ข้อมูลรองบรรทัดเล็ก ปุ่มเต็มความกว้างกดง่าย
+               ข้อมูลและปุ่มชุดเดียวกับตาราง (รวมปุ่มเทาของคนนอกฝ่าย) แค่แสดงต่างกัน -->
+          <div class="md:hidden">
+            <p v-if="loading" class="text-center py-6 text-slate-500">กำลังโหลดข้อมูล...</p>
+            <p v-else-if="filteredItems.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
+
+            <ul v-else class="space-y-3">
+              <!-- การ์ด 3 ชั้น: หัว (ทะเบียน + สถานะเม็ดยา) / เนื้อหา (ป้ายเทาซ้ายเท่ากัน + ค่า) / ปุ่ม
+                   ความเด่น: ทะเบียน > สถานะ > ค่า > ป้าย -->
+              <li v-for="item in filteredItems" :key="'card-' + item.id"
+                class="border border-line rounded-xl bg-white text-left overflow-hidden">
+                <div class="flex items-center justify-between gap-2 px-3 py-2.5">
+                  <p class="text-sm font-semibold text-navy leading-snug">
+                    {{ item.detail?.plate_no || "-" }}
+                    <span class="text-xs font-normal text-slate-500">{{ item.detail?.plate_province }}</span>
+                  </p>
+                  <span class="inline-flex items-center gap-1.5 shrink-0 rounded-full border px-2 py-0.5 text-xs text-navy whitespace-nowrap"
+                    :style="pillStyle(item.statusid)">
+                    <span :style="{ backgroundColor: statusColor(item.statusid) }" class="w-2 h-2 rounded-full"></span>
+                    {{ item.status?.status || "-" }}
+                  </span>
+                </div>
+
+                <div class="border-t border-line px-3 py-2.5 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 items-center">
+                  <span class="text-xs text-slate-500">ยี่ห้อ/รุ่น :</span>
+                  <span class="text-navy">{{ [item.detail?.brand, item.detail?.model].filter(Boolean).join(" ") || "-" }}</span>
+                  <span class="text-xs text-slate-500">หน่วยงาน :</span>
+                  <span class="text-navy">{{ item.organization?.abbr || "-" }}</span>
+                  <template v-if="item.inspections?.[0]?.inspection_date">
+                    <span class="text-xs text-slate-500">วันที่ตรวจ :</span>
+                    <span class="text-navy">{{ shortDate(item.inspections[0].inspection_date) }}</span>
+                  </template>
+                  <!-- แท็บรอตรวจ: เปลี่ยนแบบฟอร์มได้ คนนอกฝ่ายดูได้อย่างเดียว -->
+                  <template v-if="activeTab === 'รอตรวจ' && item.detail && item.detail.form">
+                    <span class="text-xs text-slate-500">แบบฟอร์ม :</span>
+                    <select v-model="item.detail.form.id" @change="updateForm(item)" :disabled="!canAct(item)"
+                      class="min-w-0 text-[13px] bg-white border border-line text-navy rounded-lg px-2 py-1 focus:outline-none focus:border-navy disabled:bg-gray-100 disabled:text-slate-400">
+                      <option v-for="form in forms" :key="form.id" :value="form.id">{{ form.form_title }}</option>
+                    </select>
+                  </template>
+                </div>
+
+                <div class="border-t border-line px-3 py-2.5 flex gap-2">
+                  <!-- ปุ่มหลักตามแท็บ (เหมือนตาราง) -->
+                  <button v-if="activeTab === 'รอตรวจ'" type="button" :disabled="!canAct(item)"
+                    @click="createInspection(2, item.id, item.detail?.form?.id, item)"
+                    class="flex-1 min-h-[36px] px-3 rounded-lg font-semibold transition-colors" :class="canAct(item)
+                      ? 'bg-gold hover:bg-gold-deep text-navy' : 'bg-gray-200 text-slate-500 cursor-not-allowed'">
+                    {{ canAct(item) ? "เริ่มตรวจ" : lockedText(item) }}
+                  </button>
+
+                  <button v-else-if="activeTab === 'กำลังตรวจ' && item.inspections?.[0]?.inspection_id" type="button"
+                    :disabled="!canAct(item)" @click="editScoring(item)"
+                    class="flex-1 min-h-[36px] px-3 rounded-lg font-semibold transition-colors" :class="canAct(item)
+                      ? 'bg-gold hover:bg-gold-deep text-navy' : 'bg-gray-200 text-slate-500 cursor-not-allowed'">
+                    {{ canAct(item) ? "บันทึกผลการตรวจสภาพ" : lockedText(item) }}
+                  </button>
+
+                  <button v-else-if="isEditTab && item.inspections?.[0]?.inspection_id" type="button"
+                    :disabled="!canAct(item)" @click="editScoring(item)"
+                    class="flex-1 min-h-[36px] px-3 rounded-lg font-semibold transition-colors" :class="canAct(item)
+                      ? 'bg-gold hover:bg-gold-deep text-navy' : 'bg-gray-200 text-slate-500 cursor-not-allowed'">
+                    {{ canAct(item) ? "แก้ไขการให้คะแนน" : lockedText(item) }}
+                  </button>
+
+                  <!-- แท็บเสร็จสิ้น/ทั้งหมด: ดูรายละเอียด (ทุกคนเปิดได้ คนนอกฝ่ายได้หน้าอ่านอย่างเดียว) -->
+                  <button v-else-if="item.inspections?.[0]?.inspection_id" type="button"
+                    @click="viewInspection(item.inspections[0].inspection_id)"
+                    class="flex-1 min-h-[36px] px-3 rounded-lg border border-navy text-navy font-medium hover:bg-mist transition-colors">
+                    ดูรายละเอียด
+                  </button>
+
+                  <!-- PDF: แท็บที่มีผลตรวจแล้ว -->
+                  <button v-if="activeTab !== 'รอตรวจ' && activeTab !== 'กำลังตรวจ' && item.inspections?.[0]?.inspection_id"
+                    type="button" :disabled="pdfBusyId !== null" :aria-busy="pdfBusyId === item.inspections[0].inspection_id"
+                    @click="handleGeneratePdf(item.inspections[0].inspection_id)"
+                    class="shrink-0 min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-line text-navy hover:bg-mist disabled:cursor-wait transition-colors">
+                    <BusySpinner v-if="pdfBusyId === item.inspections[0].inspection_id" size="size-5" />
+                    <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                      stroke="currentColor" class="size-5" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                    </svg>
+                    PDF
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- แท็บเล็ตขึ้นไป (768px+) ใช้ตารางเหมือนเดิม -->
+          <div class="hidden md:block overflow-x-auto">
             <table class="min-w-full bg-white">
               <thead class="bg-blue-200 text-navy border-b-2">
                 <tr>
@@ -361,7 +459,9 @@ export default {
     // หมวดที่เลือกอยู่: พื้นกรมเข้ม ตัวอักษรทอง (ค่าความต่าง 7.79 ผ่านเกณฑ์)
     // หมวดอื่น: พื้นฟ้าอ่อน ตัวอักษรกรม
     tabClass(name) {
-      const base = "px-3 py-2 rounded-lg text-sm md:text-base font-medium transition-colors ";
+      // ตัวอักษรเล็กจนถึงแท็บเล็ต ขยายเป็นขนาดปกติที่จอ PC (lg) ให้ตรงกับทั้งหน้า
+      // shrink-0 + nowrap: บนมือถือแท็บอยู่แถวเดียวเลื่อนได้ ชื่อแท็บไม่ถูกบีบตัดบรรทัด
+      const base = "shrink-0 whitespace-nowrap px-3 py-1.5 lg:py-2 rounded-lg text-xs lg:text-base font-medium transition-colors ";
       return this.activeTab === name
         ? base + "bg-navy text-gold shadow-sm"
         : base + "bg-blue-200 text-navy hover:bg-blue-300";
@@ -513,6 +613,17 @@ export default {
           year: this.selectedYear,
         },
       });
+    },
+
+    // ป้ายสถานะแบบเม็ดยาในการ์ดมือถือ: พื้นอ่อน (สีสถานะโปร่ง 12%) ขอบจาง ตัวอักษรกรมท่า
+    pillStyle(statusid) {
+      const c = statusColor(statusid);
+      return { backgroundColor: c + "1f", borderColor: c + "66" };
+    },
+
+    // วันที่ตรวจแบบสั้น ใช้ในการ์ดบนมือถือ (รูปแบบเดียวกับตาราง)
+    shortDate(value) {
+      return new Date(value).toLocaleDateString("th-TH", { day: "2-digit", month: "2-digit", year: "2-digit" });
     },
 
     viewInspection(inspection_id) {

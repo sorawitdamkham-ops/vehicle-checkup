@@ -4,6 +4,19 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <!-- iPhone/iPad ซูมหน้าเองทุกครั้งที่แตะช่องกรอกที่ตัวอักษรเล็กกว่า 16px
+         ใส่ maximum-scale=1 เฉพาะ iOS เพื่อปิดการซูมอัตโนมัตินั้น (iOS ยังให้ผู้ใช้ใช้สองนิ้วซูมเองได้)
+         ไม่ใส่ให้ Android เพราะ Android จะห้ามผู้ใช้ซูมเองไปด้วย -->
+    <script>
+      (function () {
+        var ua = navigator.userAgent;
+        var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (isIOS) {
+          document.querySelector('meta[name="viewport"]')
+            .setAttribute("content", "width=device-width,initial-scale=1.0,maximum-scale=1");
+        }
+      })();
+    </script>
     <link rel="icon" href="<%= BASE_URL %>favicon.ico">
     <title><%= htmlWebpackPlugin.options.title %></title>
   </head>

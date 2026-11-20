@@ -116,15 +116,15 @@ export default {
 
 <template>
     <section v-if="info" class="bg-white rounded-lg shadow p-4">
-        <h2 class="font-bold text-lg mb-3">การลงนามและการอนุมัติ</h2>
+        <h2 class="font-bold text-sm lg:text-lg mb-3">การลงนามและการอนุมัติ</h2>
 
-        <p v-if="error" class="mb-3 p-2 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
-        <p v-if="message" class="mb-3 p-2 rounded bg-green-100 text-green-800 text-sm">{{ message }}</p>
+        <p v-if="error" class="mb-3 p-2 rounded bg-red-100 text-red-800 text-xs lg:text-sm">{{ error }}</p>
+        <p v-if="message" class="mb-3 p-2 rounded bg-green-100 text-green-800 text-xs lg:text-sm">{{ message }}</p>
 
         <!-- ยังไม่ได้ระบุผู้ลงนาม: กรอกรหัสพนักงาน 1 คน -->
         <div v-if="info.can_assign">
             <label class="block">
-                <span class="text-sm text-gray-600">{{ signerLabel }}</span>
+                <span class="text-xs lg:text-sm text-gray-600">{{ signerLabel }}</span>
                 <input v-model="signerUsercode" class="mt-1 w-full border rounded px-3 py-2"
                     placeholder="รหัสพนักงาน" />
             </label>
@@ -135,7 +135,7 @@ export default {
 
             <!-- บันทึกแล้วหลังบ้านส่งอีเมลถึงผู้ลงนาม ใช้เวลาราว 2 วินาที -->
             <button type="button" :disabled="loading" :aria-busy="loading" @click="assign"
-                class="mt-3 w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
+                class="mt-3 w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded px-4 py-2 text-xs lg:text-sm font-medium">
                 <BusySpinner v-if="loading" />
                 {{ loading ? "กำลังดำเนินการ..." : "บันทึกผู้ลงนาม" }}
             </button>
@@ -143,7 +143,7 @@ export default {
 
         <!-- ระบุแล้ว: แสดงผู้ลงนาม และช่องผู้อนุมัติ -->
         <div v-else-if="info.signers.length">
-            <ol class="space-y-2 text-sm">
+            <ol class="space-y-2 text-xs lg:text-sm">
                 <li v-for="(s, i) in rows" :key="i" class="border rounded p-2"
                     :class="s.signed ? 'bg-green-50 border-green-200' : 'bg-gray-50'">
                     <div class="flex justify-between items-start gap-2">
@@ -165,7 +165,7 @@ export default {
 
             <!-- เตือนคนที่ต้องตัดสินใจคนถัดไปว่าผลถูกแก้หลังมีคนลงนามหรืออนุมัติไปแล้ว -->
             <div v-if="anyChangedAfterSign"
-                class="mt-3 p-3 rounded bg-orange-100 border border-orange-300 text-orange-900 text-sm">
+                class="mt-3 p-3 rounded bg-orange-100 border border-orange-300 text-orange-900 text-xs lg:text-sm">
                 <b>ผลการตรวจถูกแก้ไขหลังการลงนามหรือการอนุมัติ</b>
                 <p class="mt-1">
                     คะแนนปัจจุบัน {{ fmt(info.current_score) }} ไม่ตรงกับคะแนนตอนลงนามหรืออนุมัติก่อนหน้า
@@ -173,27 +173,27 @@ export default {
                 </p>
             </div>
 
-            <p v-if="info.tor_pending" class="mt-3 text-sm text-orange-700">
+            <p v-if="info.tor_pending" class="mt-3 text-xs lg:text-sm text-orange-700">
                 คะแนนหมวด ตรอ. ยังว่าง รอ กพน.-ห. กรอกตอนอนุมัติ
                 (คะแนนปัจจุบัน {{ fmt(info.current_score) }} ยังไม่รวมส่วนนี้)
             </p>
 
             <!-- การลงนามและการอนุมัติจริงทำที่หน้า "ลงนาม" ไม่ใช่ที่นี่ -->
             <div class="mt-4 pt-3 border-t">
-                <p class="text-sm mb-2"
+                <p class="text-xs lg:text-sm mb-2"
                     :class="info.my_action ? 'text-green-700 font-medium' : 'text-gray-500'">
                     {{ info.my_action === "approve" ? "งานนี้รอการอนุมัติจากคุณ" : stageText }}
                 </p>
 
                 <button type="button" @click="goToSignPage"
-                    class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-2 text-sm font-medium">
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-2 text-xs lg:text-sm font-medium">
                     ไปหน้าลงนาม
                 </button>
             </div>
 
             <!-- ประวัติการตีกลับ -->
             <div v-if="info.returns.length" class="mt-4 pt-3 border-t">
-                <p class="text-sm font-medium text-gray-700 mb-1">ประวัติการตีกลับ</p>
+                <p class="text-xs lg:text-sm font-medium text-gray-700 mb-1">ประวัติการตีกลับ</p>
                 <ul class="text-xs text-gray-600 space-y-1">
                     <li v-for="r in info.returns" :key="r.round_no">
                         ครั้งที่ {{ r.round_no }} · {{ thaiDateTime(r.returned_at) }} ·
@@ -203,7 +203,7 @@ export default {
             </div>
         </div>
 
-        <p v-else class="text-sm text-gray-500">
+        <p v-else class="text-xs lg:text-sm text-gray-500">
             ส่งผลการตรวจก่อน จึงจะระบุผู้ลงนามได้
         </p>
     </section>

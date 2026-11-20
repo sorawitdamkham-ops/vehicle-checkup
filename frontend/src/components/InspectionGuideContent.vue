@@ -162,12 +162,20 @@ export default {
 
             <div v-if="result" class="p-3 rounded-lg bg-mist border border-line">
                 <p class="font-bold text-navy mb-1">รถคันนี้</p>
+                <!-- ข้อมูลรถชิดซ้าย คะแนนชิดขวา อ่านเทียบคะแนนอายุกับระยะทางได้ง่าย -->
                 <p v-if="ageMonths === null">อายุ <b>ยังไม่ทราบ</b></p>
-                <p v-else>อายุ <b>{{ ageText(ageMonths) }}</b> ได้ <b>{{ fmt(result.age.score) }}</b> คะแนน</p>
+                <p v-else class="flex justify-between gap-3">
+                    <span>อายุ <b>{{ ageText(ageMonths) }}</b></span>
+                    <span class="shrink-0"><b>{{ fmt(result.age.score) }}</b> คะแนน</span>
+                </p>
                 <p v-if="mileage === null">ระยะทาง <b>ยังไม่ได้กรอก</b></p>
-                <p v-else>ระยะทาง <b>{{ km(mileage) }} กม.</b> ได้ <b>{{ fmt(result.mileage.score) }}</b> คะแนน</p>
-                <p class="mt-1">
-                    คะแนนของข้อนี้ <b>{{ fmt(scoreOfItem(ageMileItem)) }}</b> คะแนน
+                <p v-else class="flex justify-between gap-3">
+                    <span>ระยะทาง <b>{{ km(mileage) }} กม.</b></span>
+                    <span class="shrink-0"><b>{{ fmt(result.mileage.score) }}</b> คะแนน</span>
+                </p>
+                <p class="mt-1 pt-1 border-t border-line flex justify-between gap-3">
+                    <span>คะแนนของข้อนี้ (ค่าที่ต่ำกว่า)</span>
+                    <span class="shrink-0"><b>{{ fmt(scoreOfItem(ageMileItem)) }}</b> คะแนน</span>
                 </p>
             </div>
 

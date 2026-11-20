@@ -193,16 +193,16 @@ export default {
                 {{ config.title }}
                 <span v-if="config.required" class="text-red-600">*</span>
             </h3>
-            <span class="text-sm text-gray-500">แนบแล้ว {{ filledCount }} รายการ</span>
+            <span class="text-xs lg:text-sm text-gray-500">แนบแล้ว {{ filledCount }} รายการ</span>
         </div>
 
-        <p v-if="error" class="mb-2 p-2 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+        <p v-if="error" class="mb-2 p-2 rounded bg-red-100 text-red-800 text-xs lg:text-sm">{{ error }}</p>
 
-        <p v-if="config.required && filledCount === 0" class="mb-2 text-sm text-orange-700">
+        <p v-if="config.required && filledCount === 0" class="mb-2 text-xs lg:text-sm text-orange-700">
             ต้องแนบอย่างน้อย 1 {{ config.noun }} ก่อนส่งผลการตรวจ
         </p>
 
-        <p v-if="untitledCount" class="mb-2 text-sm text-orange-700">
+        <p v-if="untitledCount" class="mb-2 text-xs lg:text-sm text-orange-700">
             ยังไม่ได้ระบุคำอธิบาย {{ untitledCount }} {{ config.noun }} ต้องระบุก่อนส่งผลการตรวจ
         </p>
 
@@ -240,7 +240,7 @@ export default {
                     :placeholder="config.captionRequired ? `${config.captionPlaceholder} *` : config.captionPlaceholder"
                     :class="config.captionRequired && !String(item.file_title || '').trim()
                         ? 'border-orange-400 bg-orange-50' : ''"
-                    class="border rounded px-2 py-1 text-sm disabled:bg-gray-100 flex-1 min-w-[12rem]" />
+                    class="border rounded px-2 py-1 text-xs lg:text-sm disabled:bg-gray-100 flex-1 min-w-[12rem]" />
 
                 <div class="flex gap-2 shrink-0">
                     <a :href="fileUrl(item.file_path)" target="_blank" rel="noopener"
@@ -255,12 +255,12 @@ export default {
             </li>
         </ul>
 
-        <p v-else class="text-sm text-gray-400 py-2">ยังไม่มี{{ config.noun }}</p>
+        <p v-else class="text-xs lg:text-sm text-gray-400 py-2">ยังไม่มี{{ config.noun }}</p>
 
         <input ref="fileInput" type="file" :accept="config.accept" class="hidden" @change="onFileChange" />
 
         <button type="button" :disabled="!editable || uploading" @click="pickFile"
-            class="mt-2 w-full border-2 border-dashed border-gray-300 hover:border-yellow-500 hover:text-yellow-700 disabled:opacity-50 rounded px-4 py-2 text-sm font-medium">
+            class="mt-2 w-full border-2 border-dashed border-gray-300 hover:border-yellow-500 hover:text-yellow-700 disabled:opacity-50 rounded px-4 py-2 text-xs lg:text-sm font-medium">
             {{ uploading ? "กำลังอัปโหลด..." : `+ ${config.addLabel}` }}
         </button> 
 

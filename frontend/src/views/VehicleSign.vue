@@ -391,32 +391,52 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-mist">
+    <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อหน้า 16px หัวข้อการ์ด 14px ข้อความรอง 12px จอ PC ขนาดเดิม -->
+    <div class="min-h-screen bg-mist text-[13px] lg:text-base">
         <div class="container mx-auto p-4">
             <div class="flex flex-wrap items-center justify-between gap-2 my-4">
-                <h1 class="text-navy text-3xl font-bold">ลงนามผลการตรวจสภาพ</h1>
+                <h1 class="text-navy text-base lg:text-3xl font-bold">ลงนามผลการตรวจสภาพ</h1>
                 <button type="button" @click="backToList"
-                    class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-2 text-sm transition-colors">
+                    class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-2 text-xs lg:text-sm transition-colors">
                     กลับหน้ารายการลงนาม
                 </button>
             </div>
 
-            <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
-            <p v-if="message" class="mb-4 p-3 rounded bg-green-100 text-green-800 text-sm">{{ message }}</p>
+            <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-xs lg:text-sm">{{ error }}</p>
+            <p v-if="message" class="mb-4 p-3 rounded bg-green-100 text-green-800 text-xs lg:text-sm">{{ message }}</p>
             <p v-if="loading" class="text-slate-500">กำลังโหลดข้อมูล...</p>
 
             <template v-if="!loading && detail && signInfo">
                 <!-- ============ ผลการตรวจ (อ่านอย่างเดียว) ============ -->
                 <div class="bg-white border border-line rounded-xl shadow-sm p-4 mb-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <h2 class="font-bold text-lg text-navy">ผลการตรวจสภาพ</h2>
+                        <h2 class="font-bold text-sm lg:text-lg text-navy">ผลการตรวจสภาพ</h2>
+                        <!-- ปุ่มรอง มีกรอบให้ดูออกว่ากดได้ แบบเดียวกับปุ่ม "ดูคู่มือ" / "วิธีสรุปผล" -->
                         <button type="button" @click="openScoring"
-                            class="text-sm font-medium text-navy hover:text-gold hover:underline transition-colors">
+                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                             ดูรายละเอียดการให้คะแนน
                         </button>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm mb-4">
+                    <!-- มือถือ (ต่ำกว่า 768px): ป้ายซ้ายกว้างเท่ากันทุกแถว ชิดซ้าย (App.vue จัดกึ่งกลางทั้งเว็บไว้) -->
+                    <div class="md:hidden grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 mb-4 text-left">
+                        <span class="text-slate-500">ทะเบียน :</span>
+                        <span class="text-navy font-semibold">{{ vehicle.plate_no }} {{ vehicle.plate_province }}</span>
+                        <span class="text-slate-500">ยี่ห้อ/รุ่น :</span>
+                        <span class="text-navy">{{ [vehicle.brand, vehicle.model].filter(Boolean).join(" ") || "-" }}</span>
+                        <span class="text-slate-500">หน่วยงาน :</span>
+                        <span class="text-navy">{{ vehicle.organization ? vehicle.organization.abbr || vehicle.organization.name : "-" }}</span>
+                        <span class="text-slate-500">แบบตรวจ :</span>
+                        <span class="text-navy">{{ vehicle.form ? vehicle.form.form_title : "-" }}</span>
+                        <span class="text-slate-500">วันที่ตรวจ :</span>
+                        <span class="text-navy">{{ thaiDate(detail.inspection.inspection_date) }}</span>
+                        <span class="text-slate-500">เลขไมล์ :</span>
+                        <span class="text-navy">{{ detail.inspection.mile !== null ? detail.inspection.mile : "-" }}</span>
+                        <span class="text-slate-500">สี :</span>
+                        <span class="text-navy">{{ inspectedColor || vehicle.color || "-" }}</span>
+                    </div>
+
+                    <div class="hidden md:grid grid-cols-1 md:grid-cols-3 gap-2 text-xs lg:text-sm mb-4">
                         <div class="text-left">ทะเบียน: <b>{{ vehicle.plate_no }} {{ vehicle.plate_province }}</b></div>
                         <div class="text-left">ยี่ห้อ/รุ่น: <b>{{ vehicle.brand }} {{ vehicle.model }}</b></div>
                         <div class="text-left">หน่วยงาน: <b>{{ vehicle.organization ? vehicle.organization.abbr : vehicle.organization.name }}</b></div>
@@ -427,7 +447,7 @@ export default {
                     </div>
 
                     <div v-if="colorMismatch"
-                        class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900 text-left flex flex-wrap items-center justify-between gap-2">
+                        class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs lg:text-sm text-amber-900 text-left flex flex-wrap items-center justify-between gap-2">
                         <span>
                             ⚠ สีที่ผู้ตรวจบันทึก: <b>{{ inspectedColor }}</b> ·
                             สีในข้อมูลรถ: <b>{{ vehicle.color || "ไม่ได้ระบุ" }}</b>
@@ -440,7 +460,29 @@ export default {
                         </button>
                     </div>
 
-                    <table class="min-w-full text-sm mb-3">
+                    <!-- มือถือ (ต่ำกว่า 768px): บรรทัดละหมวด คะแนนชิดขวาเป็นแนวเดียวกัน ปุ่มคู่มือเล็กท้ายบรรทัด -->
+                    <ul class="md:hidden border-t border-line mb-3">
+                        <li v-for="row in scoreRows" :key="'m-' + row.key"
+                            class="flex items-center gap-2 py-2 border-b border-line">
+                            <div class="flex-1 min-w-0 text-left">
+                                <p class="text-navy">{{ row.name }}</p>
+                                <p v-if="row.pending" class="text-xs text-orange-600">{{ row.pending }}</p>
+                            </div>
+                            <span class="shrink-0 font-semibold text-navy">
+                                {{ fmt(row.score) }} <span class="font-normal text-slate-500">/ {{ row.max }}</span>
+                            </span>
+                            <button type="button" @click="guideTopic = row.guide"
+                                class="shrink-0 bg-white border border-line text-navy hover:bg-mist rounded-lg px-2 py-0.5 text-xs transition-colors">
+                                คู่มือ
+                            </button>
+                        </li>
+                        <li class="flex items-center gap-2 py-2 font-bold text-navy">
+                            <span class="flex-1 text-left">รวม</span>
+                            <span>{{ fmt(result.total) }} <span class="font-normal text-slate-500">/ {{ result.total_max }}</span></span>
+                        </li>
+                    </ul>
+
+                    <table class="hidden md:table min-w-full text-xs lg:text-sm mb-3">
                         <thead class="bg-blue-200 text-navy border-b-2">
                             <tr>
                                 <th class="text-center py-2 px-2">หมวดการตรวจ</th>
@@ -463,7 +505,7 @@ export default {
                                 <td class="text-center py-2 px-2 text-slate-500">{{ row.max }}</td>
                                 <td class="text-center py-2 px-2">
                                     <button type="button" @click="guideTopic = row.guide"
-                                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                         ดูคู่มือ
                                     </button>
                                 </td>
@@ -480,7 +522,7 @@ export default {
                     </table>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="px-3 py-1 rounded text-sm font-medium" :class="result.verdict === 'incomplete'
+                        <span class="px-3 py-1 rounded text-xs lg:text-sm font-medium" :class="result.verdict === 'incomplete'
                             ? 'bg-gray-200 text-gray-700'
                             : result.verdict === 'unfit'
                                 ? 'bg-red-600 text-white'
@@ -492,13 +534,13 @@ export default {
                                     : "คะแนนไม่ต่ำกว่าเกณฑ์" }}
                         </span>
                         <button type="button" @click="guideTopic = 'summary'"
-                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                             วิธีสรุปผล
                         </button>
-                        <span class="text-sm text-slate-500">สถานะ: {{ signInfo.statusid === 7 ? "ส่งกลับแก้ไข" : "" }}</span>
+                        <span class="text-xs lg:text-sm text-slate-500">สถานะ: {{ signInfo.statusid === 7 ? "ส่งกลับแก้ไข" : "" }}</span>
                     </div>
 
-                    <p v-if="signInfo.tor_pending" class="mt-3 text-sm text-orange-700">
+                    <p v-if="signInfo.tor_pending" class="mt-3 text-xs lg:text-sm text-orange-700">
                         คะแนนหมวด ตรอ. ยังว่าง รอ กพน.-ห. กรอกตอนอนุมัติ
                         (คะแนนที่แสดงยังไม่รวมส่วนนี้)
                     </p>
@@ -506,10 +548,10 @@ export default {
 
                 <!-- ============ ผู้ลงนาม ============ -->
                 <div class="bg-white border border-line rounded-xl shadow-sm p-4">
-                    <h2 class="font-bold text-lg text-navy mb-3">ผู้ลงนามและผู้อนุมัติ</h2>
+                    <h2 class="font-bold text-sm lg:text-lg text-navy mb-3">ผู้ลงนามและผู้อนุมัติ</h2>
 
                     <div v-if="anyChangedAfterSign"
-                        class="mb-3 p-3 rounded bg-orange-100 border border-orange-300 text-orange-900 text-sm">
+                        class="mb-3 p-3 rounded bg-orange-100 border border-orange-300 text-orange-900 text-xs lg:text-sm">
                         <b>ผลการตรวจถูกแก้ไขหลังการลงนามหรือการอนุมัติ</b>
                         <p class="mt-1">
                             คะแนนปัจจุบัน {{ fmt(signInfo.current_score) }}
@@ -518,8 +560,56 @@ export default {
                         </p>
                     </div>
 
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full text-sm">
+                    <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px): การ์ดรายคน แทนตาราง 9 คอลัมน์ที่เบียดแม้บนแท็บเล็ต
+                         ขอบทอง = งานที่เราต้องทำ (highlightIndex ตัวเดียวกับแถวสีทองในตาราง)
+                         เบอร์โทรเป็นลิงก์ แตะแล้วโทรออกได้เลย -->
+                    <ul class="lg:hidden space-y-2">
+                        <!-- การ์ดรายคน 3 ชั้น: หัว (บทบาท + สถานะเม็ดยา, ชื่อตัวหนา) / เนื้อหา (ป้าย + ค่า)
+                             ขอบทอง = งานที่เราต้องทำ (highlightIndex ตัวเดียวกับแถวสีทองในตาราง) -->
+                        <li v-for="(s, i) in rows" :key="'c-' + i"
+                            class="rounded-lg border text-left overflow-hidden"
+                            :class="i === highlightIndex ? 'border-gold border-2 bg-gold/10' : 'border-line bg-white'">
+                            <div class="px-3 py-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs text-slate-500">{{ roleLabel(s) }}</span>
+                                    <span class="inline-flex items-center gap-1 shrink-0 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap"
+                                        :class="s.signed ? 'bg-green-50 border-green-300 text-green-800' : 'bg-gray-50 border-gray-300 text-gray-600'">
+                                        {{ s.signed ? "✔" : "○" }} {{ rowStatus(s) }}
+                                    </span>
+                                </div>
+                                <p class="mt-0.5 text-sm font-semibold text-navy">{{ s.name || "—" }}</p>
+                            </div>
+
+                            <div v-if="s.usercode || s.position || s.orgabbr || s.tel || s.approve_date"
+                                class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
+                                <template v-if="s.usercode">
+                                    <span class="text-xs text-slate-500">รหัสพนักงาน :</span>
+                                    <span class="text-navy">{{ s.usercode }}</span>
+                                </template>
+                                <template v-if="s.position">
+                                    <span class="text-xs text-slate-500">ตำแหน่ง :</span>
+                                    <span class="text-navy">{{ s.position }}</span>
+                                </template>
+                                <template v-if="s.orgabbr">
+                                    <span class="text-xs text-slate-500">หน่วยงาน :</span>
+                                    <span class="text-navy">{{ s.orgabbr }}</span>
+                                </template>
+                                <template v-if="s.tel">
+                                    <span class="text-xs text-slate-500">โทร :</span>
+                                    <a :href="'tel:' + s.tel" class="text-navy underline">{{ s.tel }}</a>
+                                </template>
+                                <template v-if="s.approve_date">
+                                    <span class="text-xs text-slate-500">{{ s.role === "approve" ? "อนุมัติเมื่อ :" : "ลงนามเมื่อ :" }}</span>
+                                    <span class="text-navy">{{ thaiDateTime(s.approve_date) }}</span>
+                                    <span class="text-xs text-slate-500">คะแนนขณะนั้น :</span>
+                                    <span class="text-navy">{{ fmt(s.score_at_sign) }}</span>
+                                </template>
+                            </div>
+                        </li>
+                    </ul>
+
+                    <div class="hidden lg:block overflow-x-auto">
+                        <table class="min-w-full text-xs lg:text-sm">
                             <thead class="bg-blue-200 text-navy border-b-2">
                                 <tr>
                                     <th class="text-center py-2 px-2">บทบาท</th>
@@ -573,7 +663,7 @@ export default {
                     <div v-else-if="signInfo.my_action === 'approve'"
                         class="mt-4 pt-3 border-t border-line max-w-md mx-auto space-y-2">
                         <label v-if="showTorInput" class="block">
-                            <span class="text-sm text-slate-600">
+                            <span class="text-xs lg:text-sm text-slate-600">
                                 คะแนน ตรอ. (0-{{ signInfo.tor_max }})
                                 {{ needTorScore ? "· ต้องกรอกก่อนอนุมัติปิดงาน" : "· กรอกตอนนี้ หรือให้ผู้อนุมัติคนถัดไปกรอกก็ได้" }}
                             </span>
@@ -589,7 +679,7 @@ export default {
                         </button>
                     </div>
 
-                    <p v-else class="mt-4 text-sm"
+                    <p v-else class="mt-4 text-xs lg:text-sm"
                         :class="signInfo.stage === 'done' ? 'text-green-700 font-medium' : 'text-slate-500'">
                         {{ idleText }}
                     </p>
@@ -597,16 +687,16 @@ export default {
                     <!-- ตีกลับ: เฉพาะผู้ดูแลระบบ -->
                     <div v-if="canReturn" class="mt-4 pt-3 border-t border-line max-w-md mx-auto text-center">
                         <button type="button" @click="showReturn = !showReturn"
-                            class="text-sm text-red-700 hover:underline">
+                            class="text-xs lg:text-sm text-red-700 hover:underline">
                             ตีกลับให้ผู้ตรวจแก้ไข
                         </button>
 
                         <div v-if="showReturn" class="mt-2 space-y-2">
                             <textarea v-model="returnReason" rows="2"
-                                class="w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 text-sm focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15"
+                                class="w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 text-xs lg:text-sm focus:outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15"
                                 placeholder="เหตุผลที่ตีกลับ (จำเป็น)"></textarea>
                             <button type="button" :disabled="saving" :aria-busy="busyAction === 'return'" @click="sendBack"
-                                class="w-full inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
+                                class="w-full inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-xs lg:text-sm font-medium transition-colors">
                                 <BusySpinner v-if="busyAction === 'return'" />
                                 {{ busyAction === "return" ? "กำลังดำเนินการ..." : "ยืนยันการตีกลับ" }}
                             </button>
@@ -615,7 +705,7 @@ export default {
 
                     <!-- ประวัติการตีกลับ -->
                     <div v-if="signInfo.returns.length" class="mt-4 pt-3 border-t border-line">
-                        <p class="text-sm font-medium text-navy mb-1">ประวัติการตีกลับ</p>
+                        <p class="text-xs lg:text-sm font-medium text-navy mb-1">ประวัติการตีกลับ</p>
                         <ul class="text-xs text-slate-600 space-y-1">
                             <li v-for="r in signInfo.returns" :key="r.round_no">
                                 ครั้งที่ {{ r.round_no }} · {{ thaiDateTime(r.returned_at) }} ·
