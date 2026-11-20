@@ -1,9 +1,11 @@
 <template>
-  <div class="min-h-screen bg-mist">
+  <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px เท่าหน้าอื่น จอ PC คงขนาดเดิม
+       มือถือเว้นท้ายหน้า (pb-24) ให้แถบปุ่มที่ติดล่างจอไม่บังการ์ดใบสุดท้าย -->
+  <div class="min-h-screen bg-mist text-[13px] lg:text-base pb-24 md:pb-0">
     <div class="container mx-auto p-4">
       <div class="text-left">
         <router-link to="/create-form"
-          class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium py-2 px-4 rounded-lg transition-colors">
+          class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium py-1.5 lg:py-2 px-4 rounded-lg transition-colors">
           &larr; ย้อนกลับ
         </router-link>
       </div>
@@ -11,14 +13,48 @@
       <div class="bg-white border border-line rounded-xl shadow-sm my-6 overflow-hidden">
         <div class="h-1"></div>
         <div class="p-4 space-y-4">
-          <h1 class="text-navy text-3xl font-bold mb-2">
+          <h1 class="text-navy text-base lg:text-3xl font-bold mb-2">
             แก้ไขรายการยานพาหนะหน่วยงาน {{ receivedOrgName }} ปี {{ receivedYear }}
           </h1>
 
           <input v-model="searchKeyword" type="text" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
-            class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
+            class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
-          <div class="overflow-x-auto">
+          <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดทีละคันแทนตาราง (แบบเดียวกับหน้าเลือกรถเข้าแผน) ──
+               ทั้งการ์ดเป็น <label> แตะตรงไหนก็ติ๊กได้ / การ์ดที่เลือกแล้ว ขอบแดง พื้นแดงอ่อน
+               (หน้านี้ติ๊กเพื่อลบ จึงใช้สีแดงสื่อว่าจะถูกเอาออกจากแผน) -->
+          <div class="md:hidden">
+            <p class="mb-2 text-slate-600 text-right">
+              เลือกแล้ว <b class="text-navy">{{ selectedCount }}</b> คัน จาก {{ vehicles.length }} คัน
+            </p>
+
+            <p v-if="filteredVehicles.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
+
+            <ul v-else class="space-y-3">
+              <li v-for="item in filteredVehicles" :key="'card-' + item.id">
+                <label class="block rounded-xl border text-left overflow-hidden cursor-pointer transition-colors"
+                  :class="item.selected ? 'border-red-400 border-2 bg-red-50' : 'border-line bg-white'">
+                  <div class="flex items-center gap-2.5 px-3 py-2.5">
+                    <input type="checkbox" class="w-4 h-4 shrink-0" v-model="item.selected" />
+                    <span class="text-sm font-semibold text-navy">{{ item.detail?.plate_no || "-" }}</span>
+                  </div>
+                  <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
+                    <span class="text-xs text-slate-500">ยี่ห้อ :</span>
+                    <span class="text-navy">{{ item.detail?.brand || "-" }}</span>
+                    <span class="text-xs text-slate-500">รุ่น :</span>
+                    <span class="text-navy">{{ item.detail?.model || "-" }}</span>
+                    <span class="text-xs text-slate-500">อายุการใช้งาน :</span>
+                    <span class="text-navy">{{ getVehicleAge(item.detail?.first_use_date) }}{{ getVehicleAge(item.detail?.first_use_date) === "-" ? "" : " ปี" }}</span>
+                    <span class="text-xs text-slate-500">ตรวจปีล่าสุด :</span>
+                    <span class="text-navy">{{ item.lastCheckYear || "-" }}</span>
+                  </div>
+                </label>
+              </li>
+            </ul>
+          </div>
+
+          <!-- แท็บเล็ตขึ้นไป (768px+) ใช้ตารางเหมือนเดิม -->
+          <div class="hidden md:block overflow-x-auto">
             <table class="min-w-full bg-white">
               <thead class="bg-blue-200 text-navy border-b-2">
                 <tr>
@@ -74,14 +110,15 @@
       </div>
     </div>
 
-    <div class="flex justify-center gap-2">
+    <!-- มือถือ: ปุ่มติดล่างจอ ไม่ต้องเลื่อนหาท้ายรายการ / แท็บเล็ตขึ้นไป: อยู่ใต้กล่องเหมือนเดิม -->
+    <div class="fixed md:static inset-x-0 bottom-0 z-20 flex justify-center gap-2 bg-white md:bg-transparent border-t md:border-0 border-line px-4 py-3 md:p-0 shadow-[0_-4px_12px_rgba(11,42,91,0.08)] md:shadow-none">
       <button @click="deleteSelected"
-        class="bg-white border border-red-300 text-red-700 hover:bg-red-50 font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors">
-        ลบยานพาหนะ
+        class="flex-1 md:flex-none min-h-[40px] bg-white border border-red-300 text-red-700 hover:bg-red-50 font-medium px-4 py-1.5 lg:py-2 focus:outline-none rounded-lg transition-colors">
+        ลบยานพาหนะ<span class="md:hidden"> ({{ selectedCount }} คัน)</span>
       </button>
 
       <router-link to="/create-form"
-        class="inline-block bg-navy hover:bg-navy-deep text-white font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors">
+        class="flex-1 md:flex-none min-h-[40px] inline-flex items-center justify-center bg-navy hover:bg-navy-deep text-white font-medium px-4 py-1.5 lg:py-2 focus:outline-none rounded-lg transition-colors">
         ยืนยัน
       </router-link>
     </div>
@@ -118,6 +155,11 @@ export default {
 
     receivedYear() {
       return this.$route.query.year;
+    },
+
+    // จำนวนคันที่ติ๊กไว้ (แสดงบนมือถือ และในปุ่มลบ)
+    selectedCount() {
+      return this.vehicles.filter((item) => item.selected).length;
     },
 
     filteredVehicles() {

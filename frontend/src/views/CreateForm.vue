@@ -151,38 +151,39 @@ export default {
 </style>
 
 <template>
-  <div class="min-h-screen bg-mist">
+  <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px เท่าหน้าบันทึกข้อมูล จอ PC คงขนาดเดิม -->
+  <div class="min-h-screen bg-mist text-[13px] lg:text-base">
     <div class="container mx-auto p-4">
       <!-- แถบทองบนหัวการ์ด เป็นสัญลักษณ์เดียวกับหน้าล็อกอินและหน้าหลัก -->
       <div class="bg-white border border-line rounded-xl shadow-sm my-6 overflow-hidden">
         <div class="h-1"></div>
         <div class="p-4">
         <div class="flex justify-end items-center mb-4 gap-2">
-          <h2 class="text-xl font-semibold text-navy">เลือกปี</h2>
+          <h2 class="text-[13px] lg:text-xl font-semibold text-navy">เลือกปี</h2>
           <select v-model="selectedYear"
-            class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
+            class="text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
             <option v-for="year in years" :key="year" :value="year">
               {{ year }}
             </option>
           </select>
         </div>
 
-        <h1 class="text-navy text-3xl font-bold mb-2">
+        <h1 class="text-navy text-base lg:text-3xl font-bold mb-2">
           แผนการตรวจสภาพยานพาหนะ
           <span v-if="selectedYear">ปี {{ selectedYear }}</span>
         </h1>
 
         <!-- แสดงหัวข้อแบบมีเงื่อนไข แสดงรายการกับไม่แสดงรายการ(เพราะไม่มีรายการ) -->
-        <h2 v-if="totalVehicleCount !== null && totalVehicleCount > 0" class="text-navy-soft text-2xl mb-4">
+        <h2 v-if="totalVehicleCount !== null && totalVehicleCount > 0" class="text-navy-soft text-sm lg:text-2xl mb-4">
           {{ totalVehicleCount }} รายการ
         </h2>
 
-        <h2 v-else-if="totalVehicleCount === 0" class="text-slate-500 text-2xl mb-4">
+        <h2 v-else-if="totalVehicleCount === 0" class="text-slate-500 text-sm lg:text-2xl mb-4">
           ไม่พบข้อมูล
         </h2>
 
         <button @click="toggleModal"
-          class="bg-navy hover:bg-navy-deep text-white font-medium px-4 py-2 mb-4 rounded-lg transition-colors">
+          class="bg-navy hover:bg-navy-deep text-white font-medium px-3 py-1.5 lg:px-4 lg:py-2 mb-4 rounded-lg transition-colors">
           สร้างแบบฟอร์มใบตรวจสภาพยานพาหนะ
         </button>
 
@@ -193,7 +194,7 @@ export default {
           <div class="bg-white border border-line rounded-xl shadow-lg max-w-lg w-full">
             <div class="h-1 bg-gold rounded-t-xl"></div>
             <div class="p-4">
-            <h2 class="text-xl font-semibold text-navy mb-4">สร้างแผนการตรวจสภาพยานพาหนะ</h2>
+            <h2 class="text-sm lg:text-xl font-semibold text-navy mb-4">สร้างแผนการตรวจสภาพยานพาหนะ</h2>
 
             <div class="mb-3 flex items-center gap-2">
               <p>ปีที่ตรวจสภาพ :</p>
@@ -256,7 +257,7 @@ export default {
                       plan.orgid,
                       plan.organization?.name || '-',
                     )
-                    " class="bg-gold hover:bg-gold-deep text-navy font-semibold px-4 py-2 rounded-lg transition-colors">
+                    " class="bg-gold hover:bg-gold-deep text-navy font-semibold px-3 py-1.5 lg:px-4 lg:py-2 rounded-lg whitespace-nowrap transition-colors">
                     ดูรายละเอียด
                   </button>
                 </td>

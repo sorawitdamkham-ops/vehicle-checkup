@@ -262,12 +262,14 @@ export default {
 
 
 <template>
-  <div class="min-h-screen bg-mist">
+  <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px เท่าหน้าอื่น จอ PC คงขนาดเดิม
+       มือถือเว้นท้ายหน้า (pb-24) ให้แถบปุ่มสร้างแผนที่ติดล่างจอไม่บังการ์ดใบสุดท้าย -->
+  <div class="min-h-screen bg-mist text-[13px] lg:text-base pb-24 md:pb-0">
     <div class="container mx-auto p-4">
       <div class="text-left">
         <router-link
           to="/create-form"
-          class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium py-2 px-4 rounded-lg transition-colors"
+          class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium py-1.5 lg:py-2 px-4 rounded-lg transition-colors"
         >
           ย้อนกลับ
         </router-link>
@@ -277,13 +279,13 @@ export default {
         <div class="bg-white border border-line rounded-xl shadow-sm my-6 overflow-hidden">
           <div class="h-1"></div>
           <div class="p-4">
-          <h1 class="text-navy text-3xl font-bold mb-2">
+          <h1 class="text-navy text-base lg:text-3xl font-bold mb-2">
             <!-- หน่วยงานที่เลือกอาจเป็นฝ่าย ผช. กอง หรือแผนก จึงแสดงตัวย่อนำ
                  เพราะเป็นสิ่งที่คนเรียกกันจริง แล้วตามด้วยชื่อเต็ม -->
             เพิ่มยานพาหนะ หน่วยงาน {{ receivedOrg?.abbr || receivedOrg?.name }}
           </h1>
 
-          <h1 class="text-navy text-3xl font-bold mb-2">
+          <h1 class="text-navy text-base lg:text-3xl font-bold mb-2">
             ปี {{ receivedYear }}
           </h1>
 
@@ -291,11 +293,54 @@ export default {
             v-model="searchKeyword"
             id="SearchVehicle"
             placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
-            class="bg-mist border border-line text-navy text-center rounded-lg py-2 px-4 mb-4 w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15 mt-4"
+            class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 mb-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15 mt-4"
           />
 
           <form @submit.prevent="handleSubmit" class="space-y-4 mt-4">
-            <div class="overflow-x-auto">
+            <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดทีละคันแทนตาราง ──
+                 ทั้งการ์ดเป็น <label> แตะตรงไหนก็ติ๊กได้ ไม่ต้องเล็งช่องติ๊กเล็ก ๆ
+                 การ์ดที่เลือกแล้ว: ขอบกรมท่า พื้นฟ้าอ่อน
+                 "เลือกทั้งหมด" ใช้ toggleAll ตัวเดียวกับหัวตาราง (เลือกทุกคันที่ตรงกับคำค้น) -->
+            <div class="md:hidden">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none text-navy">
+                  <input type="checkbox" class="w-4 h-4" :checked="allFilteredSelected"
+                    :indeterminate="someFilteredSelected" :disabled="filteredIds.length === 0"
+                    @change="toggleAll($event.target.checked)" />
+                  เลือกทั้งหมด ({{ filteredIds.length }} คัน)
+                </label>
+                <span class="text-slate-600">เลือกแล้ว <b class="text-navy">{{ selectedVehicles.length }}</b> คัน</span>
+              </div>
+
+              <p v-if="paginatedVehicles.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
+
+              <ul v-else class="space-y-3">
+                <li v-for="vehicle in paginatedVehicles" :key="'card-' + vehicle.vehicle_id">
+                  <label class="block rounded-xl border text-left overflow-hidden cursor-pointer transition-colors"
+                    :class="selectedVehicles.includes(vehicle.vehicle_id) ? 'border-navy border-2 bg-mist' : 'border-line bg-white'">
+                    <div class="flex items-center gap-2.5 px-3 py-2.5">
+                      <input type="checkbox" class="w-4 h-4 shrink-0" v-model="selectedVehicles" :value="vehicle.vehicle_id" />
+                      <span class="text-sm font-semibold text-navy">{{ vehicle.plate_no || "-" }}</span>
+                    </div>
+                    <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
+                      <span class="text-xs text-slate-500">หมายเลข กฟผ. :</span>
+                      <span class="text-navy">{{ vehicle.asset_no || "-" }}</span>
+                      <span class="text-xs text-slate-500">ยี่ห้อ :</span>
+                      <span class="text-navy">{{ vehicle.brand || "-" }}</span>
+                      <span class="text-xs text-slate-500">หน่วยงาน :</span>
+                      <span class="text-navy">{{ vehicle.organization?.abbr || vehicle.organization?.name || "-" }}</span>
+                      <span class="text-xs text-slate-500">อายุ :</span>
+                      <span class="text-navy">{{ getVehicleAge(vehicle.first_use_date) }}{{ getVehicleAge(vehicle.first_use_date) === "-" ? "" : " ปี" }}</span>
+                      <span class="text-xs text-slate-500">ตรวจปีล่าสุด :</span>
+                      <span class="text-navy">{{ vehicle.lastCheckYear || "-" }}</span>
+                    </div>
+                  </label>
+                </li>
+              </ul>
+            </div>
+
+            <!-- แท็บเล็ตขึ้นไป (768px+) ใช้ตารางเหมือนเดิม -->
+            <div class="hidden md:block overflow-x-auto">
               <table class="min-w-full bg-white">
                 <thead class="bg-blue-200 text-navy border-b-2">
                   <tr>
@@ -365,21 +410,21 @@ export default {
                 @click="prevPage"
                 :disabled="currentPage === 1"
               >
-                Previous
+                ‹ ก่อนหน้า
               </button>
 
-              <span>Page {{ currentPage }} of {{ totalPages }}</span>
+              <span>หน้า {{ currentPage }} / {{ totalPages }}</span>
 
               <button
                 type="button"
                 @click="nextPage"
                 :disabled="currentPage === totalPages"
               >
-                Next
+                ถัดไป ›
               </button>
             </div>
 
-            <p v-if="paginatedVehicles.length !== 0" class="text-navy">
+            <p v-if="paginatedVehicles.length !== 0" class="hidden md:block text-navy">
               เลือกแล้ว <b>{{ selectedVehicles.length }}</b> คัน
               จากทั้งหมด {{ vehicles.length }} คัน
             </p>
@@ -389,18 +434,29 @@ export default {
               type="submit"
               :disabled="submitting"
               :aria-busy="submitting"
-              class="inline-flex items-center justify-center gap-2 bg-navy hover:bg-navy-deep disabled:opacity-50 text-white font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors mt-4"
+              class="hidden md:inline-flex items-center justify-center gap-2 bg-navy hover:bg-navy-deep disabled:opacity-50 text-white font-medium px-4 py-2 focus:outline-none rounded-lg transition-colors mt-4"
             >
               <BusySpinner v-if="submitting" />
               {{ submitting ? "กำลังดำเนินการ..." : "สร้างแผนการตรวจ" }}
             </button>
+
+            <!-- มือถือ: แถบปุ่มสร้างแผนติดล่างจอ ไม่ต้องเลื่อนหาท้ายรายการ และบอกจำนวนคันที่เลือก
+                 อยู่ในฟอร์มเดียวกัน กดแล้วเรียก handleSubmit ตัวเดิม (เช็กฝ่าย / กันกดซ้ำ ครบเหมือนเดิม) -->
+            <div v-if="vehicles.length !== 0"
+              class="md:hidden fixed inset-x-0 bottom-0 z-20 bg-white border-t border-line px-4 py-3 shadow-[0_-4px_12px_rgba(11,42,91,0.08)]">
+              <button type="submit" :disabled="submitting" :aria-busy="submitting"
+                class="w-full min-h-[40px] inline-flex items-center justify-center gap-2 bg-navy hover:bg-navy-deep disabled:opacity-50 text-white font-medium rounded-lg transition-colors">
+                <BusySpinner v-if="submitting" />
+                {{ submitting ? "กำลังดำเนินการ..." : `สร้างแผนการตรวจ (${selectedVehicles.length} คัน)` }}
+              </button>
+            </div>
           </form>
           </div>
         </div>
       </div>
 
       <div v-else>
-        <h1 class="text-navy text-3xl font-bold mb-2">
+        <h1 class="text-navy text-base lg:text-3xl font-bold mb-2">
           ยานพาหนะหน่วยงาน {{ receivedOrg?.abbr || receivedOrg?.name }} ถูกสร้างแผนครบแล้ว
         </h1>
       </div>
