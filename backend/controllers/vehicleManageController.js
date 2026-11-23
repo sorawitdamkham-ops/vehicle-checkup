@@ -73,7 +73,7 @@ exports.list = async (req, res) => {
         ["asset_no", "ASC"],
         ["plate_no", "ASC"],
       ],
-      limit: 500,
+      // ไม่จำกัดจำนวน หน้าเว็บแบ่งหน้าเอง ถ้าใส่เพดานไว้คันที่เกินจะไม่อยู่ในหน้าไหนเลย
     });
 
     return res.json({ vehicles, count: vehicles.length });

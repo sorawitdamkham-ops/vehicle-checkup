@@ -21,7 +21,8 @@ export default {
     methods: {
         // สีปุ่มแท็บใช้กฎเดียวกับหน้าอื่น: แท็บที่เลือก พื้นกรมเข้ม ตัวอักษรทอง
         tabClass(key) {
-            const base = "px-4 py-2 rounded-lg text-sm md:text-base font-medium transition-colors ";
+            // มือถือ: ปุ่มเล็ก ไม่ตัดบรรทัด เลื่อนซ้ายขวาในแถวเดียว / PC ขนาดเดิม
+            const base = "shrink-0 whitespace-nowrap px-3 py-1.5 lg:px-4 lg:py-2 rounded-lg text-xs lg:text-base font-medium transition-colors ";
             return this.tab === key
                 ? base + "bg-navy text-gold shadow-sm"
                 : base + "bg-blue-200 text-navy hover:bg-blue-300";
@@ -31,23 +32,24 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-gray-100">
+    <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัว 16px หัวขั้น 14px คำอธิบาย 12px / จอ PC คงขนาดเดิม -->
+    <div class="min-h-screen bg-mist text-[13px] lg:text-base">
         <div class="container mx-auto p-4 max-w-5xl">
-            <div class="flex items-center gap-3 my-6">
+            <div class="flex items-center gap-3 my-3 lg:my-6">
                 <button type="button" @click="$router.push({ name: 'ManageHome' })"
-                    class="bg-white border rounded px-3 py-1.5 text-sm hover:bg-gray-50">
+                    class="bg-white border border-line text-navy rounded px-3 py-1 lg:py-1.5 text-xs lg:text-sm hover:bg-gray-50">
                     &larr; กลับ
                 </button>
-                <h1 class="text-green-800 text-3xl font-bold">นำเข้าข้อมูล</h1>
+                <h1 class="text-navy text-base lg:text-3xl font-bold">นำเข้าข้อมูล</h1>
             </div>
 
-            <div class="flex flex-wrap gap-2 mb-2">
+            <div class="flex flex-nowrap md:flex-wrap overflow-x-auto gap-2 mb-2">
                 <button type="button" :class="tabClass('vehicle')" @click="tab = 'vehicle'">ยานพาหนะ</button>
                 <button type="button" :class="tabClass('org')" @click="tab = 'org'">หน่วยงาน</button>
                 <button type="button" :class="tabClass('user')" @click="tab = 'user'">ผู้ใช้งาน</button>
             </div>
             <!-- ไฟล์รถอ้างรหัสหน่วยงาน ถ้าหน่วยงานยังไม่มีในระบบ รถคันนั้นจะถูกข้าม -->
-            <p class="mb-4 text-xs text-gray-600">
+            <p class="mb-3 lg:mb-4 text-xs text-gray-600 text-left md:text-center">
                 ให้นำเข้าหน่วยงานก่อนเสมอ เพราะไฟล์ยานพาหนะและไฟล์ผู้ใช้งานอ้างถึงหน่วยงาน
                 แถวที่อ้างหน่วยงานที่ยังไม่มีในระบบจะถูกข้าม
             </p>

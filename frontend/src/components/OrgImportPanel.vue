@@ -7,11 +7,13 @@
 <script>
 import Swal from "sweetalert2";
 import api from "@/services/api";
+import ChangeList from "@/components/ChangeList.vue";
 
 const LEVELS = ["สายงาน", "ผช.", "ฝ่าย", "กอง", "แผนก"];
 
 export default {
     name: "OrgImportPanel",
+    components: { ChangeList },
     data() {
         return {
             file: null,
@@ -150,10 +152,6 @@ export default {
             if (!confirm.isConfirmed) return;
             await this.send(true);
         },
-
-        changeText(changes) {
-            return changes.map((c) => `${c.label}: ${c.before ?? "(ว่าง)"} → ${c.after ?? "(ว่าง)"}`).join(" · ");
-        },
     },
 };
 </script>
@@ -161,10 +159,10 @@ export default {
 <template>
     <div>
         <!-- ขั้นเลือกไฟล์ -->
-        <section class="bg-white rounded-lg shadow p-5 mb-4">
-            <h2 class="font-bold text-lg mb-3">1. เลือกไฟล์ Excel ผังองค์กร</h2>
+        <section class="bg-white rounded-lg shadow p-3 lg:p-5 mb-4">
+            <h2 class="font-bold text-sm lg:text-lg mb-3">1. เลือกไฟล์ Excel ผังองค์กร</h2>
 
-            <input type="file" accept=".xlsx,.xlsm" @change="onFilePick" class="block w-full text-sm border rounded p-2" />
+            <input type="file" accept=".xlsx,.xlsm" @change="onFilePick" class="block w-full text-[13px] lg:text-sm border rounded p-2" />
 
             <p class="mt-2 text-xs text-gray-500">
                 ไฟล์ .xlsx ขนาดไม่เกิน 10 MB · หัวตาราง 2 บรรทัด ข้อมูลเริ่มแถวที่ 4 ·
@@ -173,39 +171,39 @@ export default {
             </p>
 
             <button type="button" :disabled="!file || busy" @click="send(false)"
-                class="mt-3 bg-slate-700 hover:bg-slate-800 disabled:opacity-50 text-white rounded px-4 py-2 text-sm font-medium">
+                class="mt-3 bg-slate-700 hover:bg-slate-800 disabled:opacity-50 text-white rounded px-4 py-2 text-[13px] lg:text-sm font-medium">
                 {{ busy && !written ? "กำลังตรวจสอบ..." : "ตรวจสอบไฟล์" }}
             </button>
 
             <p class="mt-2 text-xs text-gray-500">การตรวจสอบไม่เขียนฐานข้อมูล ดูผลก่อนแล้วค่อยกดยืนยัน</p>
 
-            <p v-if="error" class="mt-3 p-2 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+            <p v-if="error" class="mt-3 p-2 rounded bg-red-100 text-red-800 text-[13px] lg:text-sm">{{ error }}</p>
         </section>
 
         <!-- ผลการตรวจ -->
-        <section v-if="result" class="bg-white rounded-lg shadow p-5 mb-4">
-            <h2 class="font-bold text-lg mb-1">2. ผลการตรวจ</h2>
+        <section v-if="result" class="bg-white rounded-lg shadow p-3 lg:p-5 mb-4">
+            <h2 class="font-bold text-sm lg:text-lg mb-1">2. ผลการตรวจ</h2>
             <p class="text-xs text-gray-500 mb-3">
                 ชีต "{{ result.file.sheet_name }}" · อ่านได้ {{ result.file.rows_read }} แถว ·
                 ในระบบตอนนี้ ฝ่ายและหน่วยที่สูงกว่า {{ result.existing.organize }} · กองและแผนก {{ result.existing.unit }}
             </p>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-                <div class="border rounded p-3 text-center">
-                    <div class="text-2xl font-bold text-green-700">{{ willAdd }}</div>
-                    <div class="text-xs text-gray-600">เพิ่มใหม่</div>
+            <div class="grid grid-cols-4 gap-1.5 lg:gap-3 mb-3">
+                <div class="border rounded px-1 py-1.5 lg:p-3 text-center">
+                    <div class="text-lg lg:text-2xl font-bold text-green-700">{{ willAdd }}</div>
+                    <div class="text-[11px] lg:text-xs text-gray-600 leading-tight">เพิ่มใหม่</div>
                 </div>
-                <div class="border rounded p-3 text-center">
-                    <div class="text-2xl font-bold text-blue-700">{{ willChange }}</div>
-                    <div class="text-xs text-gray-600">แก้ไขชื่อ/ตัวย่อ/สังกัด</div>
+                <div class="border rounded px-1 py-1.5 lg:p-3 text-center">
+                    <div class="text-lg lg:text-2xl font-bold text-blue-700">{{ willChange }}</div>
+                    <div class="text-[11px] lg:text-xs text-gray-600 leading-tight"><span class="md:hidden">แก้ไข</span><span class="hidden md:inline">แก้ไขชื่อ/ตัวย่อ/สังกัด</span></div>
                 </div>
-                <div class="border rounded p-3 text-center">
-                    <div class="text-2xl font-bold text-gray-500">{{ unchanged }}</div>
-                    <div class="text-xs text-gray-600">เหมือนเดิม (ไม่เขียนซ้ำ)</div>
+                <div class="border rounded px-1 py-1.5 lg:p-3 text-center">
+                    <div class="text-lg lg:text-2xl font-bold text-gray-500">{{ unchanged }}</div>
+                    <div class="text-[11px] lg:text-xs text-gray-600 leading-tight"><span class="md:hidden">เหมือนเดิม</span><span class="hidden md:inline">เหมือนเดิม (ไม่เขียนซ้ำ)</span></div>
                 </div>
-                <div class="border rounded p-3 text-center">
-                    <div class="text-2xl font-bold" :class="skipped ? 'text-red-700' : 'text-gray-400'">{{ skipped }}</div>
-                    <div class="text-xs text-gray-600">ข้าม (มีปัญหา)</div>
+                <div class="border rounded px-1 py-1.5 lg:p-3 text-center">
+                    <div class="text-lg lg:text-2xl font-bold" :class="skipped ? 'text-red-700' : 'text-gray-400'">{{ skipped }}</div>
+                    <div class="text-[11px] lg:text-xs text-gray-600 leading-tight"><span class="md:hidden">ข้าม</span><span class="hidden md:inline">ข้าม (มีปัญหา)</span></div>
                 </div>
             </div>
 
@@ -217,7 +215,7 @@ export default {
 
             <!-- ปัญหาที่ทำให้แถวถูกข้าม -->
             <div v-for="(p, i) in problems" :key="`p${i}`" class="mb-3 p-3 rounded bg-red-50 border border-red-200">
-                <p class="text-sm font-semibold text-red-800">{{ p.label }} ({{ p.rows.length }})</p>
+                <p class="text-[13px] lg:text-sm font-semibold text-red-800">{{ p.label }} ({{ p.rows.length }})</p>
                 <ul class="mt-1 text-xs text-red-700 list-disc pl-5 space-y-0.5">
                     <li v-for="(r, k) in p.rows.slice(0, 10)" :key="k">{{ r }}</li>
                 </ul>
@@ -226,7 +224,7 @@ export default {
 
             <!-- ข้อสังเกตที่ไม่ขวางการนำเข้า -->
             <div v-for="(p, i) in remarks" :key="`r${i}`" class="mb-3 p-3 rounded bg-amber-50 border border-amber-200">
-                <p class="text-sm font-semibold text-amber-800">{{ p.label }} ({{ p.rows.length }})</p>
+                <p class="text-[13px] lg:text-sm font-semibold text-amber-800">{{ p.label }} ({{ p.rows.length }})</p>
                 <p class="mt-1 text-xs text-amber-700">
                     {{ p.rows.slice(0, 12).join(", ") }}
                     <span v-if="p.rows.length > 12">... และอีก {{ p.rows.length - 12 }} รายการ</span>
@@ -245,10 +243,27 @@ export default {
 
             <!-- ตัวอย่างแถว ให้ตรวจตาว่าแปลรหัสถูกไหม -->
             <details v-if="result.sample_new.length" class="mb-3">
-                <summary class="text-sm font-semibold cursor-pointer">
+                <summary class="text-[13px] lg:text-sm font-semibold cursor-pointer">
                     ตัวอย่างหน่วยงานที่จะเพิ่ม ({{ result.sample_new.length }} จาก {{ willAdd }})
                 </summary>
-                <div class="mt-2 overflow-x-auto">
+                <!-- มือถือ (ต่ำกว่า 768px): การ์ดทีละรายการ ป้ายกำกับ " :" แบบหน้าอื่น -->
+                <ul class="md:hidden mt-2 space-y-2">
+                    <li v-for="(o, i) in result.sample_new" :key="'m' + i"
+                        class="border border-line rounded-lg bg-white text-left overflow-hidden">
+                        <p class="px-3 py-2 text-[13px] font-semibold text-navy">
+                            {{ o.abbr || o.costctr }} <span class="text-xs font-normal text-slate-500">({{ o.costctr }})</span>
+                        </p>
+                        <div class="border-t border-line px-3 py-2 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
+                            <span class="text-xs text-slate-500">ระดับ :</span>
+                            <span class="text-navy break-words min-w-0">{{ o.level }}</span>
+                            <span class="text-xs text-slate-500">ชื่อเต็ม :</span>
+                            <span class="text-navy break-words min-w-0">{{ o.name }}</span>
+                            <span class="text-xs text-slate-500">อยู่ใต้กอง :</span>
+                            <span class="text-navy break-words min-w-0">{{ o.parent || "-" }}</span>
+                        </div>
+                    </li>
+                </ul>
+                <div class="hidden md:block mt-2 overflow-x-auto">
                     <table class="w-full text-xs border">
                         <thead class="bg-gray-100">
                             <tr>
@@ -273,10 +288,23 @@ export default {
             </details>
 
             <details v-if="result.sample_changed.length" class="mb-3">
-                <summary class="text-sm font-semibold cursor-pointer">
+                <summary class="text-[13px] lg:text-sm font-semibold cursor-pointer">
                     ตัวอย่างหน่วยงานที่จะแก้ไข ({{ result.sample_changed.length }} จาก {{ willChange }})
                 </summary>
-                <div class="mt-2 overflow-x-auto">
+                <!-- มือถือ (ต่ำกว่า 768px): การ์ดทีละรายการ บรรทัดละ 1 ฟิลด์ที่เปลี่ยน (เปลี่ยนกี่ฟิลด์การ์ดก็ยาวเท่านั้น) -->
+                <ul class="md:hidden mt-2 space-y-2">
+                    <li v-for="(o, i) in result.sample_changed" :key="'m' + i"
+                        class="border border-line rounded-lg bg-white text-left overflow-hidden">
+                        <p class="px-3 py-2 text-[13px] font-semibold text-navy">
+                            {{ o.costctr }} <span class="text-xs font-normal text-slate-500">{{ o.level }}</span>
+                        </p>
+                        <div class="border-t border-line px-3 py-2">
+                            <p class="mb-1 text-xs font-semibold text-slate-600">สิ่งที่เปลี่ยน (เดิม → ใหม่)</p>
+                            <ChangeList :changes="o.changes" labeled />
+                        </div>
+                    </li>
+                </ul>
+                <div class="hidden md:block mt-2 overflow-x-auto">
                     <table class="w-full text-xs border">
                         <thead class="bg-gray-100">
                             <tr>
@@ -289,7 +317,7 @@ export default {
                             <tr v-for="o in result.sample_changed" :key="o.costctr">
                                 <td class="border px-2 py-1">{{ o.costctr }}</td>
                                 <td class="border px-2 py-1">{{ o.level }}</td>
-                                <td class="border px-2 py-1">{{ changeText(o.changes) }}</td>
+                                <td class="border px-2 py-1"><ChangeList :changes="o.changes" /></td>
                             </tr>
                         </tbody>
                     </table>
@@ -298,12 +326,12 @@ export default {
         </section>
 
         <!-- ยืนยัน -->
-        <section v-if="result" class="bg-white rounded-lg shadow p-5">
-            <h2 class="font-bold text-lg mb-3">3. ยืนยันนำเข้า</h2>
+        <section v-if="result" class="bg-white rounded-lg shadow p-3 lg:p-5">
+            <h2 class="font-bold text-sm lg:text-lg mb-3">3. ยืนยันนำเข้า</h2>
 
             <div v-if="written" class="p-3 rounded bg-green-50 border border-green-200">
                 <p class="font-semibold text-green-800">{{ result.message }}</p>
-                <ul class="mt-1 text-sm text-green-800 list-disc pl-5">
+                <ul class="mt-1 text-[13px] lg:text-sm text-green-800 list-disc pl-5">
                     <li>ฝ่ายและหน่วยที่สูงกว่า: เพิ่ม {{ written.orgInserted }} · แก้ไข {{ written.orgUpdated }}</li>
                     <li>กองและแผนก: เพิ่ม {{ written.unitInserted }} · แก้ไข {{ written.unitUpdated }}</li>
                 </ul>
@@ -312,15 +340,15 @@ export default {
                 </p>
             </div>
 
-            <p v-else-if="noWorkReason === 'allSkipped'" class="p-3 rounded bg-red-50 border border-red-200 text-sm text-red-800">
+            <p v-else-if="noWorkReason === 'allSkipped'" class="p-3 rounded bg-red-50 border border-red-200 text-[13px] lg:text-sm text-red-800">
                 ไม่มีแถวที่นำเข้าได้ ไฟล์นี้อาจไม่ใช่ไฟล์ผังองค์กร หรือมีปัญหาตามรายการด้านบน
                 กรุณาแก้ไฟล์แล้วตรวจสอบใหม่
             </p>
-            <p v-else-if="noWorkReason === 'partSkipped'" class="p-3 rounded bg-amber-50 border border-amber-200 text-sm text-amber-800">
+            <p v-else-if="noWorkReason === 'partSkipped'" class="p-3 rounded bg-amber-50 border border-amber-200 text-[13px] lg:text-sm text-amber-800">
                 ไม่มีข้อมูลใหม่หรือข้อมูลที่ต้องแก้ แถวที่เหลือ {{ skipped }} แถวถูกข้ามเพราะมีปัญหา
                 (ดูรายการด้านบน)
             </p>
-            <p v-else-if="noWorkReason === 'same'" class="p-3 rounded bg-mist border border-line text-sm text-navy">
+            <p v-else-if="noWorkReason === 'same'" class="p-3 rounded bg-mist border border-line text-[13px] lg:text-sm text-navy">
                 ข้อมูลในระบบตรงกับไฟล์นี้แล้ว ไม่มีอะไรต้องนำเข้า
             </p>
 
