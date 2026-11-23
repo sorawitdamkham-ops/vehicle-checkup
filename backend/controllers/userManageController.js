@@ -114,7 +114,7 @@ exports.list = async (req, res) => {
       where,
       include,
       order: [["usercode", "ASC"]],
-      limit: 500,
+      // ไม่จำกัดจำนวน หน้าเว็บแบ่งหน้าเอง ถ้าใส่เพดานไว้คนที่เกินจะไม่อยู่ในหน้าไหนเลย
       subQuery: false,
     });
 

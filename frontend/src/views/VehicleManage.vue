@@ -188,7 +188,13 @@ export default {
                 this.detailOpen = true;
                 return true;
             } catch (e) {
-                this.error = e.response?.data?.message || "โหลดข้อมูลยานพาหนะไม่สำเร็จ";
+                // แจ้งเป็นหน้าต่าง เพราะบนมือถือกดจากการ์ดกลางรายการ ข้อความบนหัวหน้าจะมองไม่เห็น
+                Swal.fire({
+                    title: "โหลดข้อมูลไม่สำเร็จ",
+                    text: e.response?.data?.message || "โหลดข้อมูลยานพาหนะไม่สำเร็จ",
+                    icon: "error",
+                    confirmButtonText: "ตกลง",
+                });
                 return false;
             }
         },
@@ -235,6 +241,8 @@ export default {
         async editRow(vehicle) {
             if (!(await this.select(vehicle))) return;
             this.mode = "edit";
+            // มือถือเปิดเป็นหน้าต่างลอย ไม่ต้องเลื่อนจอ
+            if (window.innerWidth < 768) return;
             this.$nextTick(() => {
                 this.$refs.detailPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
             });
