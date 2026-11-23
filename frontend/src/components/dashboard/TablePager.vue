@@ -40,7 +40,7 @@ export default {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+  <div class="flex flex-wrap items-center justify-center sm:justify-between gap-2 text-xs lg:text-sm">
     <span class="text-slate-500">แสดง {{ from }}-{{ to }} จาก {{ totalRows }} รายการ</span>
 
     <nav v-if="pageCount > 1" class="flex items-center gap-1" aria-label="เปลี่ยนหน้า">

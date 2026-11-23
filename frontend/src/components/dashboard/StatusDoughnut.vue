@@ -82,7 +82,7 @@ export default {
       <div v-else class="absolute inset-0 rounded-full border-[28px] border-line"></div>
       <!-- ตัวเลขรวมกลางวง -->
       <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span class="text-3xl font-semibold text-navy leading-none">{{ total }}</span>
+        <span class="text-xl lg:text-3xl font-semibold text-navy leading-none">{{ total }}</span>
         <span class="text-xs text-slate-500 mt-1">คันทั้งหมด</span>
       </div>
     </div>

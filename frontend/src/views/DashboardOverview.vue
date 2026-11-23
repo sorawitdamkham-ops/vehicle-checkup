@@ -188,7 +188,8 @@ export default {
 </script>
 
 <template>
-  <div class="min-h-screen bg-mist">
+  <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px เท่าหน้าอื่น จอ PC คงขนาดเดิม -->
+  <div class="min-h-screen bg-mist text-[13px] lg:text-base">
     <div class="container mx-auto p-4 space-y-4">
       <!-- กล่องหัว
            ห้ามใส่ overflow-hidden ที่กล่องนี้ รายการของช่อง "ดูหน่วยงาน" ต้องยื่นทับกล่องกราฟได้ -->
@@ -196,16 +197,16 @@ export default {
         <div class="h-1 bg-gold rounded-t-xl"></div>
         <div class="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-end gap-4">
           <div class="min-w-0 flex-1 text-left">
-            <p class="text-sm text-slate-500">แดชบอร์ดการตรวจสภาพยานพาหนะ</p>
-            <h1 class="text-2xl font-bold text-navy leading-snug">ทั้ง กฟผ.</h1>
-            <p class="mt-1 text-sm text-slate-500">การตรวจสภาพประจำปี {{ selectedYear }}</p>
+            <p class="text-xs lg:text-sm text-slate-500">แดชบอร์ดการตรวจสภาพยานพาหนะ</p>
+            <h1 class="text-base lg:text-2xl font-bold text-navy leading-snug">ทั้ง กฟผ.</h1>
+            <p class="mt-1 text-xs lg:text-sm text-slate-500">การตรวจสภาพประจำปี {{ selectedYear }}</p>
           </div>
 
           <div class="flex flex-col sm:flex-row gap-2 lg:w-[34rem] shrink-0">
             <div class="flex items-center gap-2 shrink-0">
-              <label for="dash-year" class="text-sm text-navy font-medium">ปี</label>
+              <label for="dash-year" class="text-xs lg:text-sm text-navy font-medium">ปี</label>
               <select id="dash-year" v-model="selectedYear"
-                class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
+                class="text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                 <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
               </select>
             </div>
@@ -245,22 +246,73 @@ export default {
         <!-- ตารางหน่วยงาน -->
         <section class="bg-white border border-line rounded-xl p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <h2 class="text-lg font-semibold text-navy">
+            <h2 class="text-sm lg:text-lg font-semibold text-navy text-left">
               หน่วยงานที่มีรถ<template v-if="filtering"> - <span class="text-gold-deep">{{ filterLabel }}</span></template>
-              <span class="text-sm font-normal text-slate-500">  ({{ filteredOrgs.length }} หน่วยงาน)</span>
+              <span class="text-xs lg:text-sm font-normal text-slate-500">  ({{ filteredOrgs.length }} หน่วยงาน)</span>
             </h2>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 w-full sm:w-auto">
               <button v-if="filtering" type="button" @click="pickStatus(null)"
-                class="text-sm px-3 py-2 rounded-lg border border-line text-navy hover:bg-mist whitespace-nowrap">
+                class="shrink-0 text-xs lg:text-sm px-3 py-1.5 lg:py-2 rounded-lg border border-line text-navy hover:bg-mist whitespace-nowrap">
                 ล้างตัวกรอง
               </button>
               <label for="dash-org-search" class="sr-only">ค้นหาหน่วยงาน</label>
               <input id="dash-org-search" v-model="search" type="text" placeholder="ค้นหาหน่วยงาน สายงาน หรือรหัส"
-                class="w-full sm:w-72 bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
+                class="w-full sm:w-72 text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
             </div>
           </div>
 
-          <div class="overflow-x-auto">
+          <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดหน่วยงานแบบสั้น ──
+               แดชบอร์ดใช้ดูที่คอมเป็นหลัก บนมือถือแค่ดูภาพรวม จึงตัดแถบสัดส่วนสถานะออก
+               เหลือ สายงาน / รถทั้งหมด / เสร็จสิ้น / ผ่าน·ไม่ผ่าน
+               ตอนกดการ์ดสถานะเพื่อกรอง จะมีบรรทัดสีทองบอกจำนวนรถของสถานะนั้นเพิ่มขึ้นมา -->
+          <div class="md:hidden">
+            <p v-if="!pagedOrgs.length" class="py-6 text-center text-slate-500">ไม่พบหน่วยงาน</p>
+            <ul v-else class="space-y-3">
+              <li v-for="o in pagedOrgs" :key="'card-' + o.orgid"
+                class="border border-line rounded-xl bg-white text-left overflow-hidden">
+                <div class="flex items-center justify-between gap-2 px-3 py-2.5">
+                  <p class="min-w-0 leading-snug">
+                    <span class="text-sm font-semibold text-navy">{{ o.abbr || o.orgid }}</span>
+                    <span v-if="o.level === 'ผช.'"
+                      class="ml-1 text-xs px-1.5 rounded bg-mist text-navy border border-line">ผช.</span>
+                    <span class="ml-1 text-xs text-slate-500">({{ o.orgid }})</span>
+                  </p>
+                  <span class="shrink-0 rounded-full border border-line bg-mist px-2 py-0.5 text-xs text-navy whitespace-nowrap">
+                    เสร็จ {{ o.result.done_percent }}%
+                  </span>
+                </div>
+
+                <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
+                  <span class="text-xs text-slate-500">สายงาน :</span>
+                  <span class="text-navy">{{ o.line?.abbr || "-" }}</span>
+                  <template v-if="filtering">
+                    <span class="text-xs text-gold-deep font-medium">{{ filterLabel }} :</span>
+                    <span class="text-navy font-semibold"><span class="bg-gold/20 rounded px-1">{{ filterCount(o) }}</span> คัน</span>
+                  </template>
+                  <span class="text-xs text-slate-500">รถทั้งหมด :</span>
+                  <span class="text-navy">{{ o.total }} คัน</span>
+                  <span class="text-xs text-slate-500">เสร็จสิ้น :</span>
+                  <span class="text-navy">{{ o.result.done }} คัน</span>
+                  <span class="text-xs text-slate-500">ผลการตรวจ :</span>
+                  <span class="text-navy">
+                    ผ่าน <b :style="o.result.pass ? { color: resultColors.pass } : {}">{{ o.result.pass }}</b>
+                    <span class="text-slate-400"> · </span>
+                    ไม่ผ่าน <b :style="o.result.fail ? { color: resultColors.fail } : {}">{{ o.result.fail }}</b>
+                  </span>
+                </div>
+
+                <div class="border-t border-line px-3 py-2.5">
+                  <button type="button" @click="goOrg(o.orgid)"
+                    class="w-full min-h-[36px] rounded-lg border border-navy text-navy font-medium hover:bg-mist transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+                    ดูแดชบอร์ดหน่วยงาน
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- แท็บเล็ตขึ้นไป (768px+) ใช้ตารางเหมือนเดิม -->
+          <div class="hidden md:block overflow-x-auto">
             <table class="min-w-[1000px] w-full text-sm">
               <thead class="bg-mist text-navy">
                 <tr>

@@ -33,25 +33,25 @@ export default {
 <template>
   <div class="grid gap-2 grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
     <component :is="clickable ? 'button' : 'div'" :type="clickable ? 'button' : undefined"
-      class="rounded-lg border px-3 py-2 text-left transition-colors"
+      class="rounded-lg border px-2 py-1.5 lg:px-3 lg:py-2 text-left transition-colors"
       :class="[
         isActive(null) || !clickable ? 'bg-navy border-navy text-white' : 'bg-white border-line text-navy hover:bg-mist',
         clickable ? 'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold' : '',
       ]"
       @click="pick(null)">
-      <div class="text-2xl font-semibold leading-tight text-center">{{ total }}</div>
+      <div class="text-lg lg:text-2xl font-semibold leading-tight text-center">{{ total }}</div>
       <div class="text-xs opacity-90 text-center">ทั้งหมด</div>
     </component>
 
     <component :is="clickable ? 'button' : 'div'" v-for="s in statuses" :key="s.id"
       :type="clickable ? 'button' : undefined"
-      class="rounded-lg border bg-white px-3 py-2 text-left transition-colors"
+      class="rounded-lg border bg-white px-2 py-1.5 lg:px-3 lg:py-2 text-left transition-colors"
       :class="[
         isActive(s.id) ? 'border-navy ring-2 ring-navy/20 bg-mist' : 'border-line',
         clickable ? 'hover:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-gold' : '',
       ]"
       @click="pick(s.id)">
-      <div class="text-2xl font-semibold leading-tight text-navy text-center">{{ counts[s.id] || 0 }}</div>
+      <div class="text-lg lg:text-2xl font-semibold leading-tight text-navy text-center">{{ counts[s.id] || 0 }}</div>
       <div class="text-xs text-slate-600 flex items-center justify-center gap-1.5 leading-snug">
         <span class="w-2.5 h-2.5 rounded-full shrink-0 mt-1" :style="{ backgroundColor: statusColor(s.id) }"></span>
         <span>{{ s.name }}</span>

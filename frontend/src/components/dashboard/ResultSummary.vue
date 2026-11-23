@@ -36,8 +36,8 @@ export default {
 </script>
 
 <template>
-  <div class="rounded-lg border border-line bg-white p-4">
-    <p class="text-sm text-slate-600 mb-2">
+  <div class="rounded-lg border border-line bg-white p-3 lg:p-4">
+    <p class="text-xs lg:text-sm text-slate-600 mb-2">
       ผลการตรวจของรถที่เสร็จสิ้นแล้ว <b class="text-navy">{{ result.done }}</b> คัน
     </p>
 
@@ -51,7 +51,7 @@ export default {
     <div class="mt-3 flex flex-wrap gap-2 justify-center">
       <component :is="clickable ? 'button' : 'div'" v-for="i in items" :key="i.key"
         :type="clickable ? 'button' : undefined"
-        class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors" :class="[
+        class="inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 lg:px-3 lg:py-1.5 text-xs lg:text-sm transition-colors" :class="[
           active === i.key ? 'border-navy ring-2 ring-navy/20 bg-mist' : 'border-line',
           clickable ? 'hover:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-gold' : '',
         ]" @click="pick(i.key)">

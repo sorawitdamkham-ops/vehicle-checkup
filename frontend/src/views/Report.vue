@@ -6,6 +6,7 @@ import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
 import BusySpinner from "@/components/BusySpinner.vue";
 import OrgSelect from "@/components/OrgSelect.vue";
+import { RESULT_COLORS } from "@/utils/statusPalette";
 
 export default {
   name: "Report",
@@ -16,6 +17,9 @@ export default {
     return {
       vehicles: [],
       searchVehicles: "",
+      currentPage: 1, // แบ่งหน้า หน้าละ 20 คัน (ใช้ทั้งการ์ดบนมือถือและตาราง)
+      pageSize: 20,
+      resultColors: RESULT_COLORS, // สีคะแนนผ่าน/ไม่ผ่าน ชุดเดียวกับหน้าอื่น
       years: [],
       loading: true,
       // รอบตรวจที่กำลังสร้าง PDF อยู่ (null = ไม่มี) ระหว่างนี้ปุ่ม PDF ทุกแถวกดไม่ได้
@@ -44,7 +48,35 @@ export default {
   },
 
   // computed จะทำการคำนวณใหม่ทุกครั้งที่ตัวแปรมีการเปลี่ยนแปลงข้อมูล ไม่ต้องเรียกใหม่ทุกครั้ง (ต่างจาก method)
+  // กลับไปหน้า 1 เมื่อพิมพ์ค้นหาใหม่ หรือโหลดรายการใหม่ (เช่น เปลี่ยนปี)
+  watch: {
+    searchVehicles() {
+      this.currentPage = 1;
+    },
+    vehicles() {
+      this.currentPage = 1;
+    },
+  },
+
   computed: {
+    // ── แบ่งหน้า ──
+    totalPages() {
+      return Math.ceil(this.filteredVehicles.length / this.pageSize) || 1;
+    },
+
+    // ลำดับแรกของหน้านี้ (เริ่ม 0) ใช้ต่อเลขลำดับในตารางให้นับต่อจากหน้าก่อน
+    pageStart() {
+      return (this.currentPage - 1) * this.pageSize;
+    },
+
+    pageEnd() {
+      return Math.min(this.pageStart + this.pageSize, this.filteredVehicles.length);
+    },
+
+    paginatedVehicles() {
+      return this.filteredVehicles.slice(this.pageStart, this.pageEnd);
+    },
+
     // รายการฝ่ายให้ช่องค้นหา OrgSelect (ค้นได้จาก ตัวย่อ ชื่อเต็ม และรหัส)
     orgOptions() {
       return this.orgs.map((org) => ({
@@ -110,6 +142,13 @@ export default {
 
   // เอาไว้เขียนฟังก์ชันที่สามารถให้ทุกส่วนดึงไปใช้งานได้ รวมถึงถูกเรียกใช้จาก template
   methods: {
+    // เปลี่ยนหน้าแล้วเลื่อนกลับขึ้นไปที่ช่องค้นหา (บนมือถือการ์ดยาว ไม่อย่างนั้นจะค้างอยู่ท้ายหน้า)
+    goToPage(page) {
+      if (page < 1 || page > this.totalPages) return;
+      this.currentPage = page;
+      this.$nextTick(() => this.$refs.listTop?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    },
+
     async fetchYears() {
       try {
         this.years = await getPlanYears();
@@ -256,6 +295,15 @@ export default {
       return result || "-";
     },
 
+    // ผ่าน/ไม่ผ่าน จากสรุปผลที่บันทึกตอนส่งผล ใช้ระบายสีในการ์ดบนมือถือ (null = ไม่มีผล)
+    // ค่าเดิมของระบบเก่า (usable / repair / unusable) ยังอ่านได้
+    resultTone(item) {
+      const result = item.inspections?.[0]?.summary_result;
+      if (!result) return null;
+      if (["ไม่ควรใช้งานต่อ", "repair", "unusable"].includes(result)) return "fail";
+      return "pass";
+    },
+
     // เงื่อนไขการสร้าง(เปิด)แบบฟอร์ม pdf
     canGeneratePdf(item) {
       return Boolean(item.inspections?.[0]?.inspection_id);
@@ -287,41 +335,46 @@ export default {
 </script>
 
 <template>
-  <div class="min-h-screen bg-mist">
+  <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px ป้าย 12px เท่าหน้าอื่น จอ PC คงขนาดเดิม -->
+  <div class="min-h-screen bg-mist text-[13px] lg:text-base">
     <div class="container mx-auto p-4">
       <!-- ไม่ใส่ overflow-hidden: รายการของช่องเลือกฝ่าย (OrgSelect) ต้องล้นกล่องลงมาได้ -->
       <div class="bg-white border border-line rounded-xl shadow-sm my-6 relative">
         <div class="h-1"></div>
         <div class="p-4">
         <div class="flex justify-end items-center mb-4">
-          <h2 class="text-xl font-semibold text-navy mr-2">เลือกปี</h2>
+          <h2 class="text-[13px] lg:text-xl font-semibold text-navy mr-2">เลือกปี</h2>
 
           <select v-model="selectedYear"
-            class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
+            class="text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
             <option v-for="year in years" :key="year" :value="year">
               {{ year }}
             </option>
           </select>
         </div>
 
-        <h1 class="text-navy text-3xl font-bold mb-4">
+        <h1 class="text-navy text-base lg:text-3xl font-bold mb-4">
           รายงานผลการตรวจสภาพยานพาหนะ ปี {{ selectedYear }}
         </h1>
 
         <!-- ออกรายงานรวมเป็นไฟล์ Excel ปุ่มเดียวสำหรับทั้งปี ไม่ใช่ปุ่มรายแถว -->
-        <div class="border border-line rounded-lg p-4 mb-6 bg-mist">
+        <div class="border border-line rounded-lg p-3 lg:p-4 mb-4 lg:mb-6 bg-mist text-left lg:text-center">
           <div class="flex items-center gap-2 mb-1">
-            <h2 class="font-semibold text-lg text-navy">ออกรายงานผลตรวจสภาพ (Excel)</h2>
+            <h2 class="font-semibold text-sm lg:text-lg text-navy">
+              ออกรายงานผลตรวจสภาพ (Excel)<span class="md:hidden"> ปี {{ selectedYear || "-" }}</span>
+            </h2>
           </div>
-          <p class="text-sm text-slate-500 mb-4">
+          <p class="text-xs lg:text-sm text-slate-500 mb-3 lg:mb-4">
             นับเฉพาะรอบตรวจที่อนุมัติครบและปิดงานแล้ว ปีที่ออกใช้ปีที่เลือกไว้ด้านบน
           </p>
 
           <!-- กล่องนี้พื้นเป็นสี mist แล้ว ช่องกรอกข้างในจึงเป็นพื้นขาว
                (กลับกับหน้าอื่นที่พื้นการ์ดเป็นขาวแล้วช่องกรอกเป็น mist)
                เพื่อให้ช่องที่กรอกได้เด่นออกมาจากพื้นกล่องเสมอ -->
-          <div class="flex flex-wrap items-end justify-center gap-4">
-            <div>
+          <!-- มือถือ: ช่องฝ่ายกับผลการตรวจวางคู่กันแถวเดียว ปุ่มเต็มความกว้าง กล่องจึงเตี้ย
+               ช่อง "ปี" (อ่านอย่างเดียว) ซ่อนบนมือถือ เพราะซ้ำกับตัวเลือกปีด้านบน ใส่ปีไว้ในหัวกล่องแทน -->
+          <div class="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-end md:justify-center md:gap-4">
+            <div class="hidden md:block">
               <label class="block text-sm text-slate-600 mb-1">ปี</label>
               <input
                 :value="selectedYear || '-'"
@@ -331,21 +384,21 @@ export default {
               />
             </div>
 
-            <div>
-              <label class="block text-sm text-slate-600 mb-1">ฝ่าย</label>
+            <div class="min-w-0">
+              <label class="block text-xs lg:text-sm text-slate-600 mb-1">ฝ่าย</label>
               <OrgSelect
                 v-model="exportOrgid"
                 :options="orgOptions"
                 empty-label="ทุกฝ่าย"
-                class="min-w-[240px]"
+                class="md:min-w-[240px]"
               />
             </div>
 
-            <div>
-              <label class="block text-sm text-slate-600 mb-1">ผลการตรวจ</label>
+            <div class="min-w-0">
+              <label class="block text-xs lg:text-sm text-slate-600 mb-1">ผลการตรวจ</label>
               <select
                 v-model="exportVerdict"
-                class="bg-white border border-line text-navy rounded-lg px-3 py-2 min-w-[150px] focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
+                class="w-full md:w-auto bg-white border border-line text-navy rounded-lg px-3 py-2 md:min-w-[150px] focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
               >
                 <option value="">ทั้งหมด</option>
                 <option value="pass">ผ่านเกณฑ์</option>
@@ -358,28 +411,75 @@ export default {
             <button
               type="button"
               :disabled="exporting || !selectedYear"
-              class="bg-green-700 hover:bg-green-800 disabled:bg-gray-400 text-white font-semibold px-5 py-2 rounded-lg transition-colors"
+              class="col-span-2 md:col-span-1 bg-green-700 hover:bg-green-800 disabled:bg-gray-400 text-white font-semibold px-5 py-2 rounded-lg transition-colors"
               @click="exportExcel"
             >
               {{ exporting ? "กำลังสร้างไฟล์..." : "ดาวน์โหลดรายงาน Excel" }}
             </button>
           </div>
 
-          <p v-if="exportMessage" class="text-sm text-red-600 mt-3 text-center">
+          <p v-if="exportMessage" class="text-xs lg:text-sm text-red-600 mt-3 text-center">
             {{ exportMessage }}
           </p>
         </div>
 
-        <div class="flex justify-center items-center">
+        <div ref="listTop" class="flex justify-center items-center scroll-mt-4">
           <input
             v-model="searchVehicles"
             type="text"
             placeholder="ค้นหาทะเบียน, หน่วยงาน"
-            class="bg-mist border border-line text-navy rounded-lg text-center py-2 px-4 mb-4 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
+            class="w-full md:w-auto text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg text-center py-1.5 lg:py-2 px-4 mb-4 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
           />
         </div>
 
-        <div class="overflow-x-auto">
+        <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดทีละคันแทนตาราง (โครง 3 ชั้นแบบเดียวกับหน้าอื่น) ──
+             หัว: ทะเบียน + ผลแบบเม็ดยา (เขียวผ่าน / แดงไม่ผ่าน) / เนื้อหา: ป้าย " :" / ปุ่ม PDF เต็มความกว้าง -->
+        <div class="md:hidden">
+          <p v-if="loading" class="text-center py-6 text-slate-500">กำลังโหลดข้อมูล...</p>
+          <p v-else-if="filteredVehicles.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
+
+          <ul v-else class="space-y-3">
+            <li v-for="item in paginatedVehicles" :key="'card-' + item.id"
+              class="border border-line rounded-xl bg-white text-left overflow-hidden">
+              <div class="flex items-center justify-between gap-2 px-3 py-2.5">
+                <p class="text-sm font-semibold text-navy leading-snug">
+                  {{ item.detail?.plate_no || "-" }}
+                  <span class="text-xs font-normal text-slate-500">{{ item.detail?.plate_province }}</span>
+                </p>
+                <span v-if="resultTone(item)" class="shrink-0 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap"
+                  :class="resultTone(item) === 'fail'
+                    ? 'bg-red-50 border-red-300 text-red-700'
+                    : 'bg-green-50 border-green-300 text-green-800'">
+                  {{ resultTone(item) === "fail" ? "ไม่ผ่านเกณฑ์" : "ผ่านเกณฑ์" }}
+                </span>
+              </div>
+
+              <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
+                <span class="text-xs text-slate-500">หน่วยงาน :</span>
+                <span class="text-navy">{{ item.organization?.abbr || "-" }}</span>
+                <span class="text-xs text-slate-500">ผลการตรวจสภาพ :</span>
+                <span class="font-semibold" :style="resultTone(item) ? { color: resultColors[resultTone(item)] } : {}">
+                  {{ getInspectionPercent(item) }}
+                </span>
+                <span class="text-xs text-slate-500">สรุปผล :</span>
+                <span class="text-navy">{{ getSummaryResult(item) }}</span>
+              </div>
+
+              <div v-if="canGeneratePdf(item)" class="border-t border-line px-3 py-2.5">
+                <button type="button" :disabled="pdfBusyId !== null"
+                  :aria-busy="pdfBusyId === item.inspections[0].inspection_id"
+                  @click="handleGeneratePdf(item.inspections[0].inspection_id)"
+                  class="w-full min-h-[36px] inline-flex items-center justify-center gap-2 rounded-lg border border-navy text-navy font-medium hover:bg-mist disabled:cursor-wait transition-colors">
+                  <BusySpinner v-if="pdfBusyId === item.inspections[0].inspection_id" />
+                  {{ pdfBusyId === item.inspections[0].inspection_id ? "กำลังดำเนินการ..." : "ดูรายงาน PDF" }}
+                </button>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- แท็บเล็ตขึ้นไป (768px+) ใช้ตารางเหมือนเดิม -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="min-w-[1000px] w-full bg-white">
             <thead class="bg-blue-200 text-navy border-b-2">
               <tr>
@@ -405,13 +505,13 @@ export default {
               </tr>
               <!--วนลูปในการสร้างรายการข้อมูล-->
               <tr
-                v-for="(item, index) in filteredVehicles"
+                v-for="(item, index) in paginatedVehicles"
                 v-else
                 :key="item.id"
                 class="even:bg-mist/40 hover:bg-mist transition-colors"
               >
                 <td class="text-center py-2">
-                  {{ index + 1 }}
+                  {{ pageStart + index + 1 }}
                 </td>
 
                 <td class="text-center py-2">
@@ -466,6 +566,24 @@ export default {
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- แบ่งหน้า หน้าละ 20 คัน (มือถือและจอใหญ่ใช้ชุดเดียวกัน) -->
+        <div v-if="!loading && filteredVehicles.length > 0" class="mt-4 flex flex-col items-center gap-1.5">
+          <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 lg:gap-3 text-navy">
+            <button type="button" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)"
+              class="min-h-[36px] px-3 lg:px-4 bg-white border border-line rounded-lg font-medium hover:bg-mist disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors">
+              ‹ ก่อนหน้า
+            </button>
+            <span class="whitespace-nowrap">หน้า {{ currentPage }} / {{ totalPages }}</span>
+            <button type="button" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)"
+              class="min-h-[36px] px-3 lg:px-4 bg-white border border-line rounded-lg font-medium hover:bg-mist disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors">
+              ถัดไป ›
+            </button>
+          </div>
+          <p class="text-xs lg:text-sm text-slate-500">
+            แสดงลำดับที่ {{ pageStart + 1 }}–{{ pageEnd }} จากทั้งหมด {{ filteredVehicles.length }} คัน
+          </p>
         </div>
         </div>
       </div>

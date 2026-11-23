@@ -15,6 +15,11 @@ import { statusColor, statusLabelColor } from "@/utils/statusPalette";
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, ChartDataLabels);
 
+// ฟอนต์ที่มีตัวไทยในตัว (iPhone/Mac: Thonburi, Windows: Leelawadee UI/Tahoma, Android: Noto Sans Thai)
+// ถ้าใช้ค่าเริ่มต้นของ Chart.js (Helvetica/Arial ไม่มีตัวไทย) เบราว์เซอร์ต้องยืมฟอนต์ไทยมาแทน
+// แล้ว Safari บน iPhone วัดความกว้างตัวไทยบน canvas แคบกว่าจริง ชื่อสายงานจึงล้นจมใต้แท่ง
+const THAI_FONT = "Thonburi, 'Leelawadee UI', Tahoma, 'Noto Sans Thai', sans-serif";
+
 const ROW_HEIGHT = 34;
 const AXIS_SPACE = 40;
 // ช่วงที่แคบกว่านี้ (สัดส่วนของแท่งยาวสุด) ไม่ใส่ตัวเลข
@@ -65,17 +70,20 @@ export default {
         animation: { duration: 300 },
         // เว้นขวาไว้ให้ตัวเลขรวมท้ายแท่ง
         layout: { padding: { right: 36 } },
+        font: { family: THAI_FONT },
         scales: {
           x: {
             stacked: true,
             beginAtZero: true,
-            ticks: { precision: 0, color: "#64748b" },
+            ticks: { precision: 0, color: "#64748b", font: { family: THAI_FONT } },
             grid: { color: "#e6ecf4" },
             border: { display: false },
           },
           y: {
             stacked: true,
-            ticks: { color: "#0b2a5b", font: { size: 12 } },
+            // crossAlign "far" = ชื่อชิดซ้าย เริ่มวาดจากขอบซ้ายของพื้นที่แกน
+            // ถึงเบราว์เซอร์จะวัดความกว้างเพี้ยน ตัวหนังสือก็ไม่ล้นเข้าไปใต้แท่ง (ชิดขวาเดิมพึ่งค่าที่วัดได้)
+            ticks: { color: "#0b2a5b", font: { size: 12, family: THAI_FONT }, crossAlign: "far" },
             grid: { display: false },
           },
         },
@@ -84,6 +92,8 @@ export default {
           title: { display: false },
           tooltip: {
             filter: (item) => item.parsed.x > 0,
+            titleFont: { family: THAI_FONT },
+            bodyFont: { family: THAI_FONT },
             callbacks: {
               title: (items) => (items.length ? rows[items[0].dataIndex].title : ""),
               label: (ctx) => ` ${ctx.dataset.label} ${ctx.parsed.x} คัน`,
@@ -95,7 +105,7 @@ export default {
               inside: {
                 display: (ctx) => ctx.dataset.data[ctx.dataIndex] / max >= MIN_LABEL_SHARE,
                 color: (ctx) => statusLabelColor(ctx.dataset.statusId),
-                font: { weight: "600", size: 11 },
+                font: { weight: "600", size: 11, family: THAI_FONT },
                 formatter: (v) => v,
               },
               // จำนวนรวมท้ายแท่ง วางไว้กับชุดสุดท้ายชุดเดียว
@@ -105,7 +115,7 @@ export default {
                 align: "end",
                 offset: 4,
                 color: "#0b2a5b",
-                font: { weight: "600", size: 12 },
+                font: { weight: "600", size: 12, family: THAI_FONT },
                 formatter: (v, ctx) => `${rows[ctx.dataIndex].total} คัน`,
               },
             },

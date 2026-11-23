@@ -61,13 +61,13 @@ export default {
     <input :id="inputId" ref="input" v-model="text" type="text" autocomplete="off"
       placeholder="ดูหน่วยงาน: พิมพ์ตัวย่อ ชื่อ หรือรหัส เช่น อหท."
       role="combobox" :aria-expanded="open" :aria-controls="inputId + '-list'"
-      class="w-full bg-white border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
+      class="w-full text-[13px] lg:text-base bg-white border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
       @focus="show" @input="show"
       @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
       @keydown.enter.prevent="choose(matches[cursor])" @keydown.esc="close" />
 
     <ul v-if="open" :id="inputId + '-list'" role="listbox"
-      class="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-line rounded-lg shadow-lg text-sm">
+      class="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-line rounded-lg shadow-lg text-[13px] lg:text-sm">
       <li v-if="!matches.length" class="px-3 py-2 text-slate-500">ไม่พบหน่วยงาน</li>
       <li v-for="(o, i) in matches" :key="o.orgid" role="option" :aria-selected="i === cursor"
         tabindex="-1"
