@@ -149,7 +149,8 @@ export default {
         },
 
         tabClass(id) {
-            const base = "px-4 py-2 rounded-lg text-sm md:text-base font-medium transition-colors ";
+            // มือถือ: ปุ่มเล็ก ไม่ตัดบรรทัด เลื่อนซ้ายขวาในแถวเดียว / PC ขนาดเดิม
+            const base = "shrink-0 whitespace-nowrap px-3 py-1.5 lg:px-4 lg:py-2 rounded-lg text-xs lg:text-base font-medium transition-colors ";
             return this.formId === id ? base + "bg-navy text-gold shadow-sm" : base + "bg-blue-200 text-navy hover:bg-blue-300";
         },
 
@@ -242,13 +243,14 @@ export default {
 </script>
 
 <template>
-    <div class="min-h-screen bg-mist text-left">
+    <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px หัวกล่อง 14px คำอธิบาย 12px / จอ PC คงขนาดเดิม -->
+    <div class="min-h-screen bg-mist text-left text-[13px] lg:text-base">
         <div class="container mx-auto p-4 max-w-5xl">
-            <div class="bg-white border border-line rounded-xl shadow-sm my-6">
+            <div class="bg-white border border-line rounded-xl shadow-sm my-4 lg:my-6">
                 <div class="h-1 bg-gold rounded-t-xl"></div>
-                <div class="p-5">
-                    <h1 class="text-navy text-3xl font-bold">แก้ไขเกณฑ์คะแนน</h1>
-                    <p class="mt-2 text-sm text-slate-600">
+                <div class="p-3 lg:p-5">
+                    <h1 class="text-navy text-base lg:text-3xl font-bold">แก้ไขเกณฑ์คะแนน</h1>
+                    <p class="mt-1 lg:mt-2 text-xs lg:text-sm text-slate-600">
                         เกณฑ์ใหม่มีผลกับรอบตรวจที่กด "เริ่มตรวจ" หลังบันทึกเท่านั้น
                         รอบตรวจที่เริ่มไปแล้วใช้เกณฑ์ชุดเดิมของตัวเอง คะแนนจึงไม่เปลี่ยน
                     </p>
@@ -258,12 +260,12 @@ export default {
                 </div>
             </div>
 
-            <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+            <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-xs lg:text-sm">{{ error }}</p>
             <p v-if="loading && !forms.length" class="text-slate-500">กำลังโหลดข้อมูล...</p>
 
             <template v-if="draft && form">
                 <!-- เลือกแบบตรวจ -->
-                <div class="flex flex-wrap gap-2 mb-4">
+                <div class="flex flex-nowrap md:flex-wrap overflow-x-auto gap-2 mb-4">
                     <button v-for="f in forms" :key="f.form_id" type="button" :class="tabClass(f.form_id)"
                         @click="pick(f.form_id)">
                         {{ shortTitle(f) }}
@@ -273,48 +275,59 @@ export default {
                 <!-- ช่วงอายุ / ช่วงเลขไมล์ -->
                 <section v-for="sec in sections" :key="sec.type"
                     class="bg-white border border-line rounded-xl shadow-sm mb-4 overflow-hidden">
-                    <h2 class="bg-mist border-b border-line px-5 py-2.5 font-semibold text-navy">
+                    <h2 class="bg-mist border-b border-line px-3 py-2 lg:px-5 lg:py-2.5 text-sm lg:text-base font-semibold text-navy">
                         {{ sec.title }} ({{ sec.unit }})
                         <span class="ml-2 text-xs font-normal text-slate-500">คะแนน 0-{{ form.limits.band_max }}</span>
                     </h2>
-                    <div class="p-5">
+                    <!-- มือถือ (ต่ำกว่า 768px): ยังเป็นตาราง เพราะแต่ละช่วงต่อจากช่วงก่อนหน้า ตารางเห็นเป็นขั้นบันไดชัดกว่าการ์ด
+                         รวม "ตั้งแต่" กับ "ไม่เกิน" เป็นคอลัมน์ "ช่วง" (บรรทัดบน = ขอบล่างที่ระบบคิดให้ / บรรทัดล่าง = ช่องกรอก)
+                         ช่องกรอกยืดเต็มคอลัมน์ ปุ่มลบเป็น ✕ ตารางจึงพอดีจอ / แท็บเล็ตขึ้นไป 4 คอลัมน์เหมือนเดิม -->
+                    <div class="p-3 lg:p-5">
                         <div class="overflow-x-auto">
-                            <table class="w-full text-sm border border-line">
-                                <thead class="bg-mist text-navy">
+                            <table class="w-full lg:text-sm border border-line">
+                                <thead class="bg-mist text-navy text-xs lg:text-sm">
                                     <tr>
-                                        <th class="border border-line px-3 py-2 text-left font-medium">ตั้งแต่</th>
-                                        <th class="border border-line px-3 py-2 text-left font-medium">ไม่เกิน ({{ sec.unit }})</th>
-                                        <th class="border border-line px-3 py-2 text-left font-medium w-36">คะแนน</th>
-                                        <th class="border border-line px-3 py-2 w-16"></th>
+                                        <th class="hidden md:table-cell border border-line px-3 py-2 text-left font-medium">ตั้งแต่</th>
+                                        <th class="border border-line px-2 md:px-3 py-1.5 md:py-2 text-left font-medium">
+                                            <span class="md:hidden">ช่วง</span><span class="hidden md:inline">ไม่เกิน</span> ({{ sec.unit }})
+                                        </th>
+                                        <th class="border border-line px-2 md:px-3 py-1.5 md:py-2 text-left font-medium w-20 md:w-36">คะแนน</th>
+                                        <th class="border border-line px-1 md:px-3 py-1.5 md:py-2 w-9 md:w-16"><span class="sr-only">ลบ</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr v-for="(r, i) in draft[sec.type]" :key="i">
-                                        <td class="border border-line px-3 py-2 text-slate-600 whitespace-nowrap">
+                                        <td class="hidden md:table-cell border border-line px-3 py-2 text-slate-600 whitespace-nowrap">
                                             {{ fromText(sec.type, i) }}
                                         </td>
-                                        <td class="border border-line px-3 py-2">
+                                        <td class="border border-line px-2 md:px-3 py-1.5 md:py-2">
+                                            <p class="md:hidden text-xs text-slate-600 mb-1">{{ fromText(sec.type, i) }}</p>
                                             <span v-if="i === draft[sec.type].length - 1" class="text-slate-600">ขึ้นไป (ไม่มีเพดาน)</span>
-                                            <div v-else class="flex flex-wrap items-center gap-2">
+                                            <div v-else class="flex items-center gap-2">
+                                                <span class="md:hidden text-xs text-slate-600 shrink-0">ไม่เกิน</span>
                                                 <input v-model.number="r.up_to" type="number" min="0" step="1"
-                                                    class="w-36 bg-mist border border-line text-navy rounded-lg px-2 py-1 focus:outline-none focus:bg-white focus:border-navy" />
-                                                <span class="text-xs text-slate-500">{{ sec.unit }}</span>
+                                                    class="w-full min-w-0 md:w-36 bg-mist border border-line text-navy rounded-lg px-2 py-1 focus:outline-none focus:bg-white focus:border-navy" />
+                                                <span class="hidden md:inline text-xs text-slate-500">{{ sec.unit }}</span>
                                             </div>
                                         </td>
-                                        <td class="border border-line px-3 py-2">
+                                        <td class="border border-line px-2 md:px-3 py-1.5 md:py-2">
                                             <input v-model.number="r.score" type="number" min="0" :max="form.limits.band_max" step="0.01"
-                                                class="w-24 bg-mist border border-line text-navy rounded-lg px-2 py-1 focus:outline-none focus:bg-white focus:border-navy" />
+                                                class="w-full min-w-0 md:w-24 bg-mist border border-line text-navy rounded-lg px-2 py-1 focus:outline-none focus:bg-white focus:border-navy" />
                                         </td>
-                                        <td class="border border-line px-3 py-2 text-center">
+                                        <td class="border border-line px-1 md:px-3 py-1.5 md:py-2 text-center">
                                             <button v-if="i !== draft[sec.type].length - 1 && draft[sec.type].length > 1" type="button"
-                                                @click="removeRow(sec.type, i)" class="text-xs text-red-700 hover:underline">ลบ</button>
+                                                @click="removeRow(sec.type, i)" :aria-label="'ลบช่วงที่ ' + (i + 1)"
+                                                class="text-red-700 hover:underline">
+                                                <span class="md:hidden inline-flex items-center justify-center w-7 h-7 rounded-md border border-red-200 text-sm leading-none">✕</span>
+                                                <span class="hidden md:inline text-xs">ลบ</span>
+                                            </button>
                                         </td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
                         <button type="button" @click="addRow(sec.type)"
-                            class="mt-3 px-3 py-1.5 rounded-lg border border-navy text-navy text-sm hover:bg-mist">
+                            class="mt-3 w-full md:w-auto min-h-[36px] md:min-h-0 px-3 py-1.5 rounded-lg border border-navy text-navy text-[13px] lg:text-sm hover:bg-mist">
                             + เพิ่มช่วง
                         </button>
                         <p class="mt-2 text-xs text-slate-500">
@@ -326,38 +339,39 @@ export default {
 
                 <!-- เกณฑ์อื่น -->
                 <section class="bg-white border border-line rounded-xl shadow-sm mb-4 overflow-hidden">
-                    <h2 class="bg-mist border-b border-line px-5 py-2.5 font-semibold text-navy">เกณฑ์อื่น</h2>
-                    <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+                    <h2 class="bg-mist border-b border-line px-3 py-2 lg:px-5 lg:py-2.5 text-sm lg:text-base font-semibold text-navy">เกณฑ์อื่น</h2>
+                    <div class="p-3 lg:p-5 grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-5 lg:text-sm">
                         <label class="block">
                             <span class="text-slate-600">เกณฑ์ "ไม่ควรใช้งานต่อ" (คะแนนรวมต่ำกว่า)</span>
                             <input v-model.number="draft.unfit_threshold" type="number" min="0" :max="form.limits.total_max" step="0.01"
-                                class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy" />
+                                class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:bg-white focus:border-navy" />
                             <span class="mt-1 block text-xs text-slate-500">คะแนนเต็มรวม {{ form.limits.total_max }}</span>
                         </label>
                         <label class="block">
                             <span class="text-slate-600">รถอายุเกินกี่ปีต้องตรวจ ตรอ. (ปีเต็ม)</span>
                             <input v-model.number="draft.tor_years" type="number" min="1" max="50" step="1"
-                                class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy" />
+                                class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:bg-white focus:border-navy" />
                         </label>
                     </div>
                 </section>
 
                 <!-- ปัญหาที่ต้องแก้ก่อนบันทึก -->
                 <div v-if="problems.length || serverErrors.length" class="mb-4 p-3 rounded bg-red-50 border border-red-200">
-                    <p class="text-sm font-semibold text-red-800">ต้องแก้ก่อนบันทึก</p>
+                    <p class="text-[13px] lg:text-sm font-semibold text-red-800">ต้องแก้ก่อนบันทึก</p>
                     <ul class="mt-1 text-xs text-red-700 list-disc pl-5 space-y-0.5">
                         <li v-for="(p, i) in [...problems, ...serverErrors]" :key="i">{{ p }}</li>
                     </ul>
                 </div>
 
                 <!-- ปุ่ม -->
-                <div class="flex flex-wrap justify-center gap-3 mb-8">
+                <!-- มือถือ: 2 ปุ่มครึ่งต่อครึ่งในแถวเดียว / PC กึ่งกลางเหมือนเดิม -->
+                <div class="grid grid-cols-2 md:flex md:flex-wrap md:justify-center gap-2 md:gap-3 mb-6 lg:mb-8">
                     <button type="button" :disabled="!dirty || saving" @click="reset"
-                        class="px-5 py-2 rounded-lg border border-line bg-white text-navy hover:bg-mist disabled:opacity-50">
+                        class="min-h-[36px] px-3 md:px-5 py-1.5 lg:py-2 rounded-lg border border-line bg-white text-navy hover:bg-mist disabled:opacity-50">
                         ยกเลิกการแก้ไข
                     </button>
                     <button type="button" :disabled="!dirty || saving || problems.length > 0" :aria-busy="saving" @click="save"
-                        class="inline-flex items-center justify-center gap-2 px-6 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-medium disabled:opacity-50">
+                        class="min-h-[36px] inline-flex items-center justify-center gap-2 px-3 md:px-6 py-1.5 lg:py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-medium disabled:opacity-50">
                         <BusySpinner v-if="saving" />
                         {{ saving ? "กำลังดำเนินการ..." : "บันทึกเกณฑ์" }}
                     </button>
@@ -365,8 +379,8 @@ export default {
 
                 <!-- ประวัติการแก้ -->
                 <section class="bg-white border border-line rounded-xl shadow-sm mb-8 overflow-hidden">
-                    <h2 class="bg-mist border-b border-line px-5 py-2.5 font-semibold text-navy">ประวัติการแก้ไขล่าสุด</h2>
-                    <div class="p-5 text-sm">
+                    <h2 class="bg-mist border-b border-line px-3 py-2 lg:px-5 lg:py-2.5 text-sm lg:text-base font-semibold text-navy">ประวัติการแก้ไขล่าสุด</h2>
+                    <div class="p-3 lg:p-5 lg:text-sm">
                         <p v-if="!logs.length" class="text-slate-500">ยังไม่เคยมีการแก้ไขเกณฑ์ผ่านหน้านี้</p>
                         <ul v-else class="divide-y divide-line">
                             <li v-for="l in logs" :key="l.log_id" class="py-2 flex flex-wrap gap-x-4 gap-y-1">
