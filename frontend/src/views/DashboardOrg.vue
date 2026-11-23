@@ -217,14 +217,15 @@ export default {
 </script>
 
 <template>
-  <div class="min-h-screen bg-mist">
+  <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px เท่าหน้าอื่น จอ PC คงขนาดเดิม -->
+  <div class="min-h-screen bg-mist text-[13px] lg:text-base">
     <div class="container mx-auto p-4 space-y-4">
       <!-- แถบนำทาง -->
       <nav class="text-sm text-slate-600 pt-2 text-left" aria-label="ตำแหน่งหน้า">
         <router-link :to="{ path: '/admin', query: { year: selectedYear } }"
-          class="text-navy hover:text-gold underline-offset-2 hover:underline text-lg">ทั้ง กฟผ.</router-link>
-        <span class="mx-1.5 text-slate-400 text-lg">›</span>
-        <span class="text-lg">{{ org ? org.abbr || org.name : orgid }}</span>
+          class="text-navy hover:text-gold underline-offset-2 hover:underline text-xs lg:text-lg">ทั้ง กฟผ.</router-link>
+        <span class="mx-1.5 text-slate-400 text-xs lg:text-lg">›</span>
+        <span class="text-xs lg:text-lg">{{ org ? org.abbr || org.name : orgid }}</span>
       </nav>
 
       <!-- กล่องหัว -->
@@ -234,25 +235,25 @@ export default {
         <div class="h-1 bg-gold rounded-t-xl"></div>
         <div class="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-end gap-4">
           <div class="min-w-0 flex-1 text-left">
-            <p v-if="pathText" class="text-sm text-slate-500">{{ pathText }}</p>
-            <h1 class="text-2xl font-bold text-navy leading-snug">
+            <p v-if="pathText" class="text-xs lg:text-sm text-slate-500">{{ pathText }}</p>
+            <h1 class="text-base lg:text-2xl font-bold text-navy leading-snug">
               {{ org ? orgTitle : orgid }}
-              <span v-if="org" class="text-base font-normal text-slate-500">({{ org.orgid }})</span>
+              <span v-if="org" class="text-xs lg:text-base font-normal text-slate-500">({{ org.orgid }})</span>
               <span v-if="org && org.level === 'ผช.'"
                 class="align-middle ml-1 text-xs font-medium px-2 py-0.5 rounded bg-mist text-navy border border-line">ระดับ ผช.</span>
             </h1>
-            <p v-if="org && org.level === 'ผช.'" class="mt-1 text-sm text-slate-600">
+            <p v-if="org && org.level === 'ผช.'" class="mt-1 text-xs lg:text-sm text-slate-600">
               นับเฉพาะรถที่สังกัด {{ org.abbr || org.name }} โดยตรง และกอง/แผนกที่ขึ้นตรงกับ {{ org.abbr || org.name }}
               ไม่รวมฝ่ายในสังกัด
             </p>
-            <p class="mt-1 text-sm text-slate-500">การตรวจสภาพประจำปี {{ selectedYear }}</p>
+            <p class="mt-1 text-xs lg:text-sm text-slate-500">การตรวจสภาพประจำปี {{ selectedYear }}</p>
           </div>
 
           <div class="flex flex-col sm:flex-row gap-2 lg:w-[34rem] shrink-0">
             <div class="flex items-center gap-2 shrink-0">
-              <label for="dash-year" class="text-sm text-navy font-medium">ปี</label>
+              <label for="dash-year" class="text-xs lg:text-sm text-navy font-medium">ปี</label>
               <select id="dash-year" v-model="selectedYear"
-                class="bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
+                class="text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                 <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
               </select>
             </div>
@@ -296,23 +297,63 @@ export default {
         <!-- ตารางรถ -->
         <section class="bg-white border border-line rounded-xl p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <h2 class="text-lg font-semibold text-navy">
+            <h2 class="text-sm lg:text-lg font-semibold text-navy text-left">
               ข้อมูลรถ - <span class="text-gold-deep">{{ filterLabel }}</span>
-              <span class="text-sm font-normal text-slate-500"> ({{ filteredRows.length }} คัน)</span>
+              <span class="text-xs lg:text-sm font-normal text-slate-500"> ({{ filteredRows.length }} คัน)</span>
             </h2>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 w-full sm:w-auto">
               <button v-if="activeStatus !== null || activeResult !== null" type="button"
                 @click="pickStatus(null)"
-                class="text-sm px-3 py-2 rounded-lg border border-line text-navy hover:bg-mist whitespace-nowrap">
+                class="shrink-0 text-xs lg:text-sm px-3 py-1.5 lg:py-2 rounded-lg border border-line text-navy hover:bg-mist whitespace-nowrap">
                 ล้างตัวกรอง
               </button>
               <label for="dash-search" class="sr-only">ค้นหาทะเบียนหรือเลข กฟผ.</label>
               <input id="dash-search" v-model="search" type="text" placeholder="ค้นหาทะเบียนหรือเลข กฟผ."
-                class="w-full sm:w-64 bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
+                class="w-full sm:w-64 text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
             </div>
           </div>
 
-          <div class="overflow-x-auto">
+          <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดรถแบบสั้น (แนวเดียวกับ 9.1 บนมือถือดูคร่าวๆ) ──
+               ทะเบียน + ป้ายสถานะ / เลข กฟผ. ยี่ห้อ/รุ่น ผลการตรวจ / ปุ่มรายละเอียด
+               อายุการใช้งานกับสถานะการใช้งานดูได้ในหน้าต่างรายละเอียด -->
+          <div class="md:hidden">
+            <p v-if="!pagedRows.length" class="py-6 text-center text-slate-500">ไม่พบรถตามเงื่อนไขนี้</p>
+            <ul v-else class="space-y-3">
+              <li v-for="v in pagedRows" :key="'card-' + v.vehicle_id"
+                class="border border-line rounded-xl bg-white text-left overflow-hidden">
+                <div class="flex items-center justify-between gap-2 px-3 py-2.5">
+                  <p class="min-w-0 text-sm font-semibold text-navy leading-snug">
+                    {{ v.plate_no || "-" }}
+                    <span class="text-xs font-normal text-slate-500">{{ v.plate_province }}</span>
+                  </p>
+                  <span class="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs text-navy whitespace-nowrap"
+                    :style="{ backgroundColor: statusColor(v.statusid) + '1f', borderColor: statusColor(v.statusid) + '66' }">
+                    <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: statusColor(v.statusid) }"></span>
+                    {{ statusNames[v.statusid] }}
+                  </span>
+                </div>
+
+                <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
+                  <span class="text-xs text-slate-500">เลข กฟผ. :</span>
+                  <span class="text-navy">{{ v.asset_no || "-" }}</span>
+                  <span class="text-xs text-slate-500">ยี่ห้อ/รุ่น :</span>
+                  <span class="text-navy">{{ [v.brand, v.model].filter(Boolean).join(" ") || "-" }}</span>
+                  <span class="text-xs text-slate-500">ผลการตรวจ :</span>
+                  <span class="font-semibold tabular-nums" :style="scoreStyle(v)">{{ scoreText(v) }}</span>
+                </div>
+
+                <div class="border-t border-line px-3 py-2.5">
+                  <button type="button" @click="detail = v"
+                    class="w-full min-h-[36px] rounded-lg border border-navy text-navy font-medium hover:bg-mist transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+                    รายละเอียด
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- แท็บเล็ตขึ้นไป (768px+) ใช้ตารางเหมือนเดิม -->
+          <div class="hidden md:block overflow-x-auto">
             <table class="min-w-[1000px] w-full text-sm">
               <thead class="bg-mist text-navy">
                 <tr>

@@ -120,26 +120,31 @@ export default {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-navy-deep/50 p-4 overflow-y-auto"
+  <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px): กล่องลอยกลางจอ เว้นขอบรอบด้าน 16px สูงไม่เกิน 85% ของจอที่มองเห็นจริง
+       (dvh ไม่นับแถบเครื่องมือ Safari) หัวกับปุ่ม PDF อยู่กับที่ เนื้อหาตรงกลางเลื่อนในหน้าต่างเอง
+       ตัวอักษร 13px ป้าย 12px / จอ PC เหมือนเดิม (หน้าต่างกลางจอ เลื่อนทั้งฉาก) -->
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/50 p-4 overflow-y-auto text-[13px] lg:text-base"
     @mousedown.self="$emit('close')">
     <div role="dialog" aria-modal="true" aria-labelledby="vehicle-detail-title"
-      class="w-full max-w-2xl bg-white rounded-xl shadow-xl overflow-hidden my-8">
-      <div class="h-1 bg-gold"></div>
+      class="w-full max-w-2xl bg-white rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[85dvh] lg:max-h-none lg:my-8">
+      <div class="h-1 bg-gold shrink-0"></div>
 
-      <div class="p-5 sm:p-6 space-y-5">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <h2 id="vehicle-detail-title" class="text-xl font-semibold text-navy">{{ plateText(v) }}</h2>
-            <p class="text-sm text-slate-500">เลข กฟผ. {{ v.asset_no || "-" }}</p>
+      <div class="shrink-0 px-4 pt-3 pb-2.5 lg:px-6 lg:pt-6 lg:pb-0 border-b lg:border-0 border-line">
+        <div class="flex items-start justify-between gap-3 lg:gap-4 text-left">
+          <div class="min-w-0">
+            <h2 id="vehicle-detail-title" class="text-base lg:text-xl font-semibold text-navy">{{ plateText(v) }}</h2>
+            <p class="text-xs lg:text-sm text-slate-500">เลข กฟผ. {{ v.asset_no || "-" }}</p>
           </div>
           <button ref="closeBtn" type="button" @click="$emit('close')"
-            class="shrink-0 px-3 py-1.5 rounded-lg border border-line text-navy hover:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            class="shrink-0 px-2.5 py-1 lg:px-3 lg:py-1.5 text-xs lg:text-base rounded-lg border border-line text-navy hover:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
             ปิด
           </button>
         </div>
+      </div>
 
+      <div class="flex-1 min-h-0 overflow-y-auto px-4 py-3 lg:px-6 lg:py-5 space-y-3 lg:space-y-5">
         <!-- แถบสรุป: สิ่งที่คนเปิดหน้าต่างนี้อยากรู้ก่อน -->
-        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-mist border border-line px-4 py-3 text-left">
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-mist border border-line px-3 py-2 lg:px-4 lg:py-3 text-left">
           <p class="flex items-center gap-2 font-medium text-navy">
             <span class="w-3 h-3 rounded-full shrink-0" :style="{ backgroundColor: statusColor(v.statusid) }"></span>
             {{ statusName }}
@@ -148,36 +153,36 @@ export default {
             :style="v.is_unfit === null ? {} : { color: v.is_unfit ? resultColors.fail : resultColors.pass }">
             {{ scoreText(v) }}
           </p>
-          <p v-else class="text-sm text-slate-500">{{ scoreHint }}</p>
+          <p v-else class="text-xs lg:text-sm text-slate-500">{{ scoreHint }}</p>
         </div>
 
         <!-- ข้อมูลรถ -->
         <section class="border border-line rounded-lg overflow-hidden text-left">
-          <h3 class="bg-mist border-b border-line px-4 py-2 text-sm font-semibold text-navy">ข้อมูลรถ</h3>
+          <h3 class="bg-mist border-b border-line px-3 py-1.5 lg:px-4 lg:py-2 text-[13px] lg:text-sm font-semibold text-navy">ข้อมูลรถ</h3>
           <!-- คอลัมน์เดียว ลาเบลกว้างเท่ากันทุกแถว ข้อมูลจึงเริ่มที่แนวเดียวกัน -->
-          <div class="grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-2 px-4 py-3 text-sm">
-            <span class="text-slate-500">ยี่ห้อ / รุ่น</span>
+          <div class="grid grid-cols-[6.5rem_1fr] lg:grid-cols-[8.5rem_1fr] gap-x-3 gap-y-1 lg:gap-y-2 px-3 py-2.5 lg:px-4 lg:py-3 lg:text-sm">
+            <span class="dlabel text-slate-500">ยี่ห้อ / รุ่น</span>
             <span class="text-navy">{{ [v.brand, v.model].filter(Boolean).join(" ") || "-" }}</span>
-            <span class="text-slate-500">สี</span>
+            <span class="dlabel text-slate-500">สี</span>
             <span class="text-navy">{{ v.color || "-" }}</span>
-            <span class="text-slate-500">หน่วยงาน</span>
+            <span class="dlabel text-slate-500">หน่วยงาน</span>
             <span class="text-navy">{{ unitText }}</span>
-            <span class="text-slate-500">อายุการใช้งาน</span>
+            <span class="dlabel text-slate-500">อายุการใช้งาน</span>
             <span class="text-navy">
               {{ ageText(v.age) }}
               <span v-if="v.first_use_date" class="text-slate-500">(เริ่มใช้ {{ thaiDate(v.first_use_date) }})</span>
             </span>
-            <span class="text-slate-500">สถานะการใช้งาน</span>
+            <span class="dlabel text-slate-500">สถานะการใช้งาน</span>
             <span class="text-navy">{{ v.vehicle_status_label }}</span>
           </div>
         </section>
 
         <!-- การตรวจสภาพของปีที่เลือก + ขั้นตอนลงนาม/อนุมัติ -->
         <section class="border border-line rounded-lg overflow-hidden text-left">
-          <h3 class="bg-mist border-b border-line px-4 py-2 text-sm font-semibold text-navy">การตรวจสภาพปี {{ year }}</h3>
-          <div class="px-4 py-3 text-sm space-y-2">
-            <div class="grid grid-cols-[8.5rem_1fr] gap-x-3">
-              <span class="text-slate-500">วันที่ตรวจ</span>
+          <h3 class="bg-mist border-b border-line px-3 py-1.5 lg:px-4 lg:py-2 text-[13px] lg:text-sm font-semibold text-navy">การตรวจสภาพปี {{ year }}</h3>
+          <div class="px-3 py-2.5 lg:px-4 lg:py-3 lg:text-sm space-y-2">
+            <div class="grid grid-cols-[6.5rem_1fr] lg:grid-cols-[8.5rem_1fr] gap-x-3">
+              <span class="dlabel text-slate-500">วันที่ตรวจ</span>
               <span class="text-navy">{{ v.inspection_date ? thaiDate(v.inspection_date) : "-" }}</span>
             </div>
 
@@ -186,7 +191,23 @@ export default {
             <p v-else-if="!signInfo" class="text-slate-500">กำลังโหลดผู้ลงนาม...</p>
             <p v-else-if="!steps.length" class="text-slate-500">ยังไม่ได้ระบุผู้ลงนาม</p>
             <!-- ตารางมีเส้น 3 คอลัมน์ ชื่อและสถานะจัดกึ่งกลาง อ่านทีละแถวได้ง่าย -->
-            <table v-else class="w-full border border-line text-sm">
+            <template v-else>
+            <!-- มือถือ: ทีละคน บรรทัดบน = ✔/○ บทบาท + สถานะชิดขวา บรรทัดล่าง = ชื่อ -->
+            <ul class="lg:hidden border border-line rounded-lg divide-y divide-line">
+              <li v-for="(st, i) in steps" :key="'m' + i" class="px-3 py-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs text-slate-600">
+                    <span class="inline-block w-4 font-semibold" :class="st.done ? 'text-green-700' : 'text-slate-400'"
+                      :aria-label="st.done ? 'ทำแล้ว' : 'ยังรอ'">{{ st.done ? "✔" : "○" }}</span>{{ st.label }}
+                  </span>
+                  <span class="shrink-0 text-xs whitespace-nowrap" :class="st.done ? 'text-green-700' : 'text-slate-500'">
+                    {{ st.status }}
+                  </span>
+                </div>
+                <p class="pl-4 text-navy">{{ st.name }}</p>
+              </li>
+            </ul>
+            <table class="hidden lg:table w-full border border-line text-sm">
               <thead class="bg-mist text-navy">
                 <tr>
                   <th class="border border-line px-3 py-1.5 text-left font-medium">บทบาท</th>
@@ -207,19 +228,34 @@ export default {
                 </tr>
               </tbody>
             </table>
+            </template>
           </div>
         </section>
+      </div>
 
-        <!-- ปุ่มเดียวของหน้าต่าง วางกึ่งกลาง -->
-        <div class="flex flex-col items-center gap-2 pt-1">
+      <!-- ปุ่มเดียวของหน้าต่าง วางกึ่งกลาง (มือถือเต็มแถว อยู่ล่างหน้าต่างตลอด) -->
+      <div class="shrink-0 border-t lg:border-0 border-line px-4 py-3 lg:px-6 lg:pt-1 lg:pb-6">
+        <div class="flex flex-col items-center gap-2">
           <button v-if="canPdf" type="button" :disabled="pdfBusy" @click="openPdf"
-            class="bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-6 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            class="w-full lg:w-auto min-h-[36px] bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-6 py-2 text-[13px] lg:text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
             {{ pdfBusy ? "กำลังสร้าง PDF..." : "ดูรายงาน PDF" }}
           </button>
-          <span v-else class="text-sm text-slate-500">ยังไม่มีผลตรวจในปีนี้ จึงยังไม่มีรายงาน PDF</span>
-          <p v-if="pdfError" class="text-sm text-orange-700 text-center">{{ pdfError }}</p>
+          <span v-else class="text-xs lg:text-sm text-slate-500">ยังไม่มีผลตรวจในปีนี้ จึงยังไม่มีรายงาน PDF</span>
+          <p v-if="pdfError" class="text-xs lg:text-sm text-orange-700 text-center">{{ pdfError }}</p>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* มือถือ/แท็บเล็ต: ป้ายในหน้าต่างเล็กลง (12px) และลงท้ายด้วย " :" แบบเดียวกับการ์ดหน้าอื่น / PC เหมือนเดิม */
+@media (max-width: 1023px) {
+  .dlabel {
+    font-size: 12px;
+  }
+  .dlabel::after {
+    content: " :";
+  }
+}
+</style>
