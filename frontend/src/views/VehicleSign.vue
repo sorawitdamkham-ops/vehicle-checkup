@@ -1,7 +1,7 @@
 <!--หน้าลงนามผลการตรวจสภาพ 1 รายการ-->
 <!--ส่วนบน = ผลการตรวจ (อ่านอย่างเดียว)  ส่วนล่าง = ผู้ลงนาม 1 คน + ผู้อนุมัติ 2 คน + ปุ่มลงนาม/อนุมัติ/ตีกลับ-->
 <script>
-import Swal from "sweetalert2";
+import Swal, { escapeHtml } from "@/utils/swal";
 import api from "@/services/api";
 import InspectionGuide from "@/components/InspectionGuide.vue";
 import { roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
@@ -201,7 +201,7 @@ export default {
         // ผู้ลงนามลงนาม -> งานไปรอ กพน.-ห. อนุมัติ
         async sign() {
             const lines = [
-                `ทะเบียน <b>${this.plateText()}</b>`,
+                `ทะเบียน <b>${escapeHtml(this.plateText())}</b>`,
                 "ลงนามในฐานะ <b>ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ</b>",
                 `คะแนนรวมขณะนี้ <b>${this.fmt(this.signInfo.current_score)}</b>`,
                 "เมื่อลงนามแล้ว งานจะถูกส่งต่อให้ กพน.-ห. อนุมัติ",
@@ -234,12 +234,12 @@ export default {
 
             const info = this.signInfo;
             const lines = [
-                `ทะเบียน <b>${this.plateText()}</b>`,
+                `ทะเบียน <b>${escapeHtml(this.plateText())}</b>`,
                 `อนุมัติในฐานะ <b>ผู้อนุมัติจาก กพน.-ห. คนที่ ${info.approvals_done + 1} จาก ${info.approvals_required}</b>`,
             ];
 
             if (this.showTorInput && torText !== "") {
-                lines.push(`คะแนน ตรอ. ที่กรอก <b>${torText}</b> / ${info.tor_max}`);
+                lines.push(`คะแนน ตรอ. ที่กรอก <b>${escapeHtml(torText)}</b> / ${info.tor_max}`);
             } else {
                 lines.push(`คะแนนรวมขณะนี้ <b>${this.fmt(info.current_score)}</b>`);
             }
@@ -276,8 +276,6 @@ export default {
                 html: lines.join("<br>"),
                 icon: "warning",
                 showCancelButton: true,
-                confirmButtonColor: "#3085d6",
-                cancelButtonColor: "#d33",
                 confirmButtonText: confirmText,
                 cancelButtonText: "ยกเลิก",
             });
@@ -293,7 +291,7 @@ export default {
                 this.message = res.data.message;
                 this.torScore = "";
                 await this.load();
-                await Swal.fire({ title: res.data.message, icon: "success", confirmButtonText: "ตกลง" });
+                await Swal.fire({ titleText: res.data.message, icon: "success", confirmButtonText: "ตกลง" });
             } catch (e) {
                 this.error = e.response?.data?.message || failTitle;
                 await Swal.fire({ title: failTitle, text: this.error, icon: "error", confirmButtonText: "ตกลง" });
@@ -309,7 +307,8 @@ export default {
         async applyColor() {
             const ok = await Swal.fire({
                 title: "อัปเดตสีในข้อมูลรถ?",
-                html: `จาก <b>${this.vehicle.color || "ไม่ได้ระบุ"}</b> เป็น <b>${this.inspectedColor}</b>`,
+                // สีเป็นข้อความที่ผู้ตรวจพิมพ์เอง ต้อง escapeHtml ไม่งั้นโค้ดในช่องสีจะทำงานในเครื่อง superadmin
+                html: `จาก <b>${escapeHtml(this.vehicle.color || "ไม่ได้ระบุ")}</b> เป็น <b>${escapeHtml(this.inspectedColor)}</b>`,
                 icon: "question",
                 showCancelButton: true,
                 confirmButtonText: "อัปเดต",
@@ -321,7 +320,7 @@ export default {
             try {
                 const res = await api.put(`/vehicle-inspection/${this.inspectionId}/apply-color`);
                 this.detail.vehicle.color = res.data.color;
-                Swal.fire({ icon: "success", title: res.data.message, confirmButtonText: "ตกลง" });
+                Swal.fire({ icon: "success", titleText: res.data.message, confirmButtonText: "ตกลง" });
             } catch (e) {
                 Swal.fire({ icon: "error", title: "อัปเดตสีไม่สำเร็จ", text: e.response?.data?.message || "", confirmButtonText: "ตกลง" });
             } finally {

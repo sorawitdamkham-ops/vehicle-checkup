@@ -12,7 +12,7 @@
      เกณฑ์ใหม่มีผลกับรอบตรวจที่กด "เริ่มตรวจ" หลังบันทึกเท่านั้น
      รอบที่เริ่มไปแล้วมีสำเนาเกณฑ์ของตัวเอง คะแนนจึงไม่ขยับ -->
 <script>
-import Swal from "sweetalert2";
+import Swal, { escapeHtml } from "@/utils/swal";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
 
@@ -193,12 +193,11 @@ export default {
             const ok = await Swal.fire({
                 title: "บันทึกเกณฑ์คะแนน?",
                 html:
-                    `<div>${this.shortTitle(this.form)}</div>` +
+                    `<div>${escapeHtml(this.shortTitle(this.form))}</div>` +
                     "<div style='margin-top:6px'>มีผลกับรอบตรวจที่กด \"เริ่มตรวจ\" หลังจากนี้เท่านั้น</div>" +
                     "<div>รอบตรวจที่เริ่มไปแล้วยังใช้เกณฑ์เดิม คะแนนไม่เปลี่ยน</div>",
                 icon: "question",
                 showCancelButton: true,
-                confirmButtonColor: "#16a34a",
                 confirmButtonText: "บันทึก",
                 cancelButtonText: "ยกเลิก",
             });
@@ -213,7 +212,7 @@ export default {
                     bands: { AGE: toBands(this.draft.AGE, "AGE"), MILEAGE: toBands(this.draft.MILEAGE, "MILEAGE") },
                 });
                 await this.load(this.formId);
-                Swal.fire({ icon: "success", title: res.data.message, confirmButtonText: "ตกลง" });
+                Swal.fire({ icon: "success", titleText: res.data.message, confirmButtonText: "ตกลง" });
             } catch (e) {
                 this.serverErrors = e.response?.data?.errors || [];
                 Swal.fire({

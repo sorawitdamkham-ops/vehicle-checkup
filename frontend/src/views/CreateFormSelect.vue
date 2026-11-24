@@ -1,5 +1,5 @@
 <script>
-import Swal from "sweetalert2";
+import Swal from "@/utils/swal";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
 

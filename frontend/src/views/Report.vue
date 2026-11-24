@@ -2,6 +2,7 @@
 
 <script>
 import api from "@/services/api";
+import Swal from "@/utils/swal";
 import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
 import BusySpinner from "@/components/BusySpinner.vue";
@@ -318,14 +319,21 @@ export default {
         const { previewed } = await generatePdf(inspectionId);
         // เบราว์เซอร์บล็อกป๊อปอัป -> โค้ดจะถอยไปโหลดลงเครื่อง ต้องบอกให้รู้
         if (!previewed) {
-          alert(
-            "เบราว์เซอร์บล็อกการเปิดแท็บใหม่ จึงบันทึกไฟล์ลงเครื่องให้แทน\n" +
+          Swal.fire({
+            icon: "info",
+            title: "ดาวน์โหลดไฟล์แล้ว",
+            text:
+              "เบราว์เซอร์บล็อกการเปิดแท็บใหม่ จึงบันทึกไฟล์ลงเครื่องให้แทน " +
               "ถ้าต้องการดูพรีวิว ให้อนุญาตป๊อปอัปของเว็บนี้",
-          );
+          });
         }
       } catch (error) {
         console.error("Error generating PDF:", error);
-        alert(error.message || "เกิดข้อผิดพลาดในการสร้าง PDF");
+        Swal.fire({
+          icon: "error",
+          title: "ออกรายงานไม่สำเร็จ",
+          text: error.message || "เกิดข้อผิดพลาดในการสร้าง PDF",
+        });
       } finally {
         this.pdfBusyId = null;
       }

@@ -8,7 +8,7 @@
      ตรรกะอยู่หลังบ้านที่ backend/services/vehicleImport.js
      รถที่จับคู่ได้ (ด้วยหมายเลขคัสซี) และข้อมูลเหมือนเดิมทุกช่อง จะไม่ถูกเขียนทับ -->
 <script>
-import Swal from "sweetalert2";
+import Swal from "@/utils/swal";
 import api from "@/services/api";
 import ChangeList from "@/components/ChangeList.vue";
 
@@ -128,8 +128,6 @@ export default {
                 html: lines.map((l) => `<div>${l}</div>`).join(""),
                 icon: "question",
                 showCancelButton: true,
-                confirmButtonColor: "#16a34a",
-                cancelButtonColor: "#6b7280",
                 confirmButtonText: "ยืนยันนำเข้า",
                 cancelButtonText: "ยกเลิก",
             });

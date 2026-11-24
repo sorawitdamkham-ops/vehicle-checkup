@@ -2,7 +2,7 @@
 <!--เลือกฝ่ายจาก dropdown แล้วดู/แก้ข้อมูลฝ่ายนั้น พร้อมกองและแผนกข้างใน-->
 <!--ทุกช่องเป็นแบบอ่านอย่างเดียวก่อน ต้องกดปุ่มแก้ไขจึงจะพิมพ์ได้-->
 <script>
-import Swal from "sweetalert2";
+import Swal, { SWAL_DANGER } from "@/utils/swal";
 import api from "@/services/api";
 import OrgSelect from "@/components/OrgSelect.vue";
 
@@ -182,12 +182,11 @@ export default {
         },
         async removeUnit(unit) {
             const confirm = await Swal.fire({
-                title: `ลบ${unit.unit_type} "${unit.name}"?`,
+                titleText: `ลบ${unit.unit_type} "${unit.name}"?`,
                 text: "ลบได้เฉพาะหน่วยงานที่ยังไม่มีรถหรือผู้ใช้สังกัดอยู่",
                 icon: "warning",
                 showCancelButton: true,
-                confirmButtonColor: "#d33",
-                cancelButtonColor: "#3085d6",
+                customClass: SWAL_DANGER,
                 confirmButtonText: "ลบ",
                 cancelButtonText: "ยกเลิก",
             });

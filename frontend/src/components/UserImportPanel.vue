@@ -8,7 +8,7 @@
      - ทุกคนในไฟล์ได้สิทธิ์ใช้งานของปีที่เลือก
      - แสดงรายชื่อที่จะได้/เสียสิทธิ์ superadmin ให้เห็นชัดก่อนยืนยัน -->
 <script>
-import Swal from "sweetalert2";
+import Swal from "@/utils/swal";
 import api from "@/services/api";
 import ChangeList from "@/components/ChangeList.vue";
 
@@ -115,8 +115,6 @@ export default {
                 html: lines.map((l) => `<div>${l}</div>`).join(""),
                 icon: "question",
                 showCancelButton: true,
-                confirmButtonColor: "#16a34a",
-                cancelButtonColor: "#6b7280",
                 confirmButtonText: "ยืนยันนำเข้า",
                 cancelButtonText: "ยกเลิก",
             });

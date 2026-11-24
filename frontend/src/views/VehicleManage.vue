@@ -2,7 +2,7 @@
 <!--รายการด้านบน เลือกคันไหนแล้วดูรายละเอียดด้านล่าง-->
 <!--ทุกช่องอ่านอย่างเดียวก่อน ต้องกดปุ่มแก้ไขจึงจะพิมพ์ได้-->
 <script>
-import Swal from "sweetalert2";
+import Swal from "@/utils/swal";
 import api from "@/services/api";
 import OrgSelect from "@/components/OrgSelect.vue";
 

@@ -13,7 +13,7 @@
   เพราะถ้าเก็บจำนวนแยกจะกลายเป็นข้อมูลสองชุดที่ขัดกันเองได้
 -->
 <script>
-import Swal from "sweetalert2";
+import Swal, { SWAL_DANGER } from "@/utils/swal";
 import api from "@/services/api";
 
 // ค่าที่ต่างกันตามชนิด รวมไว้ที่เดียวเพื่อให้ตัวที่เรียกส่งแค่ kind
@@ -167,8 +167,7 @@ export default {
                 text: item.file_title || `${this.config.noun}ที่ ${position}`,
                 icon: "warning",
                 showCancelButton: true,
-                confirmButtonColor: "#d33",
-                cancelButtonColor: "#3085d6",
+                customClass: SWAL_DANGER,
                 confirmButtonText: "ลบ",
                 cancelButtonText: "ยกเลิก",
             });

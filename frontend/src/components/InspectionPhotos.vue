@@ -11,7 +11,7 @@
   รอบตรวจเดิมที่ผู้ตรวจตั้งชื่อรูปเองไว้ ยังแสดงชื่อเดิมกำกับ
 -->
 <script>
-import Swal from "sweetalert2";
+import Swal, { SWAL_DANGER } from "@/utils/swal";
 import api from "@/services/api";
 
 export default {
@@ -112,8 +112,7 @@ export default {
                 text: `ช่อง "${row.name}"`,
                 icon: "warning",
                 showCancelButton: true,
-                confirmButtonColor: "#d33",
-                cancelButtonColor: "#3085d6",
+                customClass: SWAL_DANGER,
                 confirmButtonText: "ลบรูป",
                 cancelButtonText: "ยกเลิก",
             });

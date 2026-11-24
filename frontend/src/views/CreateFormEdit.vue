@@ -20,23 +20,38 @@
           <input v-model="searchKeyword" type="text" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
             class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
+          <!-- แผนที่เริ่มตรวจแล้วลบไม่ได้ เพราะมีผลตรวจอ้างถึงอยู่ บอกจำนวนไว้ก่อนให้รู้ว่าทำไมบางคันติ๊กไม่ได้ -->
+          <div v-if="vehicles.length" class="flex flex-wrap justify-center gap-2 text-xs lg:text-sm">
+            <span class="rounded-full border border-line bg-white px-3 py-1 text-navy">
+              ลบได้ <b>{{ vehicles.length - startedCount }}</b> คัน
+            </span>
+            <span v-if="startedCount" class="rounded-full border border-line bg-slate-100 px-3 py-1 text-slate-600">
+              เริ่มตรวจแล้ว ลบไม่ได้ <b>{{ startedCount }}</b> คัน
+            </span>
+          </div>
+
           <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดทีละคันแทนตาราง (แบบเดียวกับหน้าเลือกรถเข้าแผน) ──
                ทั้งการ์ดเป็น <label> แตะตรงไหนก็ติ๊กได้ / การ์ดที่เลือกแล้ว ขอบแดง พื้นแดงอ่อน
                (หน้านี้ติ๊กเพื่อลบ จึงใช้สีแดงสื่อว่าจะถูกเอาออกจากแผน) -->
           <div class="md:hidden">
             <p class="mb-2 text-slate-600 text-right">
-              เลือกแล้ว <b class="text-navy">{{ selectedCount }}</b> คัน จาก {{ vehicles.length }} คัน
+              เลือกแล้ว <b class="text-navy">{{ selectedCount }}</b> คัน จากที่ลบได้ {{ vehicles.length - startedCount }} คัน
             </p>
 
             <p v-if="filteredVehicles.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
 
             <ul v-else class="space-y-3">
               <li v-for="item in filteredVehicles" :key="'card-' + item.id">
-                <label class="block rounded-xl border text-left overflow-hidden cursor-pointer transition-colors"
-                  :class="item.selected ? 'border-red-400 border-2 bg-red-50' : 'border-line bg-white'">
+                <label class="block rounded-xl border text-left overflow-hidden transition-colors"
+                  :class="item.started ? 'border-line bg-slate-100 cursor-not-allowed'
+                    : item.selected ? 'border-red-400 border-2 bg-red-50 cursor-pointer' : 'border-line bg-white cursor-pointer'">
                   <div class="flex items-center gap-2.5 px-3 py-2.5">
-                    <input type="checkbox" class="w-4 h-4 shrink-0" v-model="item.selected" />
-                    <span class="text-sm font-semibold text-navy">{{ item.detail?.plate_no || "-" }}</span>
+                    <input type="checkbox" class="w-4 h-4 shrink-0 disabled:opacity-40" v-model="item.selected" :disabled="item.started" />
+                    <span class="flex-1 min-w-0 text-sm font-semibold" :class="item.started ? 'text-slate-500' : 'text-navy'">{{ item.detail?.plate_no || "-" }}</span>
+                    <span class="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs text-navy whitespace-nowrap" :style="pillStyle(item.statusid)">
+                      <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: statusColor(item.statusid) }"></span>
+                      {{ item.status_name || "-" }}
+                    </span>
                   </div>
                   <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
                     <span class="text-xs text-slate-500">ยี่ห้อ :</span>
@@ -48,6 +63,9 @@
                     <span class="text-xs text-slate-500">ตรวจปีล่าสุด :</span>
                     <span class="text-navy">{{ item.lastCheckYear || "-" }}</span>
                   </div>
+                  <p v-if="item.started" class="border-t border-line px-3 py-2 text-xs text-slate-500">
+                    เริ่มตรวจแล้ว ลบไม่ได้
+                  </p>
                 </label>
               </li>
             </ul>
@@ -65,20 +83,24 @@
                   <th class="text-center py-2">รุ่น</th>
                   <th class="text-center py-2">อายุการใช้งาน (ปี)</th>
                   <th class="text-center py-2">ตรวจปีล่าสุด</th>
+                  <th class="text-center py-2">สถานะ</th>
                 </tr>
               </thead>
 
               <tbody>
                 <tr v-if="filteredVehicles.length === 0">
-                  <td colspan="7" class="text-center py-4 text-slate-500">
+                  <td colspan="8" class="text-center py-4 text-slate-500">
                     ไม่พบข้อมูล
                   </td>
                 </tr>
 
                 <tr v-for="(item, index) in filteredVehicles" :key="item.id"
-                  class="even:bg-mist/40 hover:bg-mist transition-colors">
+                  class="transition-colors"
+                  :class="item.started ? 'bg-slate-100 text-slate-500' : 'even:bg-mist/40 hover:bg-mist'"
+                  :title="item.started ? 'เริ่มตรวจแล้ว ลบไม่ได้' : ''">
                   <td class="text-center py-2">
-                    <input type="checkbox" v-model="item.selected" />
+                    <input type="checkbox" class="disabled:opacity-40 disabled:cursor-not-allowed" v-model="item.selected"
+                      :disabled="item.started" :aria-label="item.started ? 'เริ่มตรวจแล้ว ลบไม่ได้' : 'เลือกเพื่อลบ'" />
                   </td>
 
                   <td class="text-center py-2">{{ index + 1 }}</td>
@@ -101,6 +123,14 @@
 
                   <td class="text-center py-2">
                     {{ item.lastCheckYear || "-" }}
+                  </td>
+
+                  <td class="text-center py-2 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs text-navy whitespace-nowrap" :style="pillStyle(item.statusid)">
+                      <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: statusColor(item.statusid) }"></span>
+                      {{ item.status_name || "-" }}
+                    </span>
+                    <span v-if="item.started" class="block mt-0.5 text-xs text-slate-500">ลบไม่ได้</span>
                   </td>
                 </tr>
               </tbody>
@@ -126,8 +156,9 @@
 </template>
 
 <script>
-import Swal from "sweetalert2";
+import Swal, { SWAL_DANGER } from "@/utils/swal";
 import api from "@/services/api";
+import { statusColor } from "@/utils/statusPalette";
 
 export default {
   name: "CreateFormEdit",
@@ -160,6 +191,11 @@ export default {
     // จำนวนคันที่ติ๊กไว้ (แสดงบนมือถือ และในปุ่มลบ)
     selectedCount() {
       return this.vehicles.filter((item) => item.selected).length;
+    },
+
+    // จำนวนคันที่เริ่มตรวจแล้ว (มีรอบตรวจแล้ว) ลบออกจากแผนไม่ได้
+    startedCount() {
+      return this.vehicles.filter((item) => item.started).length;
     },
 
     filteredVehicles() {
@@ -201,8 +237,16 @@ export default {
         }));
       } catch (error) {
         console.error("Error fetching vehicles:", error);
-        alert("ดึงข้อมูลยานพาหนะไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+        this.notify("error", "ดึงข้อมูลยานพาหนะไม่สำเร็จ", "กรุณาลองใหม่อีกครั้ง");
       }
+    },
+
+    statusColor,
+
+    // ป้ายสถานะแบบเม็ดยา สีเดียวกับหน้าบันทึกข้อมูลและแดชบอร์ด
+    pillStyle(statusid) {
+      const c = statusColor(statusid);
+      return { backgroundColor: `${c}1f`, borderColor: `${c}66` };
     },
 
     // คำนวณอายุการใช้งานจาก first_use_date (format: YYYY-MM-DD ค.ศ.)
@@ -247,6 +291,19 @@ export default {
           return;
         }
 
+        // ถามยืนยันก่อนลบ บอกทะเบียนให้ทวนว่าเลือกถูกคัน (เกิน 5 คันบอกจำนวนที่เหลือ)
+        const plates = selectedVehicles.map((item) => item.detail?.plate_no || "ไม่มีทะเบียน");
+        const more = plates.length > 5 ? ` และอีก ${plates.length - 5} คัน` : "";
+        const confirm = await Swal.fire({
+          icon: "warning",
+          title: `ลบออกจากแผน ${planIds.length} คัน?`,
+          text: plates.slice(0, 5).join(", ") + more,
+          showCancelButton: true,
+          customClass: SWAL_DANGER,
+          confirmButtonText: "ลบ",
+        });
+        if (!confirm.isConfirmed) return;
+
         const response = await api.delete("/plan/delete-selected", {
           params: {
             id: planIds,
@@ -262,6 +319,10 @@ export default {
         if (error.response?.status === 403) {
           this.notify("error", "ลบแผนไม่ได้",
             error.response.data?.message || "ไม่สามารถลบแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้");
+        } else if (error.response?.status === 409) {
+          // มีคนกดเริ่มตรวจระหว่างที่เปิดหน้านี้ค้างไว้ โหลดสถานะล่าสุดให้เห็นว่าคันไหน
+          await this.notify("error", "ลบแผนไม่ได้", error.response.data?.message || "มีแผนที่เริ่มตรวจแล้ว");
+          await this.fetchData();
         } else {
           this.notify("error", "ลบแผนไม่สำเร็จ", "เกิดข้อผิดพลาดในการลบข้อมูล");
         }

@@ -1,6 +1,7 @@
 <script>
 import OrgDropdown from "../components/OrgDropdown.vue";
 import api from "@/services/api";
+import Swal from "@/utils/swal";
 import { getPlanYears } from "@/utils/yearOptions";
 
 export default {
@@ -110,12 +111,12 @@ export default {
 
     goToNextPage() {
       if (!this.selectedYear) {
-        alert("กรุณาเลือกปีจากด้านบนก่อนสร้างแผน");
+        Swal.fire({ icon: "warning", title: "กรุณาเลือกปีจากด้านบนก่อนสร้างแผน" });
         return;
       }
 
       if (!this.selectedOrg) {
-        alert("กรุณาเลือกหน่วยงานก่อนสร้างแผน");
+        Swal.fire({ icon: "warning", title: "กรุณาเลือกหน่วยงานก่อนสร้างแผน" });
         return;
       }
 

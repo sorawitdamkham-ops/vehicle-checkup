@@ -334,7 +334,7 @@
 </template>
 
 <script>
-import Swal from "sweetalert2";
+import Swal from "@/utils/swal";
 import api from "@/services/api";
 import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
@@ -525,7 +525,7 @@ export default {
       if (!this.canAct(item)) return;
       try {
         if (!item?.detail?.form?.id) {
-          alert("ไม่พบข้อมูลแบบฟอร์ม");
+          Swal.fire({ icon: "warning", title: "ไม่พบข้อมูลแบบฟอร์ม" });
           return;
         }
 
@@ -544,10 +544,14 @@ export default {
           };
         }
 
-        alert("อัปเดทแบบฟอร์มเรียบร้อย");
+        Swal.fire({ icon: "success", title: "อัปเดตแบบฟอร์มเรียบร้อย" });
       } catch (error) {
         console.error("Error updating form:", error);
-        alert("ไม่สามารถอัปเดทแบบฟอร์มได้");
+        Swal.fire({
+          icon: "error",
+          title: "อัปเดตแบบฟอร์มไม่สำเร็จ",
+          text: error.response?.data?.message || "กรุณาลองใหม่อีกครั้ง",
+        });
       }
     },
 
@@ -555,7 +559,7 @@ export default {
     async createInspection(statusid, plan_id, form_id, item) {
       if (item && !this.canAct(item)) return;
       if (!form_id) {
-        alert("ไม่พบข้อมูลแบบฟอร์ม");
+        Swal.fire({ icon: "warning", title: "ไม่พบข้อมูลแบบฟอร์ม" });
         return;
       }
 
@@ -563,8 +567,6 @@ export default {
         title: "ต้องการสร้างแบบฟอร์ม <br> การตรวจสภาพ หรือไม่?",
         icon: "warning",
         showCancelButton: true,
-        confirmButtonColor: "#3085d6",
-        cancelButtonColor: "#d33",
         confirmButtonText: "ตกลง",
         cancelButtonText: "ยกเลิก",
       }).then(async (result) => {
@@ -598,8 +600,6 @@ export default {
             console.error("Error creating inspection:", error);
             Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถสร้างแบบฟอร์มได้", "error");
           }
-        } else if (result.dismiss === Swal.DismissReason.cancel) {
-          Swal.fire("ยกเลิกแบบฟอร์มการตรวจ", "", "error");
         }
       });
     },
@@ -733,7 +733,12 @@ export default {
         }
       } catch (error) {
         console.error("Error generating PDF:", error);
-        Swal.fire("ออกรายงานไม่สำเร็จ", error.message || "เกิดข้อผิดพลาดในการสร้าง PDF", "error");
+        // ใช้แบบ object + text: แบบเรียงตำแหน่ง ช่องที่ 2 จะถูกแสดงเป็น HTML
+        Swal.fire({
+          icon: "error",
+          title: "ออกรายงานไม่สำเร็จ",
+          text: error.message || "เกิดข้อผิดพลาดในการสร้าง PDF",
+        });
       } finally {
         this.pdfBusyId = null;
       }

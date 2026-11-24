@@ -1,6 +1,6 @@
 <script>
 import { mapGetters } from "vuex";
-import Swal from "sweetalert2";
+import Swal from "@/utils/swal";
 import api from "@/services/api";
 import { nameInitial } from "@/utils/nameInitial";
 
@@ -127,8 +127,6 @@ export default {
         text: "ต้องการออกจากระบบ หรือไม่",
         icon: "question",
         showCancelButton: true,
-        confirmButtonColor: "#0b2a5b",
-        cancelButtonColor: "#6b7280",
         confirmButtonText: "ออกจากระบบ",
         cancelButtonText: "ยกเลิก",
       });

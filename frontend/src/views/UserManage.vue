@@ -2,7 +2,7 @@
 <!--ตารางด้านบนมีปุ่ม ดู/แก้ไข ทุกแถว รายละเอียดอยู่ด้านล่าง-->
 <!--ทุกช่องอ่านอย่างเดียวก่อน ต้องกดปุ่มแก้ไขจึงจะพิมพ์ได้-->
 <script>
-import Swal from "sweetalert2";
+import Swal, { SWAL_DANGER, escapeHtml } from "@/utils/swal";
 import api from "@/services/api";
 import OrgSelect from "@/components/OrgSelect.vue";
 
@@ -340,9 +340,9 @@ export default {
             await Swal.fire({
                 title: "รหัสผ่านชั่วคราว",
                 html:
-                    `<p>รหัสพนักงาน <b>${usercode}</b></p>` +
-                    `<p style="font-size:1.5rem;font-weight:bold;letter-spacing:2px;margin:12px 0">${password}</p>` +
-                    "<p style=\"font-size:.9rem;color:#555\">คัดลอกไปแจ้งเจ้าตัว · ระบบจะบังคับเปลี่ยนรหัสตอนล็อกอินครั้งแรก<br>" +
+                    `<p>รหัสพนักงาน <b>${escapeHtml(usercode)}</b></p>` +
+                    `<p style="font-size:1.5rem;font-weight:bold;letter-spacing:2px;margin:12px 0">${escapeHtml(password)}</p>` +
+                    "<p class='swal-note'>คัดลอกไปแจ้งเจ้าตัว · ระบบจะบังคับเปลี่ยนรหัสตอนล็อกอินครั้งแรก<br>" +
                     "ปิดหน้าต่างนี้แล้วจะดูรหัสนี้ไม่ได้อีก</p>",
                 icon: "success",
                 confirmButtonText: "คัดลอกแล้ว",
@@ -355,8 +355,6 @@ export default {
                 text: `${this.draft.usercode} ${this.draft.name} จะใช้รหัสเดิมไม่ได้อีก`,
                 icon: "warning",
                 showCancelButton: true,
-                confirmButtonColor: "#3085d6",
-                cancelButtonColor: "#d33",
                 confirmButtonText: "ออกรหัสใหม่",
                 cancelButtonText: "ยกเลิก",
             });
@@ -401,12 +399,11 @@ export default {
         },
         async removeYear(year) {
             const confirm = await Swal.fire({
-                title: `ถอนสิทธิ์ใช้งานปี ${year}?`,
+                titleText: `ถอนสิทธิ์ใช้งานปี ${year}?`,
                 text: `${this.draft.usercode} จะล็อกอินในปีนั้นไม่ได้`,
                 icon: "warning",
                 showCancelButton: true,
-                confirmButtonColor: "#d33",
-                cancelButtonColor: "#3085d6",
+                customClass: SWAL_DANGER,
                 confirmButtonText: "ถอนสิทธิ์",
                 cancelButtonText: "ยกเลิก",
             });

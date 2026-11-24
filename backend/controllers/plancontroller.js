@@ -53,6 +53,9 @@ exports.findbydept = async (req, res) => {
           as: "detail",
           attributes: ["plate_no", "brand", "model", "first_use_date", "orgid"],
         },
+        { model: ChkStatus, as: "status", attributes: ["status"] },
+        // มีรอบตรวจแล้วหรือยัง ใช้บอกว่าลบแผนได้ไหม (ดู startedPlans)
+        { model: ChkInspection, as: "inspections", attributes: ["inspection_id"] },
       ],
       attributes: [
         "id",
@@ -96,10 +99,12 @@ exports.findbydept = async (req, res) => {
     }
 
     const result = chkplans.map((plan) => {
-      const plainPlan = plan.toJSON();
+      const { inspections, status, ...plainPlan } = plan.toJSON();
 
       return {
         ...plainPlan,
+        status_name: status ? status.status : null,
+        started: inspections.length > 0,
         lastCheckYear: lastCheckYearMap[plainPlan.vehicle_id] || "-",
       };
     });
@@ -308,10 +313,25 @@ exports.updatestatus = async (req, res) => {
   }
 };
 
+// แผนที่เริ่มตรวจแล้วในชุดที่ส่งมา ลบไม่ได้ เพราะมีผลตรวจอ้างถึงอยู่ (fk_inspections_plan)
+// ดูจากรอบตรวจจริง ไม่ดูจาก statusid เพราะถ้ากดเริ่มตรวจแล้วพังกลางทาง
+// อาจมีรอบตรวจแล้วแต่สถานะยังเป็น "รอตรวจ"
+async function startedPlans(planIds) {
+  return Chkplan.findAll({
+    where: { id: planIds },
+    attributes: ["id"],
+    include: [
+      { model: ChkInspection, as: "inspections", attributes: ["inspection_id"], required: true },
+      { model: ChkVehicle, as: "detail", attributes: ["plate_no"] },
+    ],
+  });
+}
+
 exports.deleteSelectedPlans = async (req, res) => {
   try {
-    const { id } = req.query;
-    if (!id || id.length === 0) {
+    // แปลงเป็นเลขล้วนก่อนใช้ทุกขั้น ตัวตรวจสิทธิ์กับคำสั่งลบจะได้ใช้รายการชุดเดียวกันแน่นอน
+    const id = [].concat(req.query.id || []).map(Number).filter(Number.isInteger);
+    if (id.length === 0) {
       return res
         .status(400)
         .json({ error: "No plans selected for deletion." });
@@ -327,6 +347,18 @@ exports.deleteSelectedPlans = async (req, res) => {
       });
     }
 
+    // หน้าเว็บกันไม่ให้ติ๊กอยู่แล้ว เช็กซ้ำเผื่อมีคนกดเริ่มตรวจระหว่างที่เปิดหน้าค้างไว้
+    const started = await startedPlans(id);
+    if (started.length) {
+      const plates = started.map((p) => p.detail?.plate_no || "ไม่มีทะเบียน");
+      const more = plates.length > 5 ? ` และอีก ${plates.length - 5} คัน` : "";
+      return res.status(409).json({
+        message: `แผนที่เริ่มตรวจแล้วลบไม่ได้: ${plates.slice(0, 5).join(", ")}${more}`,
+        code: "PLAN_STARTED",
+        plan_ids: started.map((p) => p.id),
+      });
+    }
+
     await Chkplan.destroy({
       where: {
         id: id,
@@ -337,6 +369,13 @@ exports.deleteSelectedPlans = async (req, res) => {
       .status(200)
       .json({ message: "Selected plans deleted successfully." });
   } catch (error) {
+    // มีคนกดเริ่มตรวจแทรกระหว่างเช็กกับลบพอดี ฐานข้อมูลกันไว้ให้ บอกสาเหตุให้ตรง
+    if (error.name === "SequelizeForeignKeyConstraintError") {
+      return res.status(409).json({
+        message: "มีแผนที่เพิ่งเริ่มตรวจ จึงลบไม่ได้ กรุณาลองใหม่อีกครั้ง",
+        code: "PLAN_STARTED",
+      });
+    }
     console.error("Error deleting plans:", error);
     res.status(500).json({ error: error.message });
   }
