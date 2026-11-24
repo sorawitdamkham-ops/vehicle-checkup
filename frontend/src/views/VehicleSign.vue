@@ -6,10 +6,11 @@ import api from "@/services/api";
 import InspectionGuide from "@/components/InspectionGuide.vue";
 import { roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
 import BusySpinner from "@/components/BusySpinner.vue";
+import ReturnHistory from "@/components/ReturnHistory.vue";
 
 export default {
     name: "VehicleSign",
-    components: { InspectionGuide, BusySpinner },
+    components: { InspectionGuide, BusySpinner, ReturnHistory },
     data() {
         return {
             inspectionId: "",
@@ -705,13 +706,7 @@ export default {
 
                     <!-- ประวัติการตีกลับ -->
                     <div v-if="signInfo.returns.length" class="mt-4 pt-3 border-t border-line">
-                        <p class="text-xs lg:text-sm font-medium text-navy mb-1">ประวัติการตีกลับ</p>
-                        <ul class="text-xs text-slate-600 space-y-1">
-                            <li v-for="r in signInfo.returns" :key="r.round_no">
-                                ครั้งที่ {{ r.round_no }} · {{ thaiDateTime(r.returned_at) }} ·
-                                {{ r.returned_by }} — {{ r.reason }}
-                            </li>
-                        </ul>
+                        <ReturnHistory :returns="signInfo.returns" />
                     </div>
                 </div>
             </template>

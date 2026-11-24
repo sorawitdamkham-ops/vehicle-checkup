@@ -5,10 +5,11 @@
 import api from "@/services/api";
 import { SIGNER_LABEL, roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
 import BusySpinner from "@/components/BusySpinner.vue";
+import ReturnHistory from "@/components/ReturnHistory.vue";
 
 export default {
     name: "InspectionSigners",
-    components: { BusySpinner },
+    components: { BusySpinner, ReturnHistory },
     props: {
         inspectionId: { type: [String, Number], required: true },
         // ใช้เติมรหัสของคนที่กำลังกรอกไว้ล่วงหน้า
@@ -143,22 +144,30 @@ export default {
 
         <!-- ระบุแล้ว: แสดงผู้ลงนาม และช่องผู้อนุมัติ -->
         <div v-else-if="info.signers.length">
-            <ol class="space-y-2 text-xs lg:text-sm">
-                <li v-for="(s, i) in rows" :key="i" class="border rounded p-2"
-                    :class="s.signed ? 'bg-green-50 border-green-200' : 'bg-gray-50'">
-                    <div class="flex justify-between items-start gap-2">
-                        <div>
-                            <b>{{ s.placeholder ? "—" : s.name || s.usercode }}</b>
-                            <span class="text-gray-500"> · {{ roleLabel(s) }}</span>
-                            <p v-if="s.signed" class="text-xs text-gray-600">
-                                {{ s.role === "approve" ? "อนุมัติ" : "ลงนาม" }} {{ thaiDateTime(s.approve_date) }}
-                                · คะแนนขณะนั้น {{ fmt(s.score_at_sign) }}
-                            </p>
+            <!-- การ์ดรายคน แบบเดียวกับหน้าลงนาม (VehicleSign) ใช้ทั้งมือถือและ PC เพราะบน PC แผงนี้อยู่คอลัมน์แคบ
+                 หัว = บทบาท + สถานะ และชื่อ / เนื้อหา (เฉพาะคนที่ทำแล้ว) = วันเวลา และคะแนนขณะนั้น -->
+            <ol class="space-y-2 text-[13px] lg:text-sm">
+                <!-- คนที่ลงนาม/อนุมัติแล้วพื้นเขียวอ่อนทั้งใบ มองปราดเดียวแยกจากคนที่ยังรอ (พื้นขาว) -->
+                <li v-for="(s, i) in rows" :key="i" class="rounded-lg border text-left overflow-hidden"
+                    :class="s.signed ? 'border-green-300 bg-green-50' : 'border-line bg-white'">
+                    <div class="px-3 py-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-500">{{ roleLabel(s) }}</span>
+                            <span class="inline-flex items-center gap-1 shrink-0 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap"
+                                :class="s.signed ? 'bg-white border-green-300 text-green-800' : 'bg-gray-50 border-gray-300 text-gray-600'">
+                                {{ s.signed ? "✔" : "○" }} {{ rowStatus(s) }}
+                            </span>
                         </div>
-                        <span class="text-xs px-2 py-1 rounded whitespace-nowrap"
-                            :class="s.signed ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700'">
-                            {{ rowStatus(s) }}
-                        </span>
+                        <p class="mt-0.5 text-sm lg:text-base font-semibold text-navy">
+                            {{ s.placeholder ? "—" : s.name || s.usercode }}
+                        </p>
+                    </div>
+
+                    <div v-if="s.signed" class="border-t border-green-200 px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
+                        <span class="text-xs text-slate-500">{{ s.role === "approve" ? "อนุมัติเมื่อ :" : "ลงนามเมื่อ :" }}</span>
+                        <span class="text-navy">{{ thaiDateTime(s.approve_date) || "-" }}</span>
+                        <span class="text-xs text-slate-500">คะแนนขณะนั้น :</span>
+                        <span class="text-navy">{{ fmt(s.score_at_sign) }}</span>
                     </div>
                 </li>
             </ol>
@@ -193,13 +202,7 @@ export default {
 
             <!-- ประวัติการตีกลับ -->
             <div v-if="info.returns.length" class="mt-4 pt-3 border-t">
-                <p class="text-xs lg:text-sm font-medium text-gray-700 mb-1">ประวัติการตีกลับ</p>
-                <ul class="text-xs text-gray-600 space-y-1">
-                    <li v-for="r in info.returns" :key="r.round_no">
-                        ครั้งที่ {{ r.round_no }} · {{ thaiDateTime(r.returned_at) }} ·
-                        {{ r.returned_by }} — {{ r.reason }}
-                    </li>
-                </ul>
+                <ReturnHistory :returns="info.returns" />
             </div>
         </div>
 

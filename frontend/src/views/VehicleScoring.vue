@@ -451,7 +451,7 @@ export default {
 
 <template>
     <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษรทั้งหน้า 13px หัวข้อ 14-16px ข้อความรอง 12px จอ PC ขนาดเดิม
-         ช่องกรอก/ช่องเลือกยังเป็น 16px (style ท้ายไฟล์) ต่ำกว่านี้ iPhone ซูมหน้าเองตอนแตะ -->
+         ช่องกรอก/ช่องเลือก 13px เช่นกัน (style ท้ายไฟล์) iPhone ไม่ซูมหน้าเองเพราะ public/index.html ปิดไว้ -->
     <div class="scoring-page min-h-screen bg-mist text-left text-[13px] lg:text-base">
         <div v-if="!editable"
             class="bg-orange-100 border-b border-orange-300 text-orange-900 text-xs lg:text-sm px-4 py-2 text-center">
@@ -469,7 +469,7 @@ export default {
                 <div class="flex items-center gap-3 text-xs lg:text-sm">
                     
                     <button type="button" @click="backToSaveData"
-                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1.5 text-sm lg:text-base transition-colors">
+                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1.5 text-xs lg:text-base transition-colors">
                         กลับหน้าบันทึกข้อมูล
                     </button>
                 </div>
@@ -760,10 +760,10 @@ export default {
                      ถ้าวางไว้นอกกริดจะกางเต็มความกว้างแล้วกินพื้นที่ใต้คอลัมน์ขวา -->
                 <section class="bg-white rounded-lg shadow p-4 mt-4">
                     <div class="flex flex-wrap items-center gap-2 mb-3">
-                        <h2 class="font-bold text-lg">
+                        <h2 class="font-bold text-sm lg:text-lg">
                             การดัดแปลงยานพาหนะ <span class="text-red-600">*</span>
                         </h2>
-                        <span class="text-sm text-slate-500">(ไม่มีผลต่อคะแนนการตรวจสภาพ)</span>
+                        <span class="text-xs lg:text-sm text-slate-500">(ไม่มีผลต่อคะแนนการตรวจสภาพ)</span>
                     </div>
 
                     <div class="flex flex-wrap gap-4 mb-3">
@@ -778,12 +778,12 @@ export default {
                         </label>
                     </div>
 
-                    <p v-if="isModified === null" class="text-sm text-orange-700">
+                    <p v-if="isModified === null" class="text-xs lg:text-sm text-orange-700">
                         ต้องเลือกก่อนส่งผลการตรวจ
                     </p>
 
                     <p v-if="hasUnusedModifyData"
-                        class="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded p-2">
+                        class="text-xs lg:text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded p-2">
                         ตอบว่าไม่มีการดัดแปลง แต่ยังมีคำอธิบายหรือไฟล์แนบค้างอยู่
                         ข้อมูลเหล่านั้นจะไม่ถูกนำไปใช้ · ถ้ากดผิด เลือก "มีการดัดแปลง" เพื่อดูของเดิม
                     </p>
@@ -791,12 +791,12 @@ export default {
                     <!-- เปิดส่วนนี้เมื่อตอบว่ามีการดัดแปลงเท่านั้น -->
                     <div v-if="isModified === 1" class="mt-3 space-y-3">
                         <div>
-                            <label class="block text-sm font-semibold mb-1">
+                            <label class="block text-[13px] lg:text-sm font-semibold mb-1">
                                 ดัดแปลงอะไรไป <span class="text-red-600">*</span>
                             </label>
                             <textarea ref="modifyNoteInput" v-model="modifyNote" :disabled="!editable" rows="2" maxlength="512"
                                 placeholder="อธิบายการดัดแปลงโดยสรุป"
-                                class="bg-mist border border-line text-navy rounded-lg px-2 py-1 w-full text-sm disabled:bg-gray-100 focus:outline-none focus:bg-white focus:border-navy"></textarea>
+                                class="bg-mist border border-line text-navy rounded-lg px-2 py-1 w-full text-[13px] lg:text-sm disabled:bg-gray-100 focus:outline-none focus:bg-white focus:border-navy"></textarea>
                         
                         </div>
 
@@ -831,24 +831,24 @@ export default {
                          sticky ยึดได้แค่ภายในขอบเขตของคอลัมน์ตัวเอง พอกริดจบก็ถูกปล่อย
                          ตอนนี้ของสองก้อนย้ายเข้าคอลัมน์ซ้ายแล้ว กริดจึงยาวจนสุดหน้า -->
                     <div class="bg-white border border-line rounded-xl shadow-sm p-4 lg:sticky lg:top-4">
-                        <h2 class="font-bold text-lg mb-3 text-center">สรุปคะแนน</h2>
+                        <h2 class="font-bold text-sm lg:text-lg mb-3 text-center">สรุปคะแนน</h2>
 
-                        <p v-if="!result" class="text-sm text-slate-500 text-center">เลือกยานพาหนะเพื่อเริ่มให้คะแนน</p>
+                        <p v-if="!result" class="text-xs lg:text-sm text-slate-500 text-center">เลือกยานพาหนะเพื่อเริ่มให้คะแนน</p>
 
                         <div v-else>
                             <div class="text-center">
-                                <div class="text-sm text-slate-500">{{ result.complete ? "คะแนนรวม" :
+                                <div class="text-xs lg:text-sm text-slate-500">{{ result.complete ? "คะแนนรวม" :
                                     "คะแนนรวม(ยังไม่ครบ)" }}</div>
-                                <div class="text-5xl font-bold">
-                                    {{ fmt(result.total) }}<span class="text-xl text-slate-500"> / {{ result.total_max
+                                <div class="text-3xl lg:text-5xl font-bold">
+                                    {{ fmt(result.total) }}<span class="text-sm lg:text-xl text-slate-500"> / {{ result.total_max
                                     }}</span>
                                 </div>
                                 <span :class="verdictClass"
-                                    class="inline-block mt-2 px-3 py-1 rounded-full text-sm font-semibold">{{
+                                    class="inline-block mt-2 px-3 py-1 rounded-full text-xs lg:text-sm font-semibold">{{
                                         verdictText }}</span>
                                 <div class="mt-2">
                                     <button type="button" @click="guideTopic = 'summary'"
-                                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-sm transition-colors">
+                                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                         วิธีสรุปผล
                                     </button>
                                 </div>
@@ -865,7 +865,7 @@ export default {
                                 </div>
                             </div>
 
-                            <ul class="mt-4 text-sm divide-y">
+                            <ul class="mt-4 text-[13px] lg:text-sm divide-y">
                                 <!-- 4 หมวดตรวจหน้างานถูกยุบเป็นบรรทัดเดียวใน summaryRows
                                      ให้ตรงกับหัวข้อข้อ 3 ในฝั่งซ้าย -->
                                 <li v-for="row in summaryRows" :key="row.key" class="py-2">
@@ -890,7 +890,7 @@ export default {
                                      ข้อความมาจากเซิร์ฟเวอร์ จึงเป็นข้อความเดียวกับที่ถูกบันทึกเป็นหลักฐาน -->
                                 <label class="flex gap-2 items-start bg-white border-2 border-navy rounded-lg p-3 cursor-pointer">
                                     <input type="checkbox" v-model="certified" class="mt-0.5 shrink-0" />
-                                    <span class="text-sm">{{ certificationText }}</span>
+                                    <span class="text-[13px] lg:text-sm">{{ certificationText }}</span>
                                 </label>
 
                                 <p v-if="certifiedAt" class="text-xs text-slate-500">
@@ -901,21 +901,21 @@ export default {
 
                                 <button type="button" :disabled="saving" :aria-busy="savingMode === 'draft'"
                                     @click="saveInspection(false)"
-                                    class="w-full inline-flex items-center justify-center gap-2 bg-white border border-line text-navy hover:bg-mist disabled:opacity-50 rounded-lg px-4 py-2 text-sm font-medium transition-colors">
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-white border border-line text-navy hover:bg-mist disabled:opacity-50 rounded-lg min-h-[36px] lg:min-h-0 px-4 py-2 text-[13px] lg:text-sm font-medium transition-colors">
                                     <BusySpinner v-if="savingMode === 'draft'" />
                                     {{ savingMode === "draft" ? "กำลังดำเนินการ..." : "บันทึกฉบับร่าง" }}
                                 </button>
 
                                 <button type="button" :disabled="saving" :aria-busy="savingMode === 'submit'"
                                     @click="saveInspection(true)"
-                                    class="w-full inline-flex items-center justify-center gap-2 bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg min-h-[36px] lg:min-h-0 px-4 py-2 text-[13px] lg:text-sm font-medium transition-colors">
                                     <BusySpinner v-if="savingMode === 'submit'" />
                                     {{ savingMode === "submit" ? "กำลังดำเนินการ..." : "ส่งผลการตรวจ" }}
                                 </button>
 
                                
 
-                                <p v-if="saveMessage" class="text-sm text-green-700 font-medium">{{ saveMessage }}</p>
+                                <p v-if="saveMessage" class="text-xs lg:text-sm text-green-700 font-medium">{{ saveMessage }}</p>
 
                                 <ul v-if="submitIssues.length" class="text-xs text-red-600 list-disc pl-4 space-y-1">
                                     <li v-for="(i, k) in submitIssues" :key="k">{{ i.message }}</li>
