@@ -94,15 +94,15 @@ export default {
     <transition v-bind="transitionClasses">
         <div v-if="topic && template" :class="outerClass" @click.self="onBackdropClick">
             <div role="dialog" :aria-modal="isModal" :aria-label="title" :class="panelClass" class="text-left">
-                <div class="flex items-start justify-between gap-3 bg-navy text-white px-4 py-3 border-b-4 border-gold md:rounded-t-xl">
-                    <h2 class="font-bold">{{ title }}</h2>
+                <div class="flex items-start justify-between gap-3 bg-navy text-white px-4 py-2.5 lg:py-3 border-b-4 border-gold md:rounded-t-xl">
+                    <h2 class="font-bold text-sm lg:text-base">{{ title }}</h2>
                     <button ref="closeButton" type="button" aria-label="ปิดคู่มือ" @click="$emit('close')"
-                        class="shrink-0 text-white hover:text-gold text-sm font-medium transition-colors">
+                        class="shrink-0 text-white hover:text-gold text-xs lg:text-sm font-medium transition-colors">
                         ปิด ✕
                     </button>
                 </div>
 
-                <div ref="body" class="p-4 overflow-y-auto flex-1">
+                <div ref="body" class="p-3 lg:p-4 overflow-y-auto flex-1">
                     <InspectionGuideContent v-if="shownTopic" :topic="shownTopic" :template="template"
                         :result="result" />
                 </div>

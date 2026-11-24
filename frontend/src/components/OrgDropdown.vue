@@ -138,12 +138,12 @@ export default {
 
 <template>
   <div>
-    <p v-if="!hasYear" class="text-sm text-orange-700">
+    <p v-if="!hasYear" class="text-xs lg:text-sm text-orange-700">
       กรุณาเลือกปีด้านบนก่อน จึงจะทราบว่าแต่ละหน่วยงานเหลือยานพาหนะให้สร้างแผนกี่คัน
     </p>
 
     <template v-else>
-      <p v-if="error" class="mb-2 p-2 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
+      <p v-if="error" class="mb-2 p-2 rounded bg-red-100 text-red-800 text-xs lg:text-sm">{{ error }}</p>
 
       <!-- ลิสต์แบนตัวเดียว ไม่ใส่หัวกลุ่มชื่อฝ่าย เพราะกินพื้นที่และไม่ได้ช่วยเลือก
            ยังเรียงตามฝ่ายอยู่ หน่วยงานของฝ่ายเดียวกันจึงติดกัน
@@ -157,7 +157,7 @@ export default {
         @change="emitSelectedOrg"
       />
 
-      <p v-if="!loading && !groups.length && !error" class="mt-2 text-sm text-gray-500">
+      <p v-if="!loading && !groups.length && !error" class="mt-2 text-xs lg:text-sm text-gray-500">
         ยังไม่มีหน่วยงานที่มียานพาหนะในระบบ ต้องเพิ่มยานพาหนะที่เมนูจัดการข้อมูลก่อน
       </p>
 

@@ -1,7 +1,7 @@
 <template>
   <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) ตัวอักษร 13px หัวข้อ 16px เท่าหน้าอื่น จอ PC คงขนาดเดิม
-       มือถือเว้นท้ายหน้า (pb-24) ให้แถบปุ่มที่ติดล่างจอไม่บังการ์ดใบสุดท้าย -->
-  <div class="min-h-screen bg-mist text-[13px] lg:text-base pb-24 md:pb-0">
+       มือถือเว้นท้ายหน้า (pb-24) ให้แถบปุ่มที่ติดล่างจอไม่บังการ์ดใบสุดท้าย / 768px ขึ้นไปเว้น 40px ไม่ให้ปุ่มชิด footer -->
+  <div class="min-h-screen bg-mist text-[13px] lg:text-base pb-24 md:pb-10">
     <div class="container mx-auto p-4">
       <div class="text-left">
         <router-link to="/create-form"

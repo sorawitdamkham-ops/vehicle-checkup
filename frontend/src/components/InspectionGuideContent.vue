@@ -146,7 +146,8 @@ export default {
 </script>
 
 <template>
-    <div class="text-sm text-slate-700 space-y-5">
+    <!-- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px) เนื้อหา 13px หัวตาราง 12px แถวตารางเตี้ยลง / จอ PC คงขนาดเดิม -->
+    <div class="text-[13px] lg:text-sm text-slate-700 space-y-4 lg:space-y-5">
         <!-- ============ ข้อ 1 อายุหรือระยะทาง ============ -->
         <template v-if="topic === 'age'">
             <div>
@@ -160,7 +161,7 @@ export default {
                 <p class="mt-2">ต้องกรอกเลขไมล์ทุกคันก่อนส่งผลการตรวจ</p>
             </div>
 
-            <div v-if="result" class="p-3 rounded-lg bg-mist border border-line">
+            <div v-if="result" class="p-2.5 lg:p-3 rounded-lg bg-mist border border-line">
                 <p class="font-bold text-navy mb-1">รถคันนี้</p>
                 <!-- ข้อมูลรถชิดซ้าย คะแนนชิดขวา อ่านเทียบคะแนนอายุกับระยะทางได้ง่าย -->
                 <p v-if="ageMonths === null">อายุ <b>ยังไม่ทราบ</b></p>
@@ -182,17 +183,17 @@ export default {
             <div>
                 <h3 class="font-bold text-navy mb-1">ตารางที่ 1 คะแนนตามอายุรถ</h3>
                 <table class="w-full border border-line">
-                    <thead class="bg-blue-200 text-navy border-b-2">
+                    <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                         <tr>
-                            <th class="text-left py-2 px-3">อายุรถ</th>
-                            <th class="text-center py-2 px-3 w-24">คะแนน</th>
+                            <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">อายุรถ</th>
+                            <th class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3 w-24">คะแนน</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="row in ageRows" :key="row.key" class="border-t border-line"
                             :class="rowClass(row.current)">
-                            <td class="py-2 px-3">{{ row.label }}</td>
-                            <td class="text-center py-2 px-3">{{ fmt(row.score) }}</td>
+                            <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">{{ row.label }}</td>
+                            <td class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3">{{ fmt(row.score) }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -201,17 +202,17 @@ export default {
             <div>
                 <h3 class="font-bold text-navy mb-1">ตารางที่ 2 คะแนนตามระยะทาง</h3>
                 <table class="w-full border border-line">
-                    <thead class="bg-blue-200 text-navy border-b-2">
+                    <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                         <tr>
-                            <th class="text-left py-2 px-3">ระยะทาง</th>
-                            <th class="text-center py-2 px-3 w-24">คะแนน</th>
+                            <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">ระยะทาง</th>
+                            <th class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3 w-24">คะแนน</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="row in mileRows" :key="row.key" class="border-t border-line"
                             :class="rowClass(row.current)">
-                            <td class="py-2 px-3">{{ row.label }}</td>
-                            <td class="text-center py-2 px-3">{{ fmt(row.score) }}</td>
+                            <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">{{ row.label }}</td>
+                            <td class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3">{{ fmt(row.score) }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -227,22 +228,22 @@ export default {
             </div>
 
             <table class="w-full border border-line">
-                <thead class="bg-blue-200 text-navy border-b-2">
+                <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                     <tr>
-                        <th class="text-left py-2 px-3">อายุรถ</th>
-                        <th class="text-left py-2 px-3">วิธีให้คะแนน</th>
+                        <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">อายุรถ</th>
+                        <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">วิธีให้คะแนน</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr class="border-t border-line" :class="rowClass(torRequired === true)">
-                        <td class="py-2 px-3">เกิน {{ torAgeText }}</td>
-                        <td class="py-2 px-3">
+                        <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">เกิน {{ torAgeText }}</td>
+                        <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">
                             ต้องตรวจ ตรอ. ผ่านได้ {{ torItem.total_score }} คะแนน ไม่ผ่านได้ 0 คะแนน
                         </td>
                     </tr>
                     <tr class="border-t border-line" :class="rowClass(torRequired === false)">
-                        <td class="py-2 px-3">ไม่เกิน {{ torAgeText }}</td>
-                        <td class="py-2 px-3">
+                        <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">ไม่เกิน {{ torAgeText }}</td>
+                        <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">
                             กพน.-ห. เป็นผู้ให้คะแนน 0-{{ torItem.total_score }} ตอนอนุมัติ
                         </td>
                     </tr>
@@ -267,7 +268,7 @@ export default {
                     ข้อนี้เต็ม {{ checklistMax }} คะแนน แบ่งเป็น {{ checklistItems.length }} หมวดย่อย
                     แต่ละหมวดคิดคะแนนแยกกัน แล้วนำมารวมกัน
                 </p>
-                <p class="mt-2 p-3 rounded-lg bg-mist border border-line font-medium text-navy">
+                <p class="mt-2 p-2.5 lg:p-3 rounded-lg bg-mist border border-line font-medium text-navy">
                     คะแนนหมวด = คะแนนเต็มของหมวด × จำนวนข้อปกติ ÷ จำนวนข้อที่นับ
                 </p>
             </div>
@@ -298,36 +299,36 @@ export default {
                     มีข้อที่มีดอกจัน {{ checklistExample.fixed }} ข้อ
                 </p>
                 <table class="w-full border border-line">
-                    <thead class="bg-blue-200 text-navy border-b-2">
+                    <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                         <tr>
-                            <th class="text-left py-2 px-3">กรณี</th>
-                            <th class="text-center py-2 px-3 w-24">คะแนน</th>
+                            <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">กรณี</th>
+                            <th class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3 w-24">คะแนน</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr class="border-t border-line">
-                            <td class="py-2 px-3">ปกติครบทุกข้อ</td>
-                            <td class="text-center py-2 px-3">{{ fmt(checklistExample.max) }}</td>
+                            <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">ปกติครบทุกข้อ</td>
+                            <td class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3">{{ fmt(checklistExample.max) }}</td>
                         </tr>
                         <tr class="border-t border-line">
-                            <td class="py-2 px-3">
+                            <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">
                                 ไม่ปกติ 1 ข้อ
                                 <span class="block text-xs text-slate-500">
                                     {{ checklistExample.max }} × {{ checklistExample.fixed - 1 }}
                                     ÷ {{ checklistExample.fixed }}
                                 </span>
                             </td>
-                            <td class="text-center py-2 px-3">{{ fmt(checklistExample.oneAbnormal) }}</td>
+                            <td class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3">{{ fmt(checklistExample.oneAbnormal) }}</td>
                         </tr>
                         <tr class="border-t border-line">
-                            <td class="py-2 px-3">
+                            <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">
                                 ปกติครบทุกข้อ แต่เพิ่มข้อ "อื่นๆ"
                                 <span class="block text-xs text-slate-500">
                                     {{ checklistExample.max }} × {{ checklistExample.fixed }}
                                     ÷ {{ checklistExample.fixed + 1 }}
                                 </span>
                             </td>
-                            <td class="text-center py-2 px-3">{{ fmt(checklistExample.withOther) }}</td>
+                            <td class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3">{{ fmt(checklistExample.withOther) }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -336,16 +337,16 @@ export default {
             <div>
                 <h3 class="font-bold text-navy mb-1">คะแนนของรถคันนี้</h3>
                 <table class="w-full border border-line">
-                    <thead class="bg-blue-200 text-navy border-b-2">
+                    <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                         <tr>
-                            <th class="text-left py-2 px-3">หมวดย่อย</th>
-                            <th class="text-center py-2 px-3 w-24">คะแนน</th>
+                            <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">หมวดย่อย</th>
+                            <th class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3 w-24">คะแนน</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="item in checklistItems" :key="item.item_id" class="border-t border-line">
-                            <td class="py-2 px-3">{{ item.item_name }}</td>
-                            <td class="text-center py-2 px-3 whitespace-nowrap">
+                            <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">{{ item.item_name }}</td>
+                            <td class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3 whitespace-nowrap">
                                 {{ fmt(scoreOfItem(item)) }} / {{ item.total_score }}
                             </td>
                         </tr>
@@ -362,16 +363,16 @@ export default {
             </div>
 
             <table class="w-full border border-line">
-                <thead class="bg-blue-200 text-navy border-b-2">
+                <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                     <tr>
-                        <th class="text-left py-2 px-3">หมวด</th>
-                        <th class="text-center py-2 px-3 w-24">คะแนน</th>
+                        <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">หมวด</th>
+                        <th class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3 w-24">คะแนน</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr v-for="row in summaryRows" :key="row.key" class="border-t border-line">
-                        <td class="py-2 px-3">{{ row.name }}</td>
-                        <td class="text-center py-2 px-3 whitespace-nowrap">{{ fmt(row.score) }} / {{ row.max }}</td>
+                        <td class="py-1.5 lg:py-2 px-2.5 lg:px-3">{{ row.name }}</td>
+                        <td class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3 whitespace-nowrap">{{ fmt(row.score) }} / {{ row.max }}</td>
                     </tr>
                 </tbody>
             </table>
@@ -384,7 +385,7 @@ export default {
                 </ul>
             </div>
 
-            <p class="p-3 rounded-lg bg-mist border border-line">
+            <p class="p-2.5 lg:p-3 rounded-lg bg-mist border border-line">
                 ผลของรถคันนี้: <b>{{ verdictText }}</b>
             </p>
 

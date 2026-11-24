@@ -126,7 +126,7 @@ export default {
     </svg>
 
     <ul v-if="open" :id="listId" ref="list" role="listbox"
-      class="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-line rounded-lg shadow-lg text-sm"
+      class="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-line rounded-lg shadow-lg text-[13px] lg:text-sm"
       @click.prevent>
       <li v-if="!items.length" class="px-3 py-2 text-slate-500">ไม่พบหน่วยงาน</li>
       <li v-for="(it, i) in items" :key="it.isEmpty ? '__empty__' : String(it.value)" role="option"

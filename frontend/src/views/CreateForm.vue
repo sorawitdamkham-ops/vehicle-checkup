@@ -217,12 +217,12 @@ export default {
               <!--ทำให้ toggleModal กลับมาเป็น false อีกรอบ(คือสั่งปิด modal นั่นแหล่ะ)-->
               <button @click="toggleModal"
                 class="border border-line text-slate-600 hover:bg-mist px-4 py-2 rounded-lg transition-colors">
-                Cancel
+                ยกเลิก
               </button>
 
               <button @click="goToNextPage"
                 class="bg-navy hover:bg-navy-deep text-white font-medium px-4 py-2 rounded-lg transition-colors">
-                OK
+                ยืนยัน
               </button>
             </div>
             </div>
