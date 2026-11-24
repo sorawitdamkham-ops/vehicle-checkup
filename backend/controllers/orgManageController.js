@@ -3,10 +3,11 @@
 //   ฝ่าย  = chk_organize  (costctr เป็นรหัสหน่วยงานจริงของ กฟผ.)
 //   กอง   = chk_orgunit   unit_type='กอง'  parent_unit_id = NULL  อยู่ใต้ฝ่าย
 //   แผนก  = chk_orgunit   unit_type='แผนก' parent_unit_id = unit_id ของกอง
+//                                          หรือ NULL = แผนกที่ขึ้นตรงกับฝ่าย ไม่มีกองคั่น
 //
-// เรียงลงมาเป็นชั้น ข้ามชั้นไม่ได้ แผนกต้องอยู่ใต้กองเสมอ จะขึ้นตรงกับฝ่ายไม่ได้
-// ฝ่ายที่มีแต่กองยังไม่มีแผนก ถือว่าปกติ
-// (ฐานข้อมูลบังคับกฎนี้ไว้ด้วย CHECK constraint chk_orgunit_parent_rule)
+// ปกติแผนกอยู่ใต้กอง แต่ผังจริงของ กฟผ. มีแผนกที่ขึ้นตรงกับฝ่าย/ผช. ด้วย (migration 011)
+// ฝ่ายที่มีแต่กองยังไม่มีแผนก หรือมีแต่แผนกขึ้นตรงไม่มีกอง ถือว่าปกติ
+// กองมีหน่วยแม่ไม่ได้ (ฐานข้อมูลบังคับด้วย CHECK constraint chk_orgunit_parent_rule)
 //
 // ตัวย่อ (abbr) ใช้จับคู่ตอนนำเข้าข้อมูลรถ ซึ่งไฟล์ให้มาเป็นตัวย่อ ไม่ใช่รหัส
 
@@ -91,6 +92,11 @@ exports.tree = async (req, res) => {
             .map(unitJson),
         }));
 
+      // แผนกที่ขึ้นตรงกับฝ่าย ไม่มีกองคั่น
+      const departments = units
+        .filter((u) => u.orgid === division.costctr && u.unit_type === "แผนก" && u.parent_unit_id === null)
+        .map(unitJson);
+
       return {
         costctr: division.costctr,
         name: division.name,
@@ -101,6 +107,7 @@ exports.tree = async (req, res) => {
           (vehiclesByOrg[division.costctr] || 0) +
           (plansByOrg[division.costctr] || 0),
         sections,
+        departments,
       };
     });
 
@@ -192,14 +199,7 @@ exports.createUnit = async (req, res) => {
     const division = await ChkOrganize.findByPk(orgid);
     if (!division) return res.status(400).json({ message: "ไม่พบฝ่ายที่เลือก" });
 
-    // แผนกต้องอยู่ใต้กองเสมอ ฝ่ายที่ยังไม่มีกองจึงเพิ่มแผนกไม่ได้
-    if (unitType === "แผนก" && !parentUnitId) {
-      return res.status(400).json({
-        message: "แผนกต้องอยู่ใต้กอง กรุณาเพิ่มกองก่อน",
-        code: "SECTION_REQUIRED",
-      });
-    }
-
+    // แผนกที่ไม่ส่งกองมา = ขึ้นตรงกับฝ่าย
     if (parentUnitId) {
       const parent = await ChkOrgUnit.findByPk(parentUnitId);
       if (!parent) return res.status(400).json({ message: "ไม่พบกองที่เลือก" });
@@ -218,7 +218,8 @@ exports.createUnit = async (req, res) => {
       where: { orgid, parent_unit_id: parentUnitId, name },
     });
     if (duplicate) {
-      return res.status(409).json({ message: `มี${unitType} "${name}" อยู่ในที่เดียวกันแล้ว` });
+      // บอกประเภทของตัวที่ซ้ำ ไม่ใช่ของตัวที่กำลังเพิ่ม เพราะกองกับแผนกที่ขึ้นตรงอยู่ชั้นเดียวกัน ชื่อชนกันได้
+      return res.status(409).json({ message: `มี${duplicate.unit_type} "${name}" อยู่ในที่เดียวกันแล้ว` });
     }
 
     const unit = await ChkOrgUnit.create({

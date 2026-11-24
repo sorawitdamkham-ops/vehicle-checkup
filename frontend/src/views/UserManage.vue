@@ -241,9 +241,8 @@ export default {
                     : unit.parent_unit_id
                 : null;
 
-            this.loadSections(u.orgid).then(() => {
-                if (this.selectedSectionId) this.loadDepartments(this.selectedSectionId);
-            });
+            this.loadSections(u.orgid);
+            this.loadDepartments();
         },
 
         startCreate() {
@@ -282,28 +281,35 @@ export default {
                 this.sections = [];
             }
         },
-        async loadDepartments(sectionId) {
+        // แผนกที่เลือกได้ตอนนี้: เลือกกองไว้ = แผนกใต้กองนั้น / ไม่เลือกกอง = แผนกที่ขึ้นตรงกับฝ่าย
+        async loadDepartments() {
+            const orgid = this.draft.orgid;
+            const sectionId = this.selectedSectionId;
             this.departments = [];
-            if (!sectionId) return;
+            if (!orgid) return;
+
+            let list = [];
             try {
-                const res = await api.get("/org/units", {
-                    params: { type: "แผนก", parent_unit_id: sectionId },
-                });
-                this.departments = res.data;
+                const params = sectionId
+                    ? { type: "แผนก", parent_unit_id: sectionId }
+                    : { type: "แผนก", orgid };
+                const res = await api.get("/org/units", { params });
+                list = sectionId ? res.data : res.data.filter((d) => d.parent_unit_id === null);
             } catch {
-                this.departments = [];
+                list = [];
             }
+            // เปลี่ยนฝ่ายหรือกองไปแล้วระหว่างรอ ผลนี้เป็นของเก่า ไม่ใช้
+            if (this.draft.orgid === orgid && this.selectedSectionId === sectionId) this.departments = list;
         },
         async onOrgChange() {
             this.selectedSectionId = null;
             this.draft.unit_id = null;
-            this.departments = [];
-            await this.loadSections(this.draft.orgid);
+            await Promise.all([this.loadSections(this.draft.orgid), this.loadDepartments()]);
         },
         async onSectionChange() {
+            // เปลี่ยนกอง = สังกัดระดับกองไปก่อน (ไม่เลือกกอง = ระดับฝ่าย) แล้วค่อยเลือกแผนก
             this.draft.unit_id = this.selectedSectionId;
-            this.departments = [];
-            if (this.selectedSectionId) await this.loadDepartments(this.selectedSectionId);
+            await this.loadDepartments();
         },
         onDepartmentChange(event) {
             const value = event.target.value;
@@ -759,12 +765,19 @@ export default {
                     <label class="block">
                         <span class="text-xs lg:text-sm text-slate-600">แผนก (ไม่บังคับ)</span>
                         <select :value="draft.unit_id !== selectedSectionId ? draft.unit_id : ''"
-                            :disabled="readonly || !selectedSectionId" @change="onDepartmentChange"
+                            :disabled="readonly || !draft.orgid || (!selectedSectionId && !departments.length)" @change="onDepartmentChange"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-                            <option value="">— สังกัดแผนก —</option>
+                            <option value="">
+                                {{ selectedSectionId ? "— สังกัดแผนก —" : departments.length ? "— ไม่เลือกแผนก —" : "— ไม่มีแผนกขึ้นตรง —" }}
+                            </option>
                             <option v-for="d in departments" :key="d.unit_id" :value="d.unit_id">{{ d.abbr }}</option>
                         </select>
                     </label>
+
+                    <p v-if="!readonly && !selectedSectionId && departments.length"
+                        class="col-span-full -mt-1 text-xs text-slate-500">
+                        ฝ่ายนี้มีแผนกที่ขึ้นตรงกับฝ่าย {{ departments.length }} แผนก เลือกได้โดยไม่ต้องเลือกกอง
+                    </p>
                 </div>
 
                 </div>

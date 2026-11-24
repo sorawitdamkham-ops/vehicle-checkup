@@ -55,6 +55,17 @@ export default {
         selectedDivision() {
             return this.divisions.find((d) => d.costctr === this.selectedCostctr) || null;
         },
+        // กลุ่มที่แสดงในกล่อง "กองและแผนก" แผนกที่ขึ้นตรงกับฝ่ายเป็นกลุ่มแรก (direct) ตามด้วยกองทีละกอง
+        // ใช้แถวแผนกชุดเดียวกัน กลุ่ม direct ต่างแค่หัวกลุ่ม (ไม่มีปุ่มแก้ไข/ลบ เพราะไม่ใช่หน่วยงานจริง)
+        unitGroups() {
+            const d = this.selectedDivision;
+            if (!d) return [];
+            const direct = d.departments || [];
+            return [
+                ...(direct.length ? [{ direct: true, unit_id: null, departments: direct }] : []),
+                ...d.sections,
+            ];
+        },
     },
     watch: {
         selectedCostctr() {
@@ -361,12 +372,19 @@ export default {
 
                     <!-- กองและแผนก -->
                     <div class="bg-white border border-line rounded-xl shadow-sm p-3 lg:p-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <!-- มือถือ: หัวกล่องอยู่บน 2 ปุ่มครึ่งต่อครึ่งอยู่ล่าง / 768px ขึ้นไปแถวเดียว -->
+                        <div class="flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-2 mb-3">
                             <h2 class="font-bold text-sm lg:text-lg text-navy">กองและแผนกในฝ่ายนี้</h2>
-                            <button type="button" @click="startAddUnit('กอง')"
-                                class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
-                                เพิ่มกอง
-                            </button>
+                            <div class="grid grid-cols-2 md:flex gap-2">
+                                <button type="button" @click="startAddUnit('กอง')"
+                                    class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
+                                    เพิ่มกอง
+                                </button>
+                                <button type="button" @click="startAddUnit('แผนก')"
+                                    class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg min-h-[36px] lg:min-h-0 px-2 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm whitespace-nowrap transition-colors">
+                                    เพิ่มแผนกขึ้นตรง
+                                </button>
+                            </div>
                         </div>
 
                         <!-- ฟอร์มเพิ่มกอง/แผนก -->
@@ -375,7 +393,11 @@ export default {
                              จะมองไม่ออกว่าตรงไหนเป็นช่องกรอก -->
                         <div v-if="addingUnit && !addingUnit.parent_unit_id"
                             class="border-l-4 border-l-gold bg-gold/10 rounded-lg p-3 mb-3">
-                            <p class="font-medium text-navy mb-2">เพิ่ม{{ addingUnit.unit_type }}ใหม่</p>
+                            <p class="font-medium text-navy mb-2">
+                                {{ addingUnit.unit_type === "แผนก"
+                                    ? `เพิ่มแผนกที่ขึ้นตรงกับ ${selectedDivision.abbr || selectedDivision.name} (ไม่อยู่ใต้กอง)`
+                                    : "เพิ่มกองใหม่" }}
+                            </p>
                             <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3">
                                 <label class="block col-span-2 md:col-span-1">
                                     <span class="text-xs lg:text-sm text-slate-600">ชื่อ{{ addingUnit.unit_type }}</span>
@@ -405,15 +427,23 @@ export default {
                             </div>
                         </div>
 
-                        <p v-if="!selectedDivision.sections.length" class="text-xs lg:text-sm text-slate-500">
-                            ยังไม่มีกองในฝ่ายนี้ · แผนกต้องอยู่ใต้กอง จึงต้องเพิ่มกองก่อนจึงจะเพิ่มแผนกได้
+                        <p v-if="!unitGroups.length" class="text-xs lg:text-sm text-slate-500">
+                            ยังไม่มีกองหรือแผนกในฝ่ายนี้
                         </p>
 
-                        <!-- กอง -->
-                        <div v-for="section in selectedDivision.sections" :key="section.unit_id"
+                        <!-- กลุ่มแผนกที่ขึ้นตรงกับฝ่าย (ถ้ามี) แล้วตามด้วยกองทีละกอง -->
+                        <div v-for="section in unitGroups" :key="section.unit_id || 'direct'"
                             class="border border-line rounded-lg mb-3 overflow-hidden md:overflow-visible">
+                            <!-- หัวกลุ่มแผนกที่ขึ้นตรงกับฝ่าย -->
+                            <div v-if="section.direct" class="p-3 bg-mist md:rounded-t-lg">
+                                <b class="block md:inline text-sm lg:text-base">
+                                    แผนกที่ขึ้นตรงกับ {{ selectedDivision.abbr || selectedDivision.name }}
+                                </b>
+                                <span class="md:ml-2 text-xs text-slate-500">ไม่อยู่ใต้กอง {{ section.departments.length }} แผนก</span>
+                            </div>
+
                             <!-- โหมดแก้ไขกอง -->
-                            <div v-if="editingUnitId === section.unit_id" class="p-3 bg-gold/10">
+                            <div v-else-if="editingUnitId === section.unit_id" class="p-3 bg-gold/10">
                                 <p class="font-medium text-navy mb-2">แก้ไขกอง</p>
                                 <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3">
                                     <label class="block col-span-2 md:col-span-1">
@@ -470,7 +500,7 @@ export default {
                             </div>
 
                             <!-- ฟอร์มเพิ่มแผนกใต้กองนี้ -->
-                            <div v-if="addingUnit && addingUnit.parent_unit_id === section.unit_id"
+                            <div v-if="!section.direct && addingUnit && addingUnit.parent_unit_id === section.unit_id"
                                 class="border-t border-line bg-gold/10 p-3">
                                 <p class="font-medium text-navy mb-2">เพิ่มแผนกใต้ {{ section.name }}</p>
                                 <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3">
