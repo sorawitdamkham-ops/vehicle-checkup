@@ -30,6 +30,13 @@ function homePathFor() {
 
 const router = createRouter({
   history: createWebHistory(process.env.BASE_URL),
+  // แถบหัวค้างบนจอแล้ว กดเมนูได้ทั้งที่เลื่อนอยู่กลางหน้า จึงต้องเริ่มหน้าใหม่ที่ด้านบนเสมอ
+  // ย้อนกลับ/ไปหน้าถัดไปของเบราว์เซอร์ = ตำแหน่งเดิม / เปลี่ยนแค่ query ในหน้าเดิม (เช่น เปลี่ยนปี) = ไม่เลื่อน
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.path === from.path) return false;
+    return { top: 0 };
+  },
 
   routes: [
     {

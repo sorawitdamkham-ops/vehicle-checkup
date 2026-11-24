@@ -39,5 +39,10 @@ nav {
   padding: 5px;
 }
 
+/* แถบหัว (Header.vue) ค้างอยู่บนจอ เวลาสั่งเลื่อนไปที่จุดใด (scrollIntoView) ให้เว้นที่ไว้ ไม่งั้นแถบหัวจะบัง */
+html {
+  scroll-padding-top: 6rem;
+}
+
 
 </style>

@@ -1,6 +1,8 @@
 <script>
 import { mapGetters } from "vuex";
+import Swal from "sweetalert2";
 import api from "@/services/api";
+import { nameInitial } from "@/utils/nameInitial";
 
 export default {
   data() {
@@ -36,11 +38,20 @@ export default {
       // ทั้งสอง role จะมีอาร์เรย์ allowedMenus ไม่เหมือนกัน
       return this.menus.filter((menu) => menu.roles.includes(this.userRole));
     },
+
+    // ตัวอักษรในวงกลมโปรไฟล์ (ตัวแรกของชื่อจริง ไม่นับคำนำหน้า) หาไม่ได้ = "" จะแสดงไอคอนคนแทน
+    profileInitial() {
+      return nameInitial(this.currentUser?.name);
+    },
+    roleText() {
+      return this.userRole === "superadmin" ? "ผู้ดูแลระบบ" : "ผู้ใช้งาน";
+    },
   },
 
   watch: {
     // เปลี่ยนหน้าแล้วอัปเดตตัวเลข เช่น เพิ่งลงนามเสร็จจำนวนต้องลดลง
-    $route: "loadSignCount",
+    // และปิดเมนูมือถือ เผื่อเปลี่ยนหน้าด้วยปุ่มย้อนกลับของเบราว์เซอร์ตอนเมนูเปิดอยู่
+    $route: ["loadSignCount", "closeMenus"],
   },
 
   mounted() {
@@ -96,114 +107,192 @@ export default {
     toggleMobileMenu() {
       // ทำให้ isMobileMenuOpen เป็น true เมื่อแสดงเมนูสำหรับมือถือ
       this.isMobileMenuOpen = !this.isMobileMenuOpen;
+      this.isProfileMenuOpen = false; // เปิดทีละอัน ไม่ให้ซ้อนกัน
     },
 
     toggleProfileMenu() {
       this.isProfileMenuOpen = !this.isProfileMenuOpen;
-    },
-
-    closeMobile() {
       this.isMobileMenuOpen = false;
     },
 
+    closeMenus() {
+      this.isMobileMenuOpen = false;
+      this.isProfileMenuOpen = false;
+    },
+
     async logout() {
-      if (confirm("ต้องการออกจากระบบ หรือไม่")) {
-        await this.$store.dispatch("logout");
-        this.$router.push("/login");
-      }
+      this.closeMenus();
+      const result = await Swal.fire({
+        title: "ออกจากระบบ?",
+        text: "ต้องการออกจากระบบ หรือไม่",
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: "#0b2a5b",
+        cancelButtonColor: "#6b7280",
+        confirmButtonText: "ออกจากระบบ",
+        cancelButtonText: "ยกเลิก",
+      });
+      if (!result.isConfirmed) return;
+
+      await this.$store.dispatch("logout");
+      this.$router.push("/login");
     },
   },
 };
 </script>
 
 <template>
-  <div>
+  <!-- ค้างบนสุดของจอตอนเลื่อนหน้า (มือถือและ PC)
+       sticky ต้องอยู่ที่กล่องนอกสุดนี้ ไม่ใช่ที่ <nav> เพราะ sticky ค้างได้แค่ในขอบเขตของกล่องแม่
+       กล่องแม่ของ <nav> คือกล่องนี้ซึ่งสูงเท่า <nav> พอดี จึงไม่มีที่ให้ค้าง ส่วนกล่องแม่ของกล่องนี้คือทั้งหน้า
+       ถ้าเปลี่ยนความสูงแถบหัว ให้แก้ scroll-padding-top ใน App.vue และ lg:top-24 ใน VehicleScoring.vue ด้วย
+       (สูงสุด 94px ตอนจอกว้าง 1024-1279px ซึ่งชื่อระบบและเมนูตัดเป็น 2 บรรทัด) -->
+  <div class="sticky top-0 z-50" @keydown.esc="closeMenus">
     <!-- NAVBAR -->
-    <nav class="bg-navy border-b-4 border-gold sticky top-0 z-50 shadow-lg">
+    <nav class="bg-navy border-b-4 border-gold shadow-lg">
       <div
-        class="container mx-auto px-4 py-3 flex justify-between items-center"
+        class="container mx-auto px-3 lg:px-4 py-0.5 lg:py-3 flex justify-between items-center gap-2"
       >
-        <router-link to="/" class="text-white text-lg font-semibold hover:text-gold transition-colors">
-          ระบบตรวจสภาพยานพาหนะ ออนไลน์
+        <router-link to="/" class="min-w-0 truncate lg:whitespace-normal lg:overflow-visible text-white text-sm lg:text-lg font-semibold hover:text-gold transition-colors">
+          ระบบตรวจสภาพยานพาหนะ<span class="hidden min-[400px]:inline"> ออนไลน์</span>
         </router-link>
 
-        <button
-          @click="toggleMobileMenu"
-          class="text-white hover:text-gold lg:hidden focus:outline-none text-2xl leading-none"
-        >
-          ☰
-        </button>
-
-        <!-- Desktop Menu -->
-        <div
-          v-if="isAuthenticated && userRole"
-          :key="userRole"
-          class="hidden lg:flex items-center space-x-4"
-        >
-        <!--สร้างตัวแปร menu เพื่อวนลูปสร้างปุ่มใน allowedMenus-->
-          <router-link
-            v-for="menu in allowedMenus"
-            :key="menu.path"
-            :to="menu.path"
-            class="transition-colors"
-            :class="menuClass(menu.path)"
+        <div class="shrink-0 lg:shrink flex items-center gap-1.5 lg:gap-4">
+          <!-- Desktop Menu -->
+          <div
+            v-if="isAuthenticated && userRole"
+            :key="userRole"
+            class="hidden lg:flex items-center space-x-4"
           >
-            {{ menu.label }}
-            <span v-if="menu.path === '/sign' && signCount"
-              class="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5">
-              {{ signCount }}
-            </span>
-          </router-link>
-
-          <div class="relative ml-4">
-            <!--ทำให้ isProfileMenuOpen เป็น true เพื่อแสดงปุ่มล็อกเอาท์-->
-            <button
-              @click="toggleProfileMenu"
-              class="flex items-center text-white hover:text-gold transition-colors"
+          <!--สร้างตัวแปร menu เพื่อวนลูปสร้างปุ่มใน allowedMenus-->
+            <router-link
+              v-for="menu in allowedMenus"
+              :key="menu.path"
+              :to="menu.path"
+              class="transition-colors"
+              :class="menuClass(menu.path)"
             >
-              {{ currentUser?.name }}
-              <span class="ml-1">▼</span>
+              {{ menu.label }}
+              <span v-if="menu.path === '/sign' && signCount"
+                class="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5">
+                {{ signCount }}
+              </span>
+            </router-link>
+          </div>
+
+          <button
+            type="button"
+            @click="toggleMobileMenu"
+            :aria-expanded="isMobileMenuOpen"
+            aria-controls="mobile-menu"
+            :aria-label="isMobileMenuOpen ? 'ปิดเมนู' : 'เปิดเมนู'"
+            class="shrink-0 w-10 h-10 text-white hover:text-gold lg:hidden focus:outline-none text-2xl leading-none"
+          >
+            {{ isMobileMenuOpen ? "✕" : "☰" }}
+          </button>
+
+          <!-- โปรไฟล์ (มือถือและ PC): วงกลมขาว ตัวอักษรกรมท่า = ตัวแรกของชื่อจริง กดแล้วเห็นชื่อเต็มกับปุ่มออกจากระบบ
+               ใช้วงกลมแทนชื่อ เพราะกว้างเท่าเดิมไม่ว่าชื่อจะยาวแค่ไหน PC ชี้เมาส์แล้วขึ้นชื่อเต็ม -->
+          <div v-if="isAuthenticated && userRole" class="relative shrink-0 lg:-my-1">
+            <button
+              type="button"
+              @click="toggleProfileMenu"
+              :title="currentUser?.name"
+              :aria-expanded="isProfileMenuOpen"
+              :aria-label="'โปรไฟล์ ' + (currentUser?.name || '')"
+              class="w-8 h-8 lg:w-9 lg:h-9 flex items-center justify-center rounded-full bg-gold text-navy font-bold text-sm lg:text-base leading-none hover:ring-2 hover:ring-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold transition-shadow"
+            >
+              <span v-if="profileInitial">{{ profileInitial }}</span>
+              <svg v-else viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" />
+              </svg>
             </button>
 
-            <div
-              v-if="isProfileMenuOpen"
-              class="absolute right-0 mt-2 w-40 bg-white text-navy border border-line rounded-lg shadow-lg overflow-hidden"
+            <!-- กล่องโปรไฟล์: กว้างเท่าเนื้อหา (ไม่เกิน 16rem) ชื่อยาวขึ้นบรรทัดใหม่ มีหัวลูกศรชี้ไปที่วงกลม -->
+            <transition
+              enter-active-class="transition duration-150 ease-out motion-reduce:transition-none"
+              enter-from-class="opacity-0 -translate-y-1 scale-95"
+              leave-active-class="transition duration-100 ease-in motion-reduce:transition-none"
+              leave-to-class="opacity-0 -translate-y-1 scale-95"
             >
-              <button
-                @click="logout"
-                class="block w-full text-left px-4 py-2 hover:bg-mist transition-colors"
+              <div
+                v-if="isProfileMenuOpen"
+                class="absolute right-0 top-full mt-4 origin-top-right w-max min-w-[11.5rem] max-w-[min(16rem,calc(100vw-2rem))] p-3 bg-white text-navy text-left rounded-2xl shadow-xl ring-1 ring-navy/10"
               >
-                ออกจากระบบ
-              </button>
-            </div>
+                <span class="absolute -top-1.5 right-2.5 lg:right-3 w-3 h-3 rotate-45 bg-white ring-1 ring-navy/10 [clip-path:polygon(0_0,100%_0,0_100%)]" aria-hidden="true"></span>
+
+                <div class="flex items-center gap-2.5">
+                  <span class="shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-navy text-white font-bold leading-none" aria-hidden="true">
+                    <span v-if="profileInitial">{{ profileInitial }}</span>
+                    <svg v-else viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" />
+                    </svg>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold leading-snug break-words">{{ currentUser?.name || "-" }}</p>
+                    <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <span class="text-slate-500">{{ currentUser?.usercode }}</span>
+                      <span class="rounded-full px-2 py-0.5 whitespace-nowrap"
+                        :class="userRole === 'superadmin' ? 'bg-gold/20 text-navy' : 'bg-mist text-slate-600'">
+                        {{ roleText }}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  @click="logout"
+                  class="mt-3 w-full min-h-[36px] inline-flex items-center justify-center gap-2 rounded-lg bg-red-700 text-white text-[13px] font-medium hover:bg-red-800 active:bg-red-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                >
+                  <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" />
+                  </svg>
+                  ออกจากระบบ
+                </button>
+              </div>
+            </transition>
           </div>
         </div>
       </div>
     </nav>
 
-    <!-- MOBILE MENU(กรณี isMobileMenuOpen เป็น true หลังจากกดปุ่ม Hamburger) -->
+    <!-- ฉากหลัง แตะนอกเมนูหรือนอกกล่องโปรไฟล์เพื่อปิด (มืดลงเฉพาะตอนเปิดเมนู) -->
+    <div v-if="isMobileMenuOpen || isProfileMenuOpen" class="menu-backdrop fixed inset-0 -z-10"
+      :class="{ 'bg-navy-deep/40 lg:hidden': isMobileMenuOpen }" @click="closeMenus"></div>
+
+    <!-- MOBILE MENU(กรณี isMobileMenuOpen เป็น true หลังจากกดปุ่ม Hamburger)
+         ลอยทับเนื้อหาใต้แถบหัว (absolute) เปิดตอนเลื่อนอยู่กลางหน้า เนื้อหาจะได้ไม่กระโดด
+         แต่ละเมนูเป็นแถวเต็มความกว้าง มีเส้นคั่นและลูกศร › ให้รู้ว่ากดได้ / เมนูที่อยู่ตอนนี้มีแถบทองด้านซ้าย -->
     <div
       v-if="isMobileMenuOpen && isAuthenticated && userRole"
+      id="mobile-menu"
       :key="'mobile-' + userRole"
-      class="lg:hidden bg-navy border-b-4 border-gold text-white p-4 space-y-2"
+      class="lg:hidden absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain bg-navy border-b-4 border-gold text-white text-left text-sm shadow-lg divide-y divide-white/15"
     >
-    <!--วนลูปเพื่อสร้างปุ่มเมนูเหมือนเดิม-->
+      <!--วนลูปเพื่อสร้างปุ่มเมนูเหมือนเดิม-->
       <router-link
         v-for="menu in allowedMenus"
         :key="menu.path"
         :to="menu.path"
-        class="block transition-colors"
-        :class="menuClass(menu.path)"
-        @click="closeMobile"
+        class="flex items-center justify-between gap-3 min-h-[44px] px-5 transition-colors active:bg-white/10"
+        :class="[menuClass(menu.path), isMenuActive(menu.path) ? 'shadow-[inset_4px_0_0_#f5b700] bg-white/10' : '']"
+        @click="closeMenus"
       >
-        {{ menu.label }}
-        <span v-if="menu.path === '/sign' && signCount"
-          class="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5">
-          {{ signCount }}
+        <span>
+          {{ menu.label }}
+          <span v-if="menu.path === '/sign' && signCount"
+            class="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5">
+            {{ signCount }}
+          </span>
         </span>
+        <span class="text-lg leading-none opacity-60" aria-hidden="true">›</span>
       </router-link>
-
-      <button @click="logout" class="text-white hover:text-gold transition-colors">ออกจากระบบ</button>
     </div>
   </div>
 </template>

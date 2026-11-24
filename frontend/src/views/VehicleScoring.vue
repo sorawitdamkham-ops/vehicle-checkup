@@ -830,7 +830,7 @@ export default {
                          แต่เพราะการดัดแปลงกับภาพถ่ายเคยอยู่นอกกริด ทำให้กริดจบเร็ว
                          sticky ยึดได้แค่ภายในขอบเขตของคอลัมน์ตัวเอง พอกริดจบก็ถูกปล่อย
                          ตอนนี้ของสองก้อนย้ายเข้าคอลัมน์ซ้ายแล้ว กริดจึงยาวจนสุดหน้า -->
-                    <div class="bg-white border border-line rounded-xl shadow-sm p-4 lg:sticky lg:top-4">
+                    <div class="bg-white border border-line rounded-xl shadow-sm p-4 lg:sticky lg:top-24">
                         <h2 class="font-bold text-sm lg:text-lg mb-3 text-center">สรุปคะแนน</h2>
 
                         <p v-if="!result" class="text-xs lg:text-sm text-slate-500 text-center">เลือกยานพาหนะเพื่อเริ่มให้คะแนน</p>

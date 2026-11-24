@@ -513,7 +513,7 @@ export default {
             </div>
 
             <!-- รายการ -->
-            <div ref="listTop" class="scroll-mt-24 bg-white border border-line rounded-xl shadow-sm p-3 lg:p-4 mb-4 text-center">
+            <div ref="listTop" class="bg-white border border-line rounded-xl shadow-sm p-3 lg:p-4 mb-4 text-center">
                 <p v-if="loading" class="text-slate-500">กำลังโหลดข้อมูล...</p>
 
                 <template v-else>
