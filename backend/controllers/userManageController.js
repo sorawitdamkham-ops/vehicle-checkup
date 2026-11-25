@@ -1,7 +1,6 @@
 // จัดการข้อมูลผู้ใช้งาน (เฉพาะผู้ดูแลระบบ)
 // กฎการตรวจข้อมูลอยู่ที่ services/userRules.js เพื่อให้ตัวนำเข้ารายชื่อ (5.6) ใช้ร่วมกัน
 
-const bcrypt = require("bcryptjs");
 const { Op } = require("sequelize");
 const {
   ChkUser,
@@ -11,7 +10,6 @@ const {
   Inspector,
 } = require("../models");
 const {
-  generateTempPassword,
   validateUser,
   toUserRow,
   validateAccessYear,
@@ -198,13 +196,9 @@ exports.create = async (req, res) => {
       return res.status(409).json({ message: `มีรหัสพนักงาน ${row.usercode} อยู่แล้ว` });
     }
 
-    const tempPassword = generateTempPassword();
-
-    const user = await ChkUser.create({
-      ...row,
-      password_hash: await bcrypt.hash(tempPassword, 10),
-      must_change_password: 1,
-    });
+    // ไม่มีรหัสผ่าน: "!" ไม่ใช่ bcrypt hash จึงล็อกอินด้วยรหัสใด ๆ ไม่ได้
+    // ผู้ใช้ตั้งรหัสเองที่หน้าเข้าสู่ระบบ (OTP ทางอีเมล) แบบเดียวกับตัวนำเข้ารายชื่อ
+    const user = await ChkUser.create({ ...row, password_hash: "!" });
 
     // ให้สิทธิ์ปีปัจจุบันไว้เลย ไม่งั้นสร้างเสร็จก็ยังล็อกอินไม่ได้
     const year = currentAccessYear();
@@ -214,8 +208,8 @@ exports.create = async (req, res) => {
 
     return res.status(201).json({
       message: "เพิ่มผู้ใช้งานเรียบร้อย",
-      user,
-      temp_password: tempPassword,
+      // อ่านใหม่จากฐาน ไม่ส่งตัวที่เพิ่ง create เพราะมี password_hash ติดไปด้วย (defaultScope ซ่อนเฉพาะตอนอ่าน)
+      user: await ChkUser.findByPk(user.user_id),
       granted_year: user.role === "superadmin" ? null : year,
     });
   } catch (error) {
@@ -256,35 +250,6 @@ exports.update = async (req, res) => {
   } catch (error) {
     console.error("user update error:", error);
     return res.status(500).json({ message: "แก้ไขผู้ใช้งานไม่สำเร็จ" });
-  }
-};
-
-// POST /users/manage/:user_id/reset-password
-exports.resetPassword = async (req, res) => {
-  try {
-    const user = await ChkUser.findByPk(req.params.user_id);
-    if (!user) return res.status(404).json({ message: "ไม่พบผู้ใช้งานนี้" });
-
-    const tempPassword = generateTempPassword();
-
-    await ChkUser.unscoped().update(
-      {
-        password_hash: await bcrypt.hash(tempPassword, 10),
-        must_change_password: 1,
-        failed_login_count: 0,
-        locked_until: null,
-        password_changed_at: new Date(),
-      },
-      { where: { user_id: user.user_id } },
-    );
-
-    return res.json({
-      message: "ออกรหัสผ่านชั่วคราวใหม่เรียบร้อย",
-      temp_password: tempPassword,
-    });
-  } catch (error) {
-    console.error("reset password error:", error);
-    return res.status(500).json({ message: "รีเซ็ตรหัสผ่านไม่สำเร็จ" });
   }
 };
 

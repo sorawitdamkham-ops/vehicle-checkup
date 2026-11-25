@@ -243,7 +243,6 @@ function toUserResponse({ source, plan, existingCount, label }) {
       unknown_org: take(plan.notes.unknownOrg, NOTE_LIMIT),
       unknown_role: take(plan.notes.unknownRole, NOTE_LIMIT),
       duplicate_in_file: take(plan.notes.duplicateInFile, NOTE_LIMIT),
-      no_email: take(plan.notes.noEmail, NOTE_LIMIT),
       inactive: take(plan.notes.inactive, NOTE_LIMIT),
       self_demote: take(plan.notes.selfDemote, NOTE_LIMIT),
     },

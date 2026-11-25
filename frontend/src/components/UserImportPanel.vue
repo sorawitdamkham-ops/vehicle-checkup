@@ -59,7 +59,6 @@ export default {
             const n = this.result.notes;
             const who = (x) => `${x.usercode} ${x.name || ""}`;
             return [
-                { label: "คนใหม่ที่ไม่มีอีเมล จะกด \"สร้างรหัสผ่านครั้งแรก\" ไม่ได้ (เติมอีเมลในไฟล์ หรือที่หน้าจัดการผู้ใช้)", rows: n.no_email.map(who) },
                 { label: "บัญชีถูกปิดใช้งานอยู่ (อัปเดตข้อมูลให้ แต่ไม่เปิดบัญชีให้เอง)", rows: n.inactive.map(who) },
                 { label: "ไฟล์ระบุให้คุณเป็น admin แต่ลดสิทธิ์ตัวเองไม่ได้ (คงเป็น superadmin)", rows: n.self_demote.map(who) },
             ].filter((x) => x.rows.length);

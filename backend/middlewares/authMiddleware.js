@@ -42,32 +42,8 @@ const requireRole = (...allowedRoles) => {
   };
 };
 
-// ── blockIfMustChangePassword ───────────────────────────
-// ถ้าผู้ใช้ยังไม่ได้เปลี่ยนรหัสชั่วคราว → บล็อกทุก endpoint ยกเว้น change-password + logout
-const blockIfMustChangePassword = (req, res, next) => {
-  if (!req.session?.user) {
-    return next(); // ยังไม่ login → ปล่อยไปให้ requireAuth จัดการ
-  }
-
-  if (req.session.user.must_change_password) {
-    // อนุญาตเฉพาะ change-password กับ logout
-    const allowed = ["/auth/change-password", "/auth/logout", "/auth/check"];
-    const path = req.path;
-    if (allowed.some((p) => path.endsWith(p))) {
-      return next();
-    }
-    return res.status(403).json({
-      message: "กรุณาเปลี่ยนรหัสผ่านก่อนใช้งานระบบ",
-      must_change_password: true,
-    });
-  }
-
-  return next();
-};
-
 module.exports = {
   requireAuth,
   isYearExpired,
   requireRole,
-  blockIfMustChangePassword,
 };

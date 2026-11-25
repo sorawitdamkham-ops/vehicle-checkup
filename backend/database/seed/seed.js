@@ -81,8 +81,8 @@ async function seedDemo(conn) {
         if (exists) continue;
         await conn.query(
             `INSERT INTO chk_users
-         (usercode, password_hash, name, \`position\`, tel, email, orgid, role, is_active, must_change_password)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`,
+         (usercode, password_hash, name, \`position\`, tel, email, orgid, role, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             [u.usercode, hash, u.name, u.position, u.tel, u.email, u.orgid, u.role]
         );
         newUsers++;

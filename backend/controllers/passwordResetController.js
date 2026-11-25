@@ -54,7 +54,7 @@ exports.forgotPassword = async (req, res) => {
       // ไม่มีบัญชี / ปิดใช้งาน / ไม่มีอีเมล -> ตอบเหมือนกรณีสำเร็จ
       // แต่จดไว้ใน log ให้ผู้ดูแลตามได้
       if (user && !user.email) {
-        console.warn(`[reset] ${usercode} ไม่มีอีเมลในระบบ ต้องให้ผู้ดูแลรีเซ็ตให้`);
+        console.warn(`[reset] ${usercode} ไม่มีอีเมลในระบบ ต้องให้ผู้ดูแลเพิ่มอีเมลที่หน้าจัดการผู้ใช้`);
       }
       return res.json({ message: GENERIC_SENT });
     }
@@ -194,7 +194,6 @@ exports.resetPassword = async (req, res) => {
     await ChkUser.unscoped().update(
       {
         password_hash: await bcrypt.hash(new_password, 10),
-        must_change_password: 0,
         password_changed_at: new Date(),
         // ตั้งรหัสใหม่ได้แล้วก็ปลดล็อกบัญชีให้เลย
         // คนที่ลืมรหัสมักกรอกผิดจนโดนล็อกก่อนจะมากดปุ่มนี้

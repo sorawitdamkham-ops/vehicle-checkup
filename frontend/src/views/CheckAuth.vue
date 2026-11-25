@@ -9,15 +9,7 @@ export default {
   async mounted() {
     try {
       const response = await api.get("/auth/check");
-      const user = response.data;
-
-      store.commit("setUser", user);
-
-      // ถ้าต้องเปลี่ยนรหัส → ไปหน้า login (ซึ่งจะแสดงฟอร์มเปลี่ยนรหัส)
-      if (user.must_change_password) {
-        this.$router.replace("/login");
-        return;
-      }
+      store.commit("setUser", response.data);
 
       // เหลือ 2 role ซึ่งใช้หน้าหลักเดียวกัน
       this.$router.replace("/admin");

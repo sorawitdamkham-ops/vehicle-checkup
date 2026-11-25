@@ -16,7 +16,6 @@ const ChkUser = sequelize.define(
     // ผู้ใช้งานจริงยกเลิก role "user" แล้ว เหลือ superadmin กับ admin
     role: { type: DataTypes.ENUM("superadmin", "admin"), allowNull: false, defaultValue: "admin" },
     is_active: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 1 },
-    must_change_password: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 1 },
     failed_login_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     locked_until: { type: DataTypes.DATE, allowNull: true },
     last_login_at: { type: DataTypes.DATE, allowNull: true },

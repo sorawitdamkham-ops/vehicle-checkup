@@ -46,12 +46,6 @@
   border-color: var(--navy) transparent;
 }
 
-/* ข้อความรองใต้เนื้อหา */
-.swal2-container .swal-note {
-  color: #555;
-  font-size: 0.9rem;
-}
-
 /* ---------- มือถือ/แท็บเล็ต (ต่ำกว่า 1024px): กล่องเล็ก หัวข้อ 16px เนื้อหา 13px เท่าหน้าอื่น ---------- */
 @media (max-width: 1023px) {
   .swal2-container .swal2-popup {
@@ -99,9 +93,5 @@
     margin: 0;
     padding: 0.4rem 0.5rem;
     font-size: 13px;
-  }
-
-  .swal2-container .swal-note {
-    font-size: 12px;
   }
 }

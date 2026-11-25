@@ -6,7 +6,6 @@ const { checkAccess, currentAccessYear } = require("../services/accessYear");
 // ── ค่าคงที่ ────────────────────────────────────────────
 const MAX_FAILED = 5;                 // ล็อกบัญชีหลังผิดกี่ครั้ง
 const LOCK_MINUTES = 15;              // ล็อกนานกี่นาที
-const MIN_PASSWORD_LEN = 8;           // ความยาวรหัสผ่านขั้นต่ำ
 
 // ── POST /auth/login ─────────────────────────────────────
 exports.login = async (req, res) => {
@@ -96,7 +95,6 @@ exports.login = async (req, res) => {
       // chk_organize มีคอลัมน์ชื่อ name (เดิมอ่าน orgname ซึ่งไม่มี จึงได้ "" ตลอด)
       orgname: user.organization?.name || "",
       role: user.role,
-      must_change_password: !!user.must_change_password,
       // ปีที่ใช้ตัดสินสิทธิ์ตอนล็อกอิน (ไว้แสดง/ตรวจสอบ)
       access_year: access.year,
       // ปีตามปฏิทิน/ปีงบ ณ ตอนล็อกอิน middleware ใช้เทียบว่าข้ามปีไปแล้วหรือยัง
@@ -154,60 +152,4 @@ exports.logout = (req, res) => {
     res.clearCookie(process.env.SESSION_NAME || "connect.sid");
     return res.json({ message: "ออกจากระบบสำเร็จ" });
   });
-};
-
-// ── POST /auth/change-password ───────────────────────────
-exports.changePassword = async (req, res) => {
-  try {
-    if (!req.session.user) {
-      return res.status(401).json({ message: "ยังไม่ได้เข้าสู่ระบบ" });
-    }
-
-    const { current_password, new_password, confirm_password } = req.body;
-
-    if (!current_password || !new_password || !confirm_password) {
-      return res.status(400).json({ message: "กรุณากรอกข้อมูลให้ครบ" });
-    }
-
-    if (new_password !== confirm_password) {
-      return res.status(400).json({ message: "รหัสผ่านใหม่ไม่ตรงกัน" });
-    }
-
-    if (new_password.length < MIN_PASSWORD_LEN) {
-      return res.status(400).json({ message: `รหัสผ่านต้องมีอย่างน้อย ${MIN_PASSWORD_LEN} ตัวอักษร` });
-    }
-
-    // ตรวจว่ารหัสเดิมถูกต้อง
-    const user = await ChkUser.scope("withPassword").findByPk(req.session.user.user_id);
-
-    if (!user) {
-      return res.status(404).json({ message: "ไม่พบผู้ใช้งาน" });
-    }
-
-    const valid = await bcrypt.compare(current_password, user.password_hash);
-    if (!valid) {
-      return res.status(401).json({ message: "รหัสผ่านเดิมไม่ถูกต้อง" });
-    }
-
-    // ห้ามตั้งรหัสเดิมซ้ำ
-    const sameAsOld = await bcrypt.compare(new_password, user.password_hash);
-    if (sameAsOld) {
-      return res.status(400).json({ message: "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม" });
-    }
-
-    // อัปเดตรหัสผ่าน
-    const hash = await bcrypt.hash(new_password, 10);
-    await ChkUser.unscoped().update(
-      { password_hash: hash, must_change_password: 0, password_changed_at: new Date() },
-      { where: { user_id: user.user_id } },
-    );
-
-    // อัปเดต session
-    req.session.user.must_change_password = false;
-
-    return res.json({ message: "เปลี่ยนรหัสผ่านสำเร็จ" });
-  } catch (error) {
-    console.error("Change password error:", error);
-    return res.status(500).json({ message: "เกิดข้อผิดพลาดภายในระบบ" });
-  }
 };

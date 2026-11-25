@@ -14,6 +14,5 @@ router.post("/auth/reset-password", passwordResetController.resetPassword);
 // ต้อง login แล้ว (ตรวจ session ภายในฟังก์ชันเอง)
 router.get("/auth/check", authController.checkAuth);
 router.post("/auth/logout", authController.logout);
-router.post("/auth/change-password", authController.changePassword);
 
 module.exports = router;

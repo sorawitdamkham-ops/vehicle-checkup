@@ -15,12 +15,6 @@ export default {
       loginInfo: "",
       loginLoading: false,
 
-      // ── เปลี่ยนรหัส ──
-      mustChangePassword: false,
-      cpForm: { current: "", newPw: "", confirm: "" },
-      cpError: "",
-      cpLoading: false,
-
       // ── ลืมรหัสผ่าน ──
       // step: "" = ไม่ได้อยู่ในขั้นตอนนี้ | ask = ขอ OTP | verify = กรอก OTP | reset = ตั้งรหัสใหม่
       fpStep: "",
@@ -43,13 +37,8 @@ export default {
   },
 
   mounted() {
-    // ถ้า login อยู่แล้ว + ต้องเปลี่ยนรหัส → แสดงฟอร์มเปลี่ยนรหัส
     const user = store.state.user;
-    if (user && user.must_change_password) {
-      this.mustChangePassword = true;
-      return;
-    }
-    // ถ้า login อยู่แล้ว + ไม่ต้องเปลี่ยนรหัส → ไปหน้าหลัก
+    // ถ้า login อยู่แล้ว → ไปหน้าหลัก
     if (user) {
       this.goHome();
     }
@@ -70,15 +59,8 @@ export default {
           password: this.form.password,
         });
 
-        const user = res.data;
-        store.commit("setUser", user);
-
-        // must_change_password ได้มาจาก response ที่ backend ส่งกลับมาให้
-        if (user.must_change_password) {
-          this.mustChangePassword = true;
-        } else {
-          this.goHome();
-        }
+        store.commit("setUser", res.data);
+        this.goHome();
       } catch (err) {
         this.loginError = err.response?.data?.message || "เกิดข้อผิดพลาด กรุณาลองอีกครั้ง";
       } finally {
@@ -212,39 +194,6 @@ export default {
         this.fpLoading = false;
       }
     },
-
-    async handleChangePassword() {
-      this.cpError = "";
-
-      if (this.cpForm.newPw !== this.cpForm.confirm) {
-        this.cpError = "รหัสผ่านใหม่ไม่ตรงกัน";
-        return;
-      }
-      if (this.cpForm.newPw.length < 8) {
-        this.cpError = "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร";
-        return;
-      }
-
-      this.cpLoading = true;
-      try {
-        await api.post("/auth/change-password", {
-          current_password: this.cpForm.current,
-          new_password: this.cpForm.newPw,
-          confirm_password: this.cpForm.confirm,
-        });
-
-        // อัปเดต store
-        const user = { ...store.state.user, must_change_password: false };
-        store.commit("setUser", user);
-        this.mustChangePassword = false;
-
-        this.goHome();
-      } catch (err) {
-        this.cpError = err.response?.data?.message || "เกิดข้อผิดพลาด กรุณาลองอีกครั้ง";
-      } finally {
-        this.cpLoading = false;
-      }
-    },
   },
 };
 </script>
@@ -341,43 +290,6 @@ export default {
         </button>
 
         <button type="button" class="btn-link" @click="closeForgot">ยกเลิก</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- ── หน้าเปลี่ยนรหัสผ่าน ─────────────────────────── -->
-  <div v-else-if="mustChangePassword" class="login-wrapper">
-    <div class="login-card">
-      <!-- ชื่อระบบบนสุดของฟอร์ม แสดงเฉพาะจอเล็ก (จอใหญ่มีชื่ออยู่ในรูปพื้นหลังแล้ว)
-           อยู่ในกล่อง แท็บเล็ตที่มีกรอบจึงเห็นชื่ออยู่ในกรอบด้วย -->
-      <div class="login-brand" aria-hidden="true">
-        <p class="login-brand-name">ระบบตรวจสภาพยานพาหนะ กฟผ.</p>
-      </div>
-      <div class="login-header">
-        <h1>เปลี่ยนรหัสผ่าน</h1>
-        <p class="login-subtitle">กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งานระบบ</p>
-      </div>
-
-      <form @submit.prevent="handleChangePassword" class="login-form">
-        <div class="form-group">
-          <label for="currentPw">รหัสผ่านปัจจุบัน</label>
-          <input id="currentPw" v-model="cpForm.current" type="password" required autocomplete="current-password" />
-        </div>
-        <div class="form-group">
-          <label for="newPw">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</label>
-          <input id="newPw" v-model="cpForm.newPw" type="password" required minlength="8" autocomplete="new-password" />
-        </div>
-        <div class="form-group">
-          <label for="confirmPw">ยืนยันรหัสผ่านใหม่</label>
-          <input id="confirmPw" v-model="cpForm.confirm" type="password" required minlength="8"
-            autocomplete="new-password" />
-        </div>
-
-        <p v-if="cpError" class="error-msg">{{ cpError }}</p>
-
-        <button type="submit" class="btn-login" :disabled="cpLoading">
-          {{ cpLoading ? "กำลังบันทึก..." : "บันทึกรหัสผ่านใหม่" }}
-        </button>
       </form>
     </div>
   </div>

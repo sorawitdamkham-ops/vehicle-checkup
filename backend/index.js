@@ -23,7 +23,7 @@ const importRoutes = require("./routes/importRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const criteriaRoutes = require("./routes/criteriaRoutes");
 
-const { requireAuth, blockIfMustChangePassword } = require("./middlewares/authMiddleware");
+const { requireAuth } = require("./middlewares/authMiddleware");
 
 const app = express();
 
@@ -62,9 +62,8 @@ app.use(
 // ── Routes ที่ไม่ต้อง login (auth) ──────────────────────
 app.use(BASE, authRoutes);
 
-// ── Middleware: ต้อง login + ถ้ายังไม่เปลี่ยนรหัสจะบล็อก ──
+// ── Middleware: ต้อง login ───────────────────────────────
 app.use(BASE, requireAuth);
-app.use(BASE, blockIfMustChangePassword);
 
 // ── Routes ที่ต้อง login แล้ว ────────────────────────────
 app.use(BASE, vehicleCheckupRoutes);

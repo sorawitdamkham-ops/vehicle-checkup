@@ -1,27 +1,12 @@
 // กฎและตัวช่วยเรื่องข้อมูลผู้ใช้
 // แยกจาก controller เพื่อให้หน้า CRUD (5.4) กับตัวนำเข้ารายชื่อ (5.6) ใช้กฎชุดเดียวกัน
 
-const crypto = require("crypto");
-
 const ROLES = ["superadmin", "admin"];
-const MIN_PASSWORD_LEN = 8;
 
 const clean = (v) => String(v === undefined || v === null ? "" : v).trim();
 
-// รหัสผ่านชั่วคราว: อ่านออกง่าย ไม่มีตัวที่สับสน (0 O o 1 l I)
-// ผู้ใช้ถูกบังคับเปลี่ยนตอนล็อกอินครั้งแรกอยู่แล้ว
-const SAFE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-
-function generateTempPassword(length = 10) {
-  const bytes = crypto.randomBytes(length);
-  let out = "";
-  for (let i = 0; i < length; i += 1) out += SAFE_CHARS[bytes[i] % SAFE_CHARS.length];
-  return out;
-}
-
 function isValidEmail(email) {
   const value = clean(email);
-  if (!value) return true; // ไม่บังคับกรอก
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 255;
 }
 
@@ -36,7 +21,9 @@ function validateUser(input, { isNew = true } = {}) {
   if (!clean(input.name)) errors.push("กรุณากรอกชื่อ-สกุล");
   if (clean(input.name).length > 255) errors.push("ชื่อ-สกุลยาวเกินไป");
 
-  if (!isValidEmail(input.email)) errors.push("รูปแบบอีเมลไม่ถูกต้อง");
+  // บังคับกรอก เพราะการตั้งรหัสผ่าน (ครั้งแรกและตอนลืม) ทำผ่าน OTP ทางอีเมลทางเดียว
+  if (!clean(input.email)) errors.push("กรุณากรอกอีเมล (ใช้รับ OTP สำหรับตั้งรหัสผ่าน)");
+  else if (!isValidEmail(input.email)) errors.push("รูปแบบอีเมลไม่ถูกต้อง");
   if (clean(input.tel).length > 20) errors.push("เบอร์โทรยาวเกิน 20 ตัวอักษร");
   if (clean(input.position).length > 255) errors.push("ตำแหน่งยาวเกินไป");
 
@@ -80,8 +67,6 @@ function validateAccessYear(year) {
 
 module.exports = {
   ROLES,
-  MIN_PASSWORD_LEN,
-  generateTempPassword,
   isValidEmail,
   validateUser,
   toUserRow,

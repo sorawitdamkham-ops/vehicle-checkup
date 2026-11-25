@@ -24,7 +24,7 @@
 const ExcelJS = require("exceljs");
 const sequelize = require("../config/database");
 const { ChkUser, ChkOrganize, ChkOrgUnit, ChkUserYear } = require("../models");
-const { validateUser, isValidEmail } = require("./userRules");
+const { validateUser } = require("./userRules");
 
 const HEADER_ROW = 1;
 
@@ -154,7 +154,6 @@ function buildPlan(rows, idx, existing, { actingUserId, year, yearUserIds }) {
     unknownOrg: [], // สังกัดหาไม่เจอ/ไม่ตรงกัน -> ข้ามแถว
     unknownRole: [], // สิทธิ์ไม่ใช่ admin/superadmin -> ข้ามแถว
     duplicateInFile: [], // รหัสซ้ำในไฟล์ -> ใช้แถวแรก
-    noEmail: [], // คนใหม่ไม่มีอีเมล -> ตั้งรหัสผ่านเองไม่ได้ (ยังนำเข้า)
     inactive: [], // บัญชีถูกปิดอยู่ -> ไม่เปิดให้เอง (ยังอัปเดตข้อมูล)
     selfDemote: [], // คนที่กดนำเข้าลดสิทธิ์ตัวเองไม่ได้ -> คงสิทธิ์เดิม
   };
@@ -196,7 +195,6 @@ function buildPlan(rows, idx, existing, { actingUserId, year, yearUserIds }) {
       role,
     };
     const errors = validateUser(data);
-    if (!isValidEmail(data.email)) errors.push("รูปแบบอีเมลไม่ถูกต้อง");
     if (errors.length) {
       notes.invalid.push({ ...brief, errors: [...new Set(errors)] });
       return;
@@ -204,7 +202,6 @@ function buildPlan(rows, idx, existing, { actingUserId, year, yearUserIds }) {
 
     const current = byCode.get(usercode);
     if (!current) {
-      if (!data.email) notes.noEmail.push(brief);
       inserts.push({ data });
       return;
     }
@@ -303,7 +300,7 @@ async function writePlan(plan, actingUserId) {
       // ไม่มีรหัสผ่าน: "!" ไม่ใช่ bcrypt hash จึงล็อกอินด้วยรหัสใด ๆ ไม่ได้
       // ผู้ใช้ตั้งรหัสเองผ่าน "สร้างรหัสผ่านครั้งแรก" (OTP ทางอีเมล)
       const user = await ChkUser.create(
-        { ...i.data, password_hash: "!", is_active: 1, must_change_password: 1 },
+        { ...i.data, password_hash: "!", is_active: 1 },
         { transaction: t },
       );
       stats.inserted += 1;

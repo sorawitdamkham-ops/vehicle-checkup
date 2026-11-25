@@ -2,7 +2,7 @@
 <!--ตารางด้านบนมีปุ่ม ดู/แก้ไข ทุกแถว รายละเอียดอยู่ด้านล่าง-->
 <!--ทุกช่องอ่านอย่างเดียวก่อน ต้องกดปุ่มแก้ไขจึงจะพิมพ์ได้-->
 <script>
-import Swal, { SWAL_DANGER, escapeHtml } from "@/utils/swal";
+import Swal, { SWAL_DANGER } from "@/utils/swal";
 import api from "@/services/api";
 import OrgSelect from "@/components/OrgSelect.vue";
 
@@ -188,7 +188,7 @@ export default {
             }
         },
 
-        // หลังออกรหัส/ปลดล็อก/ให้หรือถอนสิทธิ์รายปี โหลดใหม่เฉพาะส่วนบัญชีและสิทธิ์
+        // หลังปลดล็อก/ให้หรือถอนสิทธิ์รายปี โหลดใหม่เฉพาะส่วนบัญชีและสิทธิ์
         // ไม่เรียก select() เพราะจะเด้งออกจากโหมดแก้ไข และทับข้อมูลที่พิมพ์ค้างไว้
         async refreshAccess() {
             try {
@@ -322,9 +322,15 @@ export default {
             try {
                 if (this.mode === "create") {
                     const res = await api.post("/users/manage", this.draft);
-                    await this.showTempPassword(res.data.temp_password, res.data.user.usercode);
                     await this.loadList();
                     await this.select(res.data.user);
+                    // ผู้ใช้ใหม่ยังไม่มีรหัสผ่าน บอกผู้ดูแลว่าต้องแจ้งเจ้าตัวให้ทำอะไรต่อ
+                    await Swal.fire({
+                        icon: "success",
+                        title: "เพิ่มผู้ใช้งานเรียบร้อย",
+                        text: `แจ้งเจ้าตัวให้กด "สร้างรหัสผ่านใหม่" ที่หน้าเข้าสู่ระบบ ระบบจะส่ง OTP ไปที่ ${res.data.user.email}`,
+                        confirmButtonText: "ตกลง",
+                    });
                 } else {
                     await api.put(`/users/manage/${this.draft.user_id}`, this.draft);
                     await this.loadList();
@@ -339,44 +345,6 @@ export default {
                 });
             } finally {
                 this.saving = false;
-            }
-        },
-
-        async showTempPassword(password, usercode) {
-            await Swal.fire({
-                title: "รหัสผ่านชั่วคราว",
-                html:
-                    `<p>รหัสพนักงาน <b>${escapeHtml(usercode)}</b></p>` +
-                    `<p style="font-size:1.5rem;font-weight:bold;letter-spacing:2px;margin:12px 0">${escapeHtml(password)}</p>` +
-                    "<p class='swal-note'>คัดลอกไปแจ้งเจ้าตัว · ระบบจะบังคับเปลี่ยนรหัสตอนล็อกอินครั้งแรก<br>" +
-                    "ปิดหน้าต่างนี้แล้วจะดูรหัสนี้ไม่ได้อีก</p>",
-                icon: "success",
-                confirmButtonText: "คัดลอกแล้ว",
-            });
-        },
-
-        async resetPassword() {
-            const confirm = await Swal.fire({
-                title: "ออกรหัสผ่านชั่วคราวใหม่?",
-                text: `${this.draft.usercode} ${this.draft.name} จะใช้รหัสเดิมไม่ได้อีก`,
-                icon: "warning",
-                showCancelButton: true,
-                confirmButtonText: "ออกรหัสใหม่",
-                cancelButtonText: "ยกเลิก",
-            });
-            if (!confirm.isConfirmed) return;
-
-            try {
-                const res = await api.post(`/users/manage/${this.draft.user_id}/reset-password`);
-                await this.showTempPassword(res.data.temp_password, this.draft.usercode);
-                await this.refreshAccess();
-            } catch (e) {
-                await Swal.fire({
-                    title: "รีเซ็ตรหัสผ่านไม่สำเร็จ",
-                    text: e.response?.data?.message || "เกิดข้อผิดพลาด",
-                    icon: "error",
-                    confirmButtonText: "ตกลง",
-                });
             }
         },
 
@@ -709,10 +677,10 @@ export default {
                     </label>
 
                     <label class="block order-5 md:order-none col-span-2 md:col-span-1">
-                        <span class="text-xs lg:text-sm text-slate-600">อีเมล</span>
+                        <span class="text-xs lg:text-sm text-slate-600">อีเมล <span v-if="!readonly" class="text-red-600">*</span></span>
                         <input v-model="draft.email" :readonly="readonly" maxlength="255"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
-                        <span v-if="!readonly" class="text-xs text-slate-500">ใช้ส่ง OTP ตั้งรหัสผ่าน (ข้อ 6)</span>
+                        <span v-if="!readonly" class="text-xs text-slate-500">ต้องกรอก ใช้รับ OTP สำหรับตั้งรหัสผ่าน</span>
                     </label>
 
                     <label class="block order-2 md:order-none">
@@ -784,17 +752,16 @@ export default {
 
                 <!-- บัญชีและสิทธิ์รายปี -->
                 <template v-if="mode !== 'create'">
-                    <h3 class="font-medium text-navy mt-4 md:mt-5 pt-3 md:pt-0 border-t md:border-t-0 border-line mb-2">บัญชีผู้ใช้</h3>
-                    <div class="flex flex-col md:flex-row md:flex-wrap gap-2">
-                        <button type="button" @click="resetPassword"
-                            class="bg-white border-2 border-orange-500 text-orange-700 hover:bg-orange-50 font-semibold rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
-                            ออกรหัสผ่านชั่วคราวใหม่
-                        </button>
-                        <button v-if="locked" type="button" @click="unlock"
-                            class="bg-red-600 hover:bg-red-700 text-white rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
-                            ปลดล็อกบัญชี
-                        </button>
-                    </div>
+                    <!-- มีเฉพาะตอนบัญชีถูกล็อกจากการใส่รหัสผิด รหัสผ่านเจ้าตัวตั้งเองผ่าน OTP -->
+                    <template v-if="locked">
+                        <h3 class="font-medium text-navy mt-4 md:mt-5 pt-3 md:pt-0 border-t md:border-t-0 border-line mb-2">บัญชีผู้ใช้</h3>
+                        <div class="flex flex-col md:flex-row md:flex-wrap gap-2">
+                            <button type="button" @click="unlock"
+                                class="bg-red-600 hover:bg-red-700 text-white rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
+                                ปลดล็อกบัญชี
+                            </button>
+                        </div>
+                    </template>
 
                     <h3 class="font-medium text-navy mt-4 md:mt-5 pt-3 md:pt-0 border-t md:border-t-0 border-line mb-2">
                         สิทธิ์ใช้งานรายปี

@@ -14,7 +14,6 @@ router.get("/users/manage/:user_id", onlySuperadmin, userManageController.getOne
 router.post("/users/manage", onlySuperadmin, userManageController.create);
 router.put("/users/manage/:user_id", onlySuperadmin, userManageController.update);
 
-router.post("/users/manage/:user_id/reset-password", onlySuperadmin, userManageController.resetPassword);
 router.post("/users/manage/:user_id/unlock", onlySuperadmin, userManageController.unlock);
 
 router.post("/users/manage/:user_id/years", onlySuperadmin, userManageController.addYear);

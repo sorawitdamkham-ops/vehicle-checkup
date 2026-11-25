@@ -253,14 +253,9 @@ router.beforeEach((to, from, next) => {
   const requiresAuth = to.matched.some((r) => r.meta.requiresAuth);
   const user = store.state.user;
 
-  // ── ถ้าต้องเปลี่ยนรหัสก่อน → บังคับไปหน้า login (แสดงฟอร์มเปลี่ยนรหัส)
-  if (user && user.must_change_password && to.path !== "/login") {
-    return next("/login");
-  }
-
   // ── หน้า login: ถ้า login แล้ว → เด้งไปหน้าหลัก
   if (to.path === "/login") {
-    if (user && !user.must_change_password) {
+    if (user) {
       const target = homePathFor(user.role);
       return to.path !== target ? next(target) : next();
     }
