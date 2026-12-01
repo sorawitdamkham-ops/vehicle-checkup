@@ -71,12 +71,17 @@ export default {
     pathText() {
       return this.org ? this.org.path.map((p) => p.abbr || p.name).join(" ") : "";
     },
+    // ชื่อกลุ่มสถานะ (5 กลุ่มบนการ์ดและกราฟ) ตามเลขกลุ่ม
     statusNames() {
       const map = {};
       (this.data?.statuses || []).forEach((s) => {
         map[s.id] = s.name;
       });
       return map;
+    },
+    // ชื่อสถานะจริงของรถแต่ละคัน (ตาราง/การ์ดรถ/หน้าต่างรายละเอียด) ยังบอกละเอียดครบ 7 สถานะ
+    realStatusNames() {
+      return this.data?.status_names || {};
     },
     barRows() {
       if (!this.data) return [];
@@ -99,7 +104,8 @@ export default {
       const q = this.search.trim().toLowerCase();
       return this.data.vehicles
         .filter((v) => {
-          if (this.activeStatus !== null && v.statusid !== this.activeStatus) return false;
+          // กดการ์ดกลุ่ม = เห็นรถทุกสถานะในกลุ่มนั้น
+          if (this.activeStatus !== null && v.status_group !== this.activeStatus) return false;
           if (this.activeResult === "pass" && v.is_unfit !== false) return false;
           if (this.activeResult === "fail" && v.is_unfit !== true) return false;
           if (!q) return true;
@@ -327,9 +333,9 @@ export default {
                     <span class="text-xs font-normal text-slate-500">{{ v.plate_province }}</span>
                   </p>
                   <span class="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs text-navy whitespace-nowrap"
-                    :style="{ backgroundColor: statusColor(v.statusid) + '1f', borderColor: statusColor(v.statusid) + '66' }">
-                    <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: statusColor(v.statusid) }"></span>
-                    {{ statusNames[v.statusid] }}
+                    :style="{ backgroundColor: statusColor(v.status_group) + '1f', borderColor: statusColor(v.status_group) + '66' }">
+                    <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: statusColor(v.status_group) }"></span>
+                    {{ realStatusNames[v.statusid] }}
                   </span>
                 </div>
 
@@ -387,7 +393,7 @@ export default {
                   </td>
                   <td class="py-2 px-2 whitespace-nowrap">
                     <span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle"
-                      :style="{ backgroundColor: statusColor(v.statusid) }"></span>{{ statusNames[v.statusid] }}
+                      :style="{ backgroundColor: statusColor(v.status_group) }"></span>{{ realStatusNames[v.statusid] }}
                   </td>
                   <td class="py-2 px-2 whitespace-nowrap"
                     :class="v.vehicle_status === 1 ? 'text-slate-700' : 'text-slate-500'">
@@ -411,6 +417,6 @@ export default {
     </div>
 
     <VehicleDetailModal v-if="detail" :vehicle="detail" :org="org" :year="selectedYear"
-      :status-name="statusNames[detail.statusid] || '-'" @close="detail = null" />
+      :status-name="realStatusNames[detail.statusid] || '-'" @close="detail = null" />
   </div>
 </template>

@@ -146,7 +146,7 @@ export default {
         <!-- แถบสรุป: สิ่งที่คนเปิดหน้าต่างนี้อยากรู้ก่อน -->
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-mist border border-line px-3 py-2 lg:px-4 lg:py-3 text-left">
           <p class="flex items-center gap-2 font-medium text-navy">
-            <span class="w-3 h-3 rounded-full shrink-0" :style="{ backgroundColor: statusColor(v.statusid) }"></span>
+            <span class="w-3 h-3 rounded-full shrink-0" :style="{ backgroundColor: statusColor(v.status_group ?? v.statusid) }"></span>
             {{ statusName }}
           </p>
           <p v-if="!scoreHint" class="font-semibold"

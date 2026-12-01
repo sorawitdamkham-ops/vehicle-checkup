@@ -9,9 +9,16 @@
 //   รถจำหน่าย/ระงับชั่วคราวที่ไม่มีแผนในปีนั้น ไม่นับ
 //   ไม่อย่างนั้นรถที่ขายไปแล้วจะไปค้างในกลุ่ม "ยังไม่มีแผน" ทุกปี
 //
-// สถานะ 8 กลุ่ม
-//   0 = ยังไม่มีแผน (ไม่มีแถวใน chk_checkupplan ของปีนั้น)
-//   1-7 = สถานะแผนตามตาราง chk_status
+// สถานะบนแดชบอร์ด: รวมเป็น 5 กลุ่ม ตามว่า "งานค้างอยู่ที่ใคร" (ตกลงกับผู้ใช้ 2026-12-01)
+//   เดิมแสดงครบ 8 สถานะ สีปนกันจนช่องเล็ก ๆ มองไม่เห็นในกราฟ
+//   0 ยังไม่มีแผน         = 0 (ไม่มีแถวใน chk_checkupplan ของปีนั้น)
+//   1 รอตรวจ             = 1
+//   2 กำลังตรวจ           = 2 กำลังตรวจ + 7 ส่งกลับแก้ไข (งานอยู่ในมือผู้ตรวจ)
+//   4 รอลงนามและอนุมัติ    = 3 บันทึกผล + 4 ลงนามแล้ว รออนุมัติ + 5 อนุมัติแล้ว 1 คน
+//   6 เสร็จสิ้น            = 6
+//   เลขกลุ่มใช้เลขสถานะตัวแทน หน้าเว็บจึงใช้สีชุดเดิม (statusPalette) ได้ทันที
+//   รวมเฉพาะแดชบอร์ด หน้าอื่น (บันทึกข้อมูล ลงนาม) ยังแสดงครบ 7 สถานะ
+//   ตารางรถใน 9.2 ยังบอกสถานะจริงของแต่ละคัน (statusid / status_names)
 //
 // ผลตรวจ (คะแนน / ผ่าน / ไม่ผ่าน)
 //   ใช้เฉพาะงานที่เสร็จสิ้น (สถานะ 6) และใช้ค่าที่บันทึกตอนปิดงาน (summary_score, is_unfit)
@@ -87,11 +94,38 @@ function ageOf(firstUseDate, today) {
   return { years: Math.floor(months / 12), months: months % 12 };
 }
 
+// ---------- กลุ่มสถานะ ----------
+
+const STATUS_GROUPS = [
+  { id: 0, name: NO_PLAN_LABEL, includes: [NO_PLAN] },
+  { id: 1, name: "รอตรวจ", includes: [1] },
+  { id: 2, name: "กำลังตรวจ", includes: [2, 7] },
+  { id: 4, name: "รอลงนามและอนุมัติ", includes: [3, 4, 5] },
+  { id: 6, name: "เสร็จสิ้น", includes: [STATUS_DONE] },
+];
+
+const GROUP_OF = new Map();
+STATUS_GROUPS.forEach((g) => g.includes.forEach((s) => GROUP_OF.set(s, g.id)));
+
+// สถานะที่ไม่รู้จัก (เพิ่มในตาราง chk_status ภายหลัง) ไปอยู่กลุ่มกำลังตรวจ ตัวเลขรวมจะไม่หาย
+const groupOf = (statusid) => (GROUP_OF.has(statusid) ? GROUP_OF.get(statusid) : 2);
+
 // ---------- ข้อมูลดิบ ----------
 
+// คืน { statuses: 5 กลุ่ม (พร้อมชื่อสถานะจริงที่รวมอยู่), names: ชื่อสถานะจริงทั้ง 8 ตามเลข }
 async function loadStatuses() {
   const [rows] = await sequelize.query("SELECT id, status FROM chk_status ORDER BY id");
-  return [{ id: NO_PLAN, name: NO_PLAN_LABEL }, ...rows.map((r) => ({ id: r.id, name: r.status }))];
+  const names = { [NO_PLAN]: NO_PLAN_LABEL };
+  rows.forEach((r) => {
+    names[r.id] = r.status;
+  });
+  const statuses = STATUS_GROUPS.map((g) => ({
+    id: g.id,
+    name: g.name,
+    includes: g.includes,
+    include_names: g.includes.map((s) => names[s] || String(s)),
+  }));
+  return { statuses, names };
 }
 
 /**
@@ -117,6 +151,7 @@ async function loadVehicles(year, orgid = null) {
     return {
       ...r,
       statusid,
+      status_group: groupOf(statusid),
       done,
       // ผลตรวจใช้เฉพาะงานที่ปิดแล้ว
       score: done && r.summary_score !== null ? Number(r.summary_score) : null,
@@ -147,7 +182,7 @@ function emptyTally(statuses) {
 
 function addTo(tally, v) {
   tally.total += 1;
-  tally.counts[v.statusid] = (tally.counts[v.statusid] || 0) + 1;
+  tally.counts[v.status_group] = (tally.counts[v.status_group] || 0) + 1;
   if (!v.done) return;
   tally.done += 1;
   if (v.is_unfit === false) tally.pass += 1;
@@ -180,7 +215,7 @@ const orgLabel = (org, code) => ({
 // ---------- 9.1 ทั้ง กฟผ. ----------
 
 async function overview(year) {
-  const statuses = await loadStatuses();
+  const { statuses } = await loadStatuses();
   const vehicles = await loadVehicles(year);
 
   const all = emptyTally(statuses);
@@ -247,7 +282,7 @@ async function orgDashboard(year, orgid) {
   const self = info.get(orgid);
   if (!self) return null;
 
-  const statuses = await loadStatuses();
+  const { statuses, names } = await loadStatuses();
   const vehicles = await loadVehicles(year, orgid);
 
   const unitIds = [...new Set(vehicles.map((v) => v.unit_id).filter(Boolean))];
@@ -283,6 +318,7 @@ async function orgDashboard(year, orgid) {
       age: ageOf(v.first_use_date, today),
       unit: unit ? { unit_id: unit.unit_id, abbr: unit.abbr, name: unit.name, unit_type: unit.unit_type } : null,
       statusid: v.statusid,
+      status_group: v.status_group,
       vehicle_status: v.vehicle_status,
       vehicle_status_label: VEHICLE_STATUS_LABEL[v.vehicle_status] || "-",
       plan_id: v.plan_id,
@@ -323,6 +359,7 @@ async function orgDashboard(year, orgid) {
       path: ancestors.filter((c) => info.has(c)).map((c) => ({ costctr: c, ...orgLabel(info.get(c), c) })),
     },
     statuses,
+    status_names: names, // ชื่อสถานะจริงของรถแต่ละคันในตาราง
     ...summaryOf(all),
     units: unitRows,
     vehicles: vehicleRows,

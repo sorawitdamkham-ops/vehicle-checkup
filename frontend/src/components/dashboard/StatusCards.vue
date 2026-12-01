@@ -16,7 +16,20 @@ export default {
     otherFilter: { type: Boolean, default: false },
   },
   emits: ["select"],
+  computed: {
+    // กลุ่มที่รวมหลายสถานะ บอกไว้ใต้การ์ดว่ารวมอะไรบ้าง (หลังบ้านรวม 7 สถานะเหลือ 5 กลุ่ม)
+    mergedNotes() {
+      return this.statuses
+        .filter((s) => Array.isArray(s.include_names) && s.include_names.length > 1)
+        .map((s) => `${s.name} = ${s.include_names.join(" + ")}`);
+    },
+  },
   methods: {
+    groupTitle(s) {
+      return Array.isArray(s.include_names) && s.include_names.length > 1
+        ? `รวม ${s.include_names.join(", ")}`
+        : undefined;
+    },
     statusColor,
     isActive(id) {
       if (!this.clickable) return false;
@@ -31,7 +44,8 @@ export default {
 </script>
 
 <template>
-  <div class="grid gap-2 grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
+  <div>
+  <div class="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
     <component :is="clickable ? 'button' : 'div'" :type="clickable ? 'button' : undefined"
       class="rounded-lg border px-2 py-1.5 lg:px-3 lg:py-2 text-left transition-colors"
       :class="[
@@ -44,7 +58,7 @@ export default {
     </component>
 
     <component :is="clickable ? 'button' : 'div'" v-for="s in statuses" :key="s.id"
-      :type="clickable ? 'button' : undefined"
+      :type="clickable ? 'button' : undefined" :title="groupTitle(s)"
       class="rounded-lg border bg-white px-2 py-1.5 lg:px-3 lg:py-2 text-left transition-colors"
       :class="[
         isActive(s.id) ? 'border-navy ring-2 ring-navy/20 bg-mist' : 'border-line',
@@ -57,5 +71,9 @@ export default {
         <span>{{ s.name }}</span>
       </div>
     </component>
+  </div>
+  <p v-if="mergedNotes.length" class="mt-1.5 text-xs text-slate-500 text-left">
+    <span v-for="(n, i) in mergedNotes" :key="i" class="inline-block mr-3">{{ n }}</span>
+  </p>
   </div>
 </template>
