@@ -232,15 +232,21 @@ const router = createRouter({
       },
     },
     {
-      // แก้ไขเกณฑ์คะแนน (เฉพาะ superadmin หลังบ้านล็อกสิทธิ์ซ้ำที่ routes/criteriaRoutes.js)
-      path: "/criteria",
+      // เกณฑ์คะแนนและรูปประกอบ (เฉพาะ superadmin หลังบ้านล็อกสิทธิ์ซ้ำที่ routes/criteriaRoutes.js)
+      // อยู่ใต้ /manage เมนู "จัดการข้อมูล" ใน Header จึงขึ้นสีว่ากำลังอยู่ในหมวดนี้
+      path: "/manage/criteria",
       name: "CriteriaManage",
       component: CriteriaManage,
       meta: {
-        title: "แก้ไขเกณฑ์คะแนน - Checkup Online",
+        title: "เกณฑ์คะแนนและรูปประกอบ - Checkup Online",
         requiresAuth: true,
         roles: ["superadmin"],
       },
+    },
+    {
+      // ที่อยู่เดิมตอนเมนูยังอยู่ใน Header เผื่อมีคนบันทึกลิงก์ไว้
+      path: "/criteria",
+      redirect: "/manage/criteria",
     },
     {
       path: "/:pathMatch(.*)*",

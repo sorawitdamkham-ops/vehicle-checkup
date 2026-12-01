@@ -1,6 +1,10 @@
-<!-- เมนู "แก้ไขเกณฑ์คะแนน" (เฉพาะ superadmin)
-     แก้ได้ 4 อย่างต่อแบบตรวจ: ช่วงอายุรถ ช่วงเลขไมล์ เกณฑ์ไม่ควรใช้งานต่อ อายุที่ต้องตรวจ ตรอ.
+<!-- เมนู "เกณฑ์คะแนนและรูปประกอบ" ในหน้าจัดการข้อมูล (เฉพาะ superadmin)
+     แก้ได้ 5 อย่างต่อแบบตรวจ: ช่วงอายุรถ ช่วงเลขไมล์ เกณฑ์ไม่ควรใช้งานต่อ อายุที่ต้องตรวจ ตรอ.
+     และรูปประกอบการตรวจ 6 ช่อง (ชื่อภาพ คำแนะนำผู้ตรวจ บังคับแนบหรือไม่) บันทึกด้วยปุ่มเดียวกัน
      หมวด ข้อย่อย และคะแนนเต็มแก้ที่นี่ไม่ได้ เพราะพิมพ์อยู่ในแบบฟอร์ม PDF (ดู edit_vehicle_inspection.txt)
+
+     ชื่อภาพยาวได้ไม่เกิน 50 ตัวอักษร เพราะชื่อใต้รูปใน PDF มีบรรทัดเดียว
+     จำนวนช่องคงที่ 6 ช่อง เพราะใบรายงานวาง 6 รูปต่อหน้า (หลังบ้านตรวจซ้ำที่ services/photoSlots.js)
 
      อายุรถกรอกเป็น "ปีเต็ม" แล้วแปลงเป็นเดือน (x12) ตอนบันทึก เพราะฐานข้อมูลและสูตรคำนวณใช้เดือน
      (ผู้แก้ไม่ต้องคูณ 12 เอง เกณฑ์จริงของ กฟผ. เป็นปีเต็มทั้งหมด)
@@ -9,12 +13,18 @@
      ช่วงจึงต่อกันพอดีเสมอ ไม่มีช่องว่างหรือซ้อนกัน แถวสุดท้ายเป็น "ขึ้นไป" เสมอ
      หลังบ้านตรวจซ้ำอีกชั้น (backend/services/criteriaService.js)
 
-     เกณฑ์ใหม่มีผลกับรอบตรวจที่กด "เริ่มตรวจ" หลังบันทึกเท่านั้น
-     รอบที่เริ่มไปแล้วมีสำเนาเกณฑ์ของตัวเอง คะแนนจึงไม่ขยับ -->
+     เกณฑ์ใหม่และชื่อรูปใหม่มีผลกับรอบตรวจที่กด "เริ่มตรวจ" หลังบันทึกเท่านั้น
+     รอบที่เริ่มไปแล้วมีสำเนาของตัวเอง คะแนนจึงไม่ขยับ และ PDF เก่ายังใช้ชื่อรูปเดิม
+
+     แก้แล้วยังไม่บันทึก แล้วจะออกจากหน้า (ปุ่มกลับ เมนู ปุ่มย้อนกลับของเบราว์เซอร์ ออกจากระบบ)
+     ถามก่อนเสมอ: "ไปที่ปุ่มบันทึก" = เลื่อนไปที่ปุ่มบันทึกแล้วกะพริบขอบทอง 3 ครั้ง (ไม่บันทึกให้เอง
+     กันการบันทึกโดยไม่ตั้งใจ) / "ออกโดยไม่บันทึก" = ออกได้ / กดนอกหน้าต่างหรือ Esc = อยู่หน้าเดิม
+     การรีเฟรชหรือปิดแท็บไม่ถาม (ผู้ใช้ตกลงไว้) -->
 <script>
 import Swal, { escapeHtml } from "@/utils/swal";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
+import { setLeaveGuard, clearLeaveGuard } from "@/utils/leaveGuard";
 
 const TYPES = ["AGE", "MILEAGE"];
 const MONTHS_PER_YEAR = 12;
@@ -43,11 +53,21 @@ function toBands(rows, type) {
     }));
 }
 
+// ต้องตรงกับ backend/services/photoSlots.js
+const NAME_MAX = 50;
+const HINT_MAX = 150;
+
 const draftOf = (form) => ({
     unfit_threshold: form.unfit_threshold,
     tor_years: toYears(form.tor_min_age_months),
     AGE: toRows(form.bands, "AGE"),
     MILEAGE: toRows(form.bands, "MILEAGE"),
+    photo_slots: (form.photo_slots || []).map((s) => ({
+        index: s.index,
+        name: s.name || "",
+        hint: s.hint || "",
+        required: s.required === true,
+    })),
 });
 
 export default {
@@ -64,6 +84,10 @@ export default {
             saving: false,
             error: "",
             serverErrors: [],
+            nameMax: NAME_MAX,
+            hintMax: HINT_MAX,
+            blinkSave: false,
+            leavePrompt: false,
             sections: [
                 { type: "AGE", title: "ช่วงอายุรถ", unit: "ปี" },
                 { type: "MILEAGE", title: "ช่วงเลขไมล์", unit: "กม." },
@@ -76,6 +100,10 @@ export default {
         },
         dirty() {
             return !!this.draft && JSON.stringify(this.draft) !== this.savedJson;
+        },
+        // ช่องรูปชุดที่บันทึกไว้ ใช้ไฮไลต์ช่องที่แก้แล้วแต่ยังไม่บันทึก
+        savedSlots() {
+            return this.savedJson ? JSON.parse(this.savedJson)?.photo_slots || [] : [];
         },
         // ตรวจเบื้องต้นในหน้าเว็บ ให้รู้ตัวก่อนกดบันทึก (หลังบ้านตรวจจริงอีกชั้น)
         problems() {
@@ -106,13 +134,76 @@ export default {
             if (!num(y) || !Number.isInteger(Number(y)) || Number(y) < 1 || Number(y) > 50) {
                 out.push("อายุที่ต้องตรวจ ตรอ. ต้องเป็นปีเต็ม 1-50 ปี");
             }
+            this.draft.photo_slots.forEach((s) => {
+                const name = s.name.trim();
+                if (!name) out.push(`รูปช่องที่ ${s.index}: กรุณากรอกชื่อภาพ`);
+                else if (name.length > NAME_MAX) out.push(`รูปช่องที่ ${s.index}: ชื่อภาพยาวได้ไม่เกิน ${NAME_MAX} ตัวอักษร`);
+                if (s.hint.trim().length > HINT_MAX) out.push(`รูปช่องที่ ${s.index}: คำแนะนำยาวได้ไม่เกิน ${HINT_MAX} ตัวอักษร`);
+            });
             return out;
         },
     },
     created() {
         this.load();
+        // ให้ Header ถามหน้านี้ก่อนออกจากระบบ (ดู utils/leaveGuard.js)
+        this.leaveGuardFn = () => this.confirmLeave();
+        setLeaveGuard(this.leaveGuardFn);
+    },
+    beforeUnmount() {
+        clearLeaveGuard(this.leaveGuardFn);
+    },
+    // ปุ่มกลับ เมนูบน Header ปุ่มย้อนกลับของเบราว์เซอร์/ปัดย้อนกลับบนมือถือ ผ่านตรงนี้ทั้งหมด
+    async beforeRouteLeave(to) {
+        // ออกจากระบบไปแล้ว (Header ถามแล้ว) หรือ session หมดอายุ บันทึกต่อไม่ได้อยู่ดี
+        if (to.path === "/login" && !this.$store.state.user) return true;
+        const ok = await this.confirmLeave();
+        // เลือกออกแล้ว ทิ้งสิ่งที่แก้ทันที เพราะหน้าปลายทางบางหน้าถูก redirect ต่อ (เช่นเติม ?year=
+        // ใน router.beforeEach) ซึ่งนับเป็นการเปลี่ยนหน้ารอบใหม่และผ่านตัวดักนี้อีกครั้ง
+        // ถ้ายังค้างสถานะ "แก้แล้ว" จะถามซ้ำเป็นรอบที่สอง
+        if (ok && this.dirty) this.reset();
+        return ok;
     },
     methods: {
+        // true = ออกได้ / false = อยู่หน้าเดิม
+        async confirmLeave() {
+            if (!this.dirty || this.saving) return true;
+            if (this.leavePrompt) return false; // กดย้อนกลับซ้ำระหว่างหน้าต่างเปิดอยู่
+            this.leavePrompt = true;
+            try {
+                const res = await Swal.fire({
+                    icon: "warning",
+                    title: "ยังไม่ได้บันทึก",
+                    text: 'มีการแก้ไขเกิดขึ้นแต่ยังไม่ได้กดบันทึก หากต้องการยืนยันการแก้ไข โปรดกดปุ่ม "บันทึก" ด้านล่างของหน้า',
+                    showCancelButton: true,
+                    confirmButtonText: "ไปที่ปุ่มบันทึก",
+                    cancelButtonText: "ออกโดยไม่บันทึก",
+                    // ไม่คืนโฟกัสไปช่องที่กรอกค้างไว้ ไม่งั้นจอจะเด้งกลับขึ้นไปหลังเลื่อนลงมา
+                    returnFocus: false,
+                });
+                if (res.isConfirmed) {
+                    this.goToSave();
+                    return false;
+                }
+                // กดปุ่ม "ออกโดยไม่บันทึก" เท่านั้นที่ออก กดนอกหน้าต่าง/Esc = อยู่ต่อ
+                return res.dismiss === "cancel";
+            } finally {
+                this.leavePrompt = false;
+            }
+        },
+
+        // เลื่อนให้ปุ่มบันทึกอยู่กลางจอ แล้วกะพริบขอบทอง 3 ครั้ง ไม่กดบันทึกให้
+        async goToSave() {
+            const el = this.$refs.saveWrap;
+            if (!el) return;
+            const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+            el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+            // ถอดคลาสก่อนแล้วใส่ใหม่ ให้กะพริบซ้ำได้ทุกครั้งที่ถูกพามา
+            this.blinkSave = false;
+            await this.$nextTick();
+            void el.offsetWidth;
+            this.blinkSave = true;
+        },
+
         async load(keepFormId) {
             this.loading = true;
             this.error = "";
@@ -182,6 +273,14 @@ export default {
             this.draft[type].splice(i, 1);
         },
 
+        // ช่องรูปช่องนี้ต่างจากที่บันทึกไว้ไหม (field ไม่ระบุ = ดูทุกอย่าง)
+        slotChanged(s, field) {
+            const saved = this.savedSlots.find((x) => x.index === s.index);
+            if (!saved) return false;
+            const fields = field ? [field] : ["name", "hint", "required"];
+            return fields.some((f) => saved[f] !== s[f]);
+        },
+
         reset() {
             this.draft = JSON.parse(this.savedJson);
             this.serverErrors = [];
@@ -191,11 +290,11 @@ export default {
             if (this.problems.length || !this.dirty) return;
 
             const ok = await Swal.fire({
-                title: "บันทึกเกณฑ์คะแนน?",
+                title: "บันทึกการแก้ไข?",
                 html:
                     `<div>${escapeHtml(this.shortTitle(this.form))}</div>` +
                     "<div style='margin-top:6px'>มีผลกับรอบตรวจที่กด \"เริ่มตรวจ\" หลังจากนี้เท่านั้น</div>" +
-                    "<div>รอบตรวจที่เริ่มไปแล้วยังใช้เกณฑ์เดิม คะแนนไม่เปลี่ยน</div>",
+                    "<div>รอบตรวจที่เริ่มไปแล้วยังใช้เกณฑ์และชื่อรูปเดิม คะแนนและ PDF ไม่เปลี่ยน</div>",
                 icon: "question",
                 showCancelButton: true,
                 confirmButtonText: "บันทึก",
@@ -210,6 +309,12 @@ export default {
                     unfit_threshold: this.draft.unfit_threshold,
                     tor_min_age_months: toMonths(this.draft.tor_years),
                     bands: { AGE: toBands(this.draft.AGE, "AGE"), MILEAGE: toBands(this.draft.MILEAGE, "MILEAGE") },
+                    photo_slots: this.draft.photo_slots.map((s) => ({
+                        index: s.index,
+                        name: s.name.trim(),
+                        hint: s.hint.trim(),
+                        required: s.required,
+                    })),
                 });
                 await this.load(this.formId);
                 Swal.fire({ icon: "success", titleText: res.data.message, confirmButtonText: "ตกลง" });
@@ -248,10 +353,16 @@ export default {
             <div class="bg-white border border-line rounded-xl shadow-sm my-4 lg:my-6">
                 <div class="h-1 bg-gold rounded-t-xl"></div>
                 <div class="p-3 lg:p-5">
-                    <h1 class="text-navy text-base lg:text-3xl font-bold">แก้ไขเกณฑ์คะแนน</h1>
-                    <p class="mt-1 lg:mt-2 text-xs lg:text-sm text-slate-600">
-                        เกณฑ์ใหม่มีผลกับรอบตรวจที่กด "เริ่มตรวจ" หลังบันทึกเท่านั้น
-                        รอบตรวจที่เริ่มไปแล้วใช้เกณฑ์ชุดเดิมของตัวเอง คะแนนจึงไม่เปลี่ยน
+                    <div class="flex items-center gap-2 lg:gap-3">
+                        <button type="button" @click="$router.push({ name: 'ManageHome' })" aria-label="กลับหน้าจัดการข้อมูล"
+                            class="shrink-0 bg-white border border-line text-navy rounded px-3 py-1 lg:py-1.5 text-xs lg:text-sm hover:bg-gray-50">
+                            &larr; กลับ
+                        </button>
+                        <h1 class="text-navy text-base lg:text-3xl font-bold">เกณฑ์คะแนนและรูปประกอบ</h1>
+                    </div>
+                    <p class="mt-2 text-xs lg:text-sm text-slate-600">
+                        สิ่งที่แก้มีผลกับรอบตรวจที่กด "เริ่มตรวจ" หลังบันทึกเท่านั้น
+                        รอบตรวจที่เริ่มไปแล้วใช้เกณฑ์และชื่อรูปชุดเดิมของตัวเอง คะแนนและใบรายงาน PDF จึงไม่เปลี่ยน
                     </p>
                     <p class="mt-1 text-xs text-slate-500">
                         หมวด ข้อย่อย และคะแนนเต็มของแต่ละหมวด แก้ที่หน้านี้ไม่ได้ เพราะพิมพ์อยู่ในแบบฟอร์มรายงาน PDF
@@ -354,6 +465,108 @@ export default {
                     </div>
                 </section>
 
+                <!-- รูปประกอบการตรวจ 6 ช่อง
+                     แท็บเล็ตขึ้นไป (768px+): ตาราง 4 คอลัมน์ เลขช่อง / ชื่อภาพ / คำแนะนำ / สวิตช์บังคับแนบ
+                     มือถือ: การ์ดทีละช่อง สวิตช์อยู่มุมขวาบน ช่องกรอกเรียงลงมาเต็มความกว้าง
+                     ช่องที่แก้แล้วแต่ยังไม่บันทึก ขอบเป็นสีทอง -->
+                <section class="bg-white border border-line rounded-xl shadow-sm mb-4 overflow-hidden">
+                    <h2 class="bg-mist border-b border-line px-3 py-2 lg:px-5 lg:py-2.5 text-sm lg:text-base font-semibold text-navy">
+                        รูปประกอบการตรวจ (6 ช่อง)
+                    </h2>
+                    <div class="p-3 lg:p-5">
+                        <p class="mb-3 text-xs lg:text-sm text-slate-600">
+                            ชื่อภาพแสดงในหน้าบันทึกผลและใบรายงาน PDF คำแนะนำแสดงให้ผู้ตรวจเห็นตอนถ่ายรูป
+                            ช่องที่บังคับแนบ ผู้ตรวจต้องแนบรูปก่อนส่งผล ช่องที่ไม่บังคับเว้นว่างได้
+                        </p>
+
+                        <!-- แท็บเล็ตขึ้นไป -->
+                        <div class="hidden md:block">
+                            <div class="grid grid-cols-[2rem_1fr_1fr_8.5rem] gap-3 pb-2 text-xs lg:text-sm text-slate-500 border-b border-line">
+                                <span>#</span><span>ชื่อภาพ</span><span>คำแนะนำผู้ตรวจ</span><span>แนบรูป</span>
+                            </div>
+                            <div v-for="(s, i) in draft.photo_slots" :key="'pc-' + s.index"
+                                class="grid grid-cols-[2rem_1fr_1fr_8.5rem] gap-3 items-start py-2.5"
+                                :class="i ? 'border-t border-line' : ''">
+                                <span class="mt-1 w-7 h-7 rounded-full bg-navy text-gold text-sm font-bold flex items-center justify-center">{{ s.index }}</span>
+                                <div>
+                                    <input v-model="s.name" type="text" :maxlength="nameMax" :aria-label="'ชื่อภาพช่องที่ ' + s.index"
+                                        class="w-full border text-navy rounded-lg px-2.5 py-1.5 lg:py-2 focus:outline-none focus:bg-white focus:border-navy"
+                                        :class="slotChanged(s, 'name') ? 'bg-white border-gold ring-2 ring-gold/30' : 'bg-mist border-line'" />
+                                    <span class="block mt-0.5 text-[11px] text-right"
+                                        :class="slotChanged(s, 'name') ? 'text-gold-deep' : 'text-slate-400'">
+                                        <template v-if="slotChanged(s, 'name')">แก้แล้ว </template>{{ s.name.length }}/{{ nameMax }}
+                                    </span>
+                                </div>
+                                <textarea v-model="s.hint" rows="2" :maxlength="hintMax" :aria-label="'คำแนะนำผู้ตรวจช่องที่ ' + s.index"
+                                    class="w-full border text-navy rounded-lg px-2.5 py-1.5 text-sm resize-none focus:outline-none focus:bg-white focus:border-navy"
+                                    :class="slotChanged(s, 'hint') ? 'bg-white border-gold ring-2 ring-gold/30' : 'bg-mist border-line'"></textarea>
+                                <div class="mt-1.5">
+                                    <button type="button" role="switch" :aria-checked="s.required ? 'true' : 'false'"
+                                        :aria-label="'บังคับแนบรูปช่องที่ ' + s.index" @click="s.required = !s.required"
+                                        class="inline-flex items-center gap-2 whitespace-nowrap rounded-md px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy/40"
+                                        :class="slotChanged(s, 'required') ? 'ring-2 ring-gold/40' : ''">
+                                        <span class="relative inline-block w-9 h-5 rounded-full transition-colors"
+                                            :class="s.required ? 'bg-navy' : 'bg-slate-300'">
+                                            <span class="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all"
+                                                :class="s.required ? 'left-[18px]' : 'left-0.5'"></span>
+                                        </span>
+                                        <span class="text-sm" :class="s.required ? 'text-navy font-medium' : 'text-slate-500'">
+                                            {{ s.required ? "บังคับแนบ" : "ไม่บังคับ" }}
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- มือถือ -->
+                        <ul class="md:hidden space-y-2.5">
+                            <li v-for="s in draft.photo_slots" :key="'m-' + s.index"
+                                class="border rounded-xl bg-white overflow-hidden"
+                                :class="slotChanged(s) ? 'border-gold ring-1 ring-gold/30' : 'border-line'">
+                                <div class="flex items-center justify-between gap-2 px-3 py-2 bg-mist">
+                                    <span class="inline-flex items-center gap-2 font-semibold text-navy text-sm">
+                                        <span class="w-6 h-6 rounded-full bg-navy text-gold text-xs font-bold flex items-center justify-center">{{ s.index }}</span>
+                                        ช่องที่ {{ s.index }}
+                                        <span v-if="slotChanged(s)" class="text-[11px] font-normal text-gold-deep">แก้แล้ว</span>
+                                    </span>
+                                    <button type="button" role="switch" :aria-checked="s.required ? 'true' : 'false'"
+                                        :aria-label="'บังคับแนบรูปช่องที่ ' + s.index" @click="s.required = !s.required"
+                                        class="inline-flex items-center gap-2 whitespace-nowrap min-h-[36px] px-1 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-navy/40">
+                                        <span class="relative inline-block w-9 h-5 rounded-full transition-colors"
+                                            :class="s.required ? 'bg-navy' : 'bg-slate-300'">
+                                            <span class="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all"
+                                                :class="s.required ? 'left-[18px]' : 'left-0.5'"></span>
+                                        </span>
+                                        <span class="text-xs" :class="s.required ? 'text-navy font-medium' : 'text-slate-500'">
+                                            {{ s.required ? "บังคับแนบ" : "ไม่บังคับ" }}
+                                        </span>
+                                    </button>
+                                </div>
+                                <div class="px-3 py-2.5 space-y-2">
+                                    <label class="block">
+                                        <span class="text-xs text-slate-500">ชื่อภาพ (แสดงในหน้าบันทึกผลและ PDF) :</span>
+                                        <input v-model="s.name" type="text" :maxlength="nameMax"
+                                            class="mt-1 w-full border text-navy rounded-lg px-2.5 py-1.5 focus:outline-none focus:bg-white focus:border-navy"
+                                            :class="slotChanged(s, 'name') ? 'bg-white border-gold' : 'bg-mist border-line'" />
+                                        <span class="block text-[11px] text-slate-400 text-right">{{ s.name.length }}/{{ nameMax }}</span>
+                                    </label>
+                                    <label class="block">
+                                        <span class="text-xs text-slate-500">คำแนะนำผู้ตรวจ :</span>
+                                        <textarea v-model="s.hint" rows="2" :maxlength="hintMax"
+                                            class="mt-1 w-full border text-navy rounded-lg px-2.5 py-1.5 resize-none focus:outline-none focus:bg-white focus:border-navy"
+                                            :class="slotChanged(s, 'hint') ? 'bg-white border-gold' : 'bg-mist border-line'"></textarea>
+                                    </label>
+                                </div>
+                            </li>
+                        </ul>
+
+                        <p class="mt-3 text-xs text-slate-500">
+                            จำนวนช่องคงที่ 6 ช่อง เพราะใบรายงาน PDF วาง 6 รูปต่อหน้า
+                            ชื่อภาพยาวได้ไม่เกิน {{ nameMax }} ตัวอักษร เพราะชื่อใต้รูปใน PDF มีบรรทัดเดียว
+                        </p>
+                    </div>
+                </section>
+
                 <!-- ปัญหาที่ต้องแก้ก่อนบันทึก -->
                 <div v-if="problems.length || serverErrors.length" class="mb-4 p-3 rounded bg-red-50 border border-red-200">
                     <p class="text-[13px] lg:text-sm font-semibold text-red-800">ต้องแก้ก่อนบันทึก</p>
@@ -369,18 +582,23 @@ export default {
                         class="min-h-[36px] px-3 md:px-5 py-1.5 lg:py-2 rounded-lg border border-line bg-white text-navy hover:bg-mist disabled:opacity-50">
                         ยกเลิกการแก้ไข
                     </button>
-                    <button type="button" :disabled="!dirty || saving || problems.length > 0" :aria-busy="saving" @click="save"
-                        class="min-h-[36px] inline-flex items-center justify-center gap-2 px-3 md:px-6 py-1.5 lg:py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-medium disabled:opacity-50">
-                        <BusySpinner v-if="saving" />
-                        {{ saving ? "กำลังดำเนินการ..." : "บันทึกเกณฑ์" }}
-                    </button>
+                    <!-- กรอบนอกไว้กะพริบขอบทองตอนถูกพามาจากหน้าต่าง "ยังไม่ได้บันทึก"
+                         อยู่นอกปุ่ม ขอบทองจึงไม่จางตามปุ่มตอนปุ่มกดไม่ได้ -->
+                    <div ref="saveWrap" class="rounded-lg" :class="{ 'save-blink': blinkSave }"
+                        @animationend="blinkSave = false">
+                        <button type="button" :disabled="!dirty || saving || problems.length > 0" :aria-busy="saving" @click="save"
+                            class="w-full min-h-[36px] inline-flex items-center justify-center gap-2 px-3 md:px-6 py-1.5 lg:py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-medium disabled:opacity-50">
+                            <BusySpinner v-if="saving" />
+                            {{ saving ? "กำลังดำเนินการ..." : "บันทึก" }}
+                        </button>
+                    </div>
                 </div>
 
                 <!-- ประวัติการแก้ -->
                 <section class="bg-white border border-line rounded-xl shadow-sm mb-8 overflow-hidden">
                     <h2 class="bg-mist border-b border-line px-3 py-2 lg:px-5 lg:py-2.5 text-sm lg:text-base font-semibold text-navy">ประวัติการแก้ไขล่าสุด</h2>
                     <div class="p-3 lg:p-5 lg:text-sm">
-                        <p v-if="!logs.length" class="text-slate-500">ยังไม่เคยมีการแก้ไขเกณฑ์ผ่านหน้านี้</p>
+                        <p v-if="!logs.length" class="text-slate-500">ยังไม่เคยมีการแก้ไขผ่านหน้านี้</p>
                         <ul v-else class="divide-y divide-line">
                             <li v-for="l in logs" :key="l.log_id" class="py-2 flex flex-wrap gap-x-4 gap-y-1">
                                 <span class="text-slate-500 whitespace-nowrap">{{ thaiDateTime(l.changed_at) }}</span>
@@ -394,3 +612,21 @@ export default {
         </div>
     </div>
 </template>
+
+<style scoped>
+/* ปุ่มบันทึกกะพริบขอบทอง 3 ครั้ง รอจอเลื่อนลงมาก่อนเล็กน้อย (goToSave) */
+.save-blink {
+    animation: save-blink 0.6s ease-in-out 0.35s 3;
+}
+
+@keyframes save-blink {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(245, 183, 0, 0);
+    }
+
+    50% {
+        box-shadow: 0 0 0 4px rgba(245, 183, 0, 0.95);
+    }
+}
+</style>

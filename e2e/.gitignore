@@ -1,0 +1,9 @@
+node_modules/
+# session ของแต่ละบทบาท (สร้างใหม่ทุกครั้งที่รัน)
+.auth/
+# รูปตัวอย่างที่เทสต์สร้างเองตอนรัน
+.tmp/
+# ผลการรันและรายงาน
+test-results/
+playwright-report/
+blob-report/

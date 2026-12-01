@@ -236,11 +236,21 @@ export default {
             this.loadDepartments();
         },
 
+        // ปุ่ม "ดู" ในตาราง เลื่อนลงไปที่รายละเอียด / คลิกที่แถวเฉย ๆ ไม่เลื่อน จะได้ไล่คลิกดูหลายรายการได้
+        async openDetail(vehicle) {
+            if (await this.select(vehicle)) this.scrollToDetail();
+        },
+
         // กดจากปุ่มในแถว เข้าโหมดแก้ไขให้เลย ไม่ต้องคลิกแถวแล้วไปหาปุ่มอีกที
         async editRow(vehicle) {
             if (!(await this.select(vehicle))) return;
             this.mode = "edit";
-            // มือถือเปิดเป็นหน้าต่างลอย ไม่ต้องเลื่อนจอ
+            this.scrollToDetail();
+        },
+
+        // แผงรายละเอียด/ฟอร์มอยู่ใต้ตาราง ถ้าไม่เลื่อนลงไปจะเหมือนกดแล้วไม่มีอะไรเกิดขึ้น
+        // มือถือเปิดเป็นหน้าต่างลอย ไม่ต้องเลื่อนจอ
+        scrollToDetail() {
             if (window.innerWidth < 768) return;
             this.$nextTick(() => {
                 this.$refs.detailPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -256,6 +266,7 @@ export default {
             this.selectedSectionId = null;
             this.mode = "create";
             this.detailOpen = true;
+            this.scrollToDetail();
         },
 
         cancel() {
@@ -414,7 +425,7 @@ export default {
                         <span class="mt-1 flex gap-2">
                         <input v-model="filters.search" @keyup.enter="applyFilter"
                             class="flex-1 min-w-0 bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
-                            placeholder="ทะเบียน เลข กฟผ. ยี่ห้อ เลขเครื่อง" />
+                            placeholder="ทะเบียน เลข กฟผ. ยี่ห้อ ประเภทยานพาหนะ" />
                             <button type="button" @click="applyFilter"
                                 class="md:hidden shrink-0 bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg px-4 transition-colors">
                                 ค้นหา
@@ -540,7 +551,7 @@ export default {
                                         </span>
                                     </td>
                                     <td class="text-center py-2 px-2 whitespace-nowrap">
-                                        <button type="button" @click.stop="select(v)"
+                                        <button type="button" @click.stop="openDetail(v)"
                                             class="bg-white border border-line text-navy hover:bg-mist rounded-lg px-3 py-1 text-xs mr-1 transition-colors">
                                             ดู
                                         </button>
@@ -746,9 +757,9 @@ export default {
                         <select v-model.number="selectedSectionId" :disabled="readonly || !draft.orgid"
                             @change="onSectionChange"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
-                            <option :value="null">— สังกัดระดับฝ่าย —</option>
+                            <option :value="null">— สังกัดระดับกอง —</option>
                             <option v-for="s in sections" :key="s.unit_id" :value="s.unit_id">
-                                {{ s.name }}
+                                {{ s.abbr || s.name }}{{ s.costctr ? ` (${s.costctr})` : "" }}
                             </option>
                         </select>
                     </label>
@@ -762,7 +773,7 @@ export default {
                                 {{ selectedSectionId ? "— สังกัดระดับกอง —" : departments.length ? "— ไม่เลือกแผนก —" : "— ไม่มีแผนกขึ้นตรง —" }}
                             </option>
                             <option v-for="d in departments" :key="d.unit_id" :value="d.unit_id">
-                                {{ d.name }}
+                                {{ d.abbr || d.name }}{{ d.costctr ? ` (${d.costctr})` : "" }}
                             </option>
                         </select>
                     </label>

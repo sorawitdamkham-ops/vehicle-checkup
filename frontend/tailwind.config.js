@@ -26,6 +26,12 @@ const theme = {
 module.exports = {
   content: ["./index.html", "./src/**/*.{vue,js,ts,jsx,tsx}"],
   theme: {
+    // ความกว้างเนื้อหาทุกหน้า (คลาส container รวม Header และ Footer)
+    // ตัดขั้น 2xl (1536px) ของ Tailwind ออก เพราะเต็มจอพอดีบนโน้ตบุ๊ก 1920px ที่ตั้งขนาด 125%
+    // จอ 1536px ขึ้นไปกว้าง 1400px กำหนดใน src/assets/tailwind.css
+    container: {
+      screens: { sm: "640px", md: "768px", lg: "1024px", xl: "1280px" },
+    },
     extend: {
       colors: theme,
     },

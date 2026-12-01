@@ -18,3 +18,14 @@
   --mist: #eef3fa;
   --line: #d4deeb;
 }
+
+/* จอ 1536px ขึ้นไป เนื้อหากว้าง 1400px มีขอบซ้ายขวาเสมอ (คู่กับ container ใน tailwind.config.js)
+   แยกมาเขียนตรงนี้เพราะ config ผูกจุดเปลี่ยนกับความกว้างเป็นเลขเดียวกัน ถ้าใส่ 1400px ใน config
+   จอ 1400-1535px (เช่นโน้ตบุ๊ก 1440px) จะกว้างขึ้นกว่าเดิมจนชิดขอบ */
+@layer components {
+  @media (min-width: 1536px) {
+    .container {
+      max-width: 1400px;
+    }
+  }
+}

@@ -315,7 +315,7 @@ exports.listUnits = async (req, res) => {
 
     const units = await ChkOrgUnit.findAll({
       where,
-      attributes: ["unit_id", "orgid", "parent_unit_id", "unit_type", "name", "abbr"],
+      attributes: ["unit_id", "orgid", "parent_unit_id", "unit_type", "name", "abbr", "costctr"],
       order: [
         ["unit_type", "ASC"],
         ["name", "ASC"],

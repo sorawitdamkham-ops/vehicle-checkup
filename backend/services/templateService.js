@@ -25,6 +25,8 @@ async function loadTemplate(formId) {
             form_title: form.form_title,
             tor_min_age_months: form.tor_min_age_months,
             unfit_threshold: Number(form.unfit_threshold),
+            // ค่าดิบจากฐานข้อมูล อ่านผ่าน photoSlotsOf() ของ services/photoSlots.js เสมอ
+            photo_slots: form.photo_slots,
         },
         bands: bands.map((b) => ({
             band_type: b.band_type,

@@ -1,6 +1,6 @@
 <!--ภาพถ่ายประกอบการตรวจสภาพ 6 ช่อง ใช้ในหน้าบันทึกผล (VehicleScoring)-->
 <!--
-  ชื่อช่องตายตัวตามประเภทรถ (มาจาก backend/services/photoSlots.js ผ่าน getOne)
+  ชื่อช่องตามแบบตรวจ ชุดที่ล็อกไว้ตอนเริ่มตรวจ (มาจาก getOne, superadmin แก้ได้ที่เมนูเกณฑ์คะแนนและรูปประกอบ)
   ผู้ตรวจไม่ต้องตั้งชื่อรูปเอง จะได้เป็นมาตรฐานเดียวกันทุกคัน
 
   ตอนส่งผล ช่องบังคับ (required) ต้องมีรูปจริงเท่านั้น ระบุเหตุผลแทนไม่ได้
@@ -90,7 +90,7 @@ export default {
                 const formData = new FormData();
                 formData.append("file", file);
                 formData.append("file_index", slot.file_index);
-                // ไม่ส่งชื่อรูป ชื่อช่องตายตัวมาจาก photoSlots.js
+                // ไม่ส่งชื่อรูป ชื่อช่องมาจาก photo_slots ของ getOne
                 // และรูปที่เคยตั้งชื่อเองไว้ก็ยังเก็บชื่อเดิม
                 formData.append("file_title", slot.file_title || "");
 

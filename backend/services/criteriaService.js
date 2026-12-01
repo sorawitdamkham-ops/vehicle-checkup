@@ -1,11 +1,13 @@
-// เกณฑ์คะแนนที่แก้ผ่านหน้าเว็บได้ (เมนู "แก้ไขเกณฑ์คะแนน" ของ superadmin)
+// เกณฑ์คะแนนและชื่อรูปประกอบที่แก้ผ่านหน้าเว็บได้ (เมนู "เกณฑ์คะแนนและรูปประกอบ" ในหน้าจัดการข้อมูล ของ superadmin)
 // และสำเนาเกณฑ์ที่ล็อกไว้กับรอบตรวจตอนกด "เริ่มตรวจ" (migration 022)
 //
-// เกณฑ์ชุดนี้มี 4 อย่าง แยกตามแบบตรวจ
+// เกณฑ์ชุดนี้มี 5 อย่าง แยกตามแบบตรวจ
 //   unfit_threshold     คะแนนรวมต่ำกว่านี้ = ไม่ควรใช้งานต่อ        (chk_forms)
 //   tor_min_age_months  รถอายุเกินกี่เดือนต้องตรวจ ตรอ.           (chk_forms)
 //   bands AGE           ช่วงอายุรถ (เดือน) -> คะแนน                (chk_scorebands)
 //   bands MILEAGE       ช่วงเลขไมล์ (กม.) -> คะแนน                 (chk_scorebands)
+//   photo_slots         ชื่อ คำแนะนำ ช่องบังคับ ของรูปประกอบ 6 ช่อง (chk_forms, migration 026)
+//                       ไม่เกี่ยวกับคะแนน แต่ล็อกตอนเริ่มตรวจเหมือนกัน PDF เก่าจึงใช้ชื่อเดิม
 // หมวด ข้อย่อย และคะแนนเต็ม ไม่อยู่ในนี้ เพราะพิมพ์อยู่ในแบบฟอร์ม PDF แก้ผ่านเว็บไม่ได้
 // (ดู edit_vehicle_inspection.txt)
 //
@@ -18,6 +20,7 @@
 const sequelize = require("../config/database");
 const { ChkForm, ChkScoreBand } = require("../models");
 const { loadTemplate } = require("./templateService");
+const { photoSlotsOf, normalizeSlotsInput, validateSlots } = require("./photoSlots");
 
 const BAND_TYPES = ["AGE", "MILEAGE"];
 
@@ -35,6 +38,7 @@ function criteriaOf(template) {
       up_to_value: b.up_to_value === null ? null : Number(b.up_to_value),
       score: Number(b.score),
     })),
+    photo_slots: photoSlotsOf(template),
   };
 }
 
@@ -68,6 +72,8 @@ function applySnapshot(template, rawSnapshot) {
       ...template.form,
       unfit_threshold: Number(snap.unfit_threshold),
       tor_min_age_months: Number(snap.tor_min_age_months),
+      // สำเนาที่ไม่มีช่องรูป (ไม่ควรมีหลัง migration 026) ใช้ชื่อปัจจุบัน
+      photo_slots: Array.isArray(snap.photo_slots) ? snap.photo_slots : template.form.photo_slots,
     },
     bands: snap.bands.map((b) => ({
       band_type: b.band_type,
@@ -164,6 +170,8 @@ function normalizeInput(body) {
     unfit_threshold: num(body.unfit_threshold),
     tor_min_age_months: num(body.tor_min_age_months),
     bands: { AGE: bandsOf("AGE"), MILEAGE: bandsOf("MILEAGE") },
+    // null = หน้าเว็บไม่ได้ส่งช่องรูปมา คงชื่อเดิมไว้
+    photo_slots: normalizeSlotsInput(body.photo_slots),
   };
 }
 
@@ -176,6 +184,7 @@ function validateCriteria(input, limits) {
     errors.push("อายุรถที่ต้องตรวจ ตรอ. ต้องเป็นจำนวนเต็ม 1-600 เดือน");
   }
   BAND_TYPES.forEach((type) => validateBands(type, input.bands[type], limits.band_max, errors));
+  if (input.photo_slots) validateSlots(input.photo_slots, errors);
   return errors;
 }
 
@@ -197,11 +206,18 @@ async function saveCriteria(formId, body, userId) {
     unfit_threshold: input.unfit_threshold,
     tor_min_age_months: input.tor_min_age_months,
     bands: [...input.bands.AGE, ...input.bands.MILEAGE],
+    photo_slots: (input.photo_slots || before.photo_slots)
+      .slice()
+      .sort((a, b) => a.index - b.index),
   };
 
   await sequelize.transaction(async (t) => {
     await ChkForm.update(
-      { unfit_threshold: after.unfit_threshold, tor_min_age_months: after.tor_min_age_months },
+      {
+        unfit_threshold: after.unfit_threshold,
+        tor_min_age_months: after.tor_min_age_months,
+        photo_slots: after.photo_slots,
+      },
       { where: { id: formId }, transaction: t },
     );
     // แทนทั้งชุด ช่วงคะแนนต้องต่อกันเป็นชุดเดียว แก้ทีละแถวจะผ่านสภาพที่ไม่สมบูรณ์ระหว่างทาง
@@ -225,7 +241,7 @@ async function saveCriteria(formId, body, userId) {
     );
   });
 
-  return { status: 200, message: "บันทึกเกณฑ์คะแนนเรียบร้อย มีผลกับรอบตรวจที่เริ่มหลังจากนี้", criteria: after };
+  return { status: 200, message: "บันทึกเรียบร้อย มีผลกับรอบตรวจที่เริ่มหลังจากนี้", criteria: after };
 }
 
 // ประวัติล่าสุด ให้หน้าแก้ไขแสดงว่าใครแก้เมื่อไร

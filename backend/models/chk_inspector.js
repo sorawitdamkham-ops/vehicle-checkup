@@ -20,6 +20,10 @@ const Inspector = sequelize.define(
     inspector_name: { type: DataTypes.STRING, allowNull: true },
     inspector_pos: { type: DataTypes.STRING, allowNull: true },
     inspector_tel: { type: DataTypes.STRING, allowNull: true },
+    // ฝ่ายที่สังกัดตอนลงนาม (migration 025) ไม่ผูก FK เพื่อให้สำเนาอยู่รอดแม้ฝ่ายเปลี่ยนไป
+    inspector_orgid: { type: DataTypes.STRING(8), allowNull: true },
+    inspector_org_name: { type: DataTypes.STRING(128), allowNull: true },
+    inspector_org_abbr: { type: DataTypes.STRING(20), allowNull: true },
     // ใครเป็นคนกรอกรายชื่อผู้ลงนามชุดนี้ ใช้บอกในอีเมลแจ้งเตือน
     // เผื่อกรอกรหัสพนักงานผิด คนที่ถูกใส่ชื่อมาจะรู้ว่าต้องทักใคร
     assigned_by: { type: DataTypes.INTEGER, allowNull: true },

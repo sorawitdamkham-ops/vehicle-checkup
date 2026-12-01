@@ -243,9 +243,7 @@ exports.getSigners = async (req, res) => {
         name: row.inspector_name || (row.user ? row.user.name : null),
         position: row.inspector_pos || (row.user ? row.user.position : null),
         tel: row.inspector_tel || (row.user ? row.user.tel : null),
-        orgid: row.user ? row.user.orgid : null,
-        orgname: row.user && row.user.organization ? row.user.organization.name : null,
-        orgabbr: row.user && row.user.organization ? row.user.organization.abbr : null,
+        ...signerOrg(row, signed),
         signed,
         approve_date: row.approve_date,
         score_at_sign: row.score_at_sign === null ? null : Number(row.score_at_sign),
@@ -520,13 +518,38 @@ exports.assignSigners = async (req, res) => {
   }
 };
 
+// ฝ่ายของผู้ลงนาม/ผู้อนุมัติที่แสดงในหน้าลงนามและใบรายงาน PDF
+// ลงนามแล้วใช้สำเนา ณ ตอนลงนาม ฝ่ายเปลี่ยนตัวย่อหรือคนย้ายฝ่ายภายหลัง เอกสารเก่าจึงไม่เปลี่ยนตาม
+// ยังไม่ลงนาม (รวมถึงถูกตีกลับให้ลงนามใหม่) หรือแถวเก่าที่ไม่มีสำเนา ใช้ฝ่ายปัจจุบัน
+function signerOrg(row, signed) {
+  if (signed && row.inspector_orgid) {
+    return {
+      orgid: row.inspector_orgid,
+      orgname: row.inspector_org_name,
+      orgabbr: row.inspector_org_abbr,
+    };
+  }
+  const user = row.user;
+  return {
+    orgid: user ? user.orgid : null,
+    orgname: user && user.organization ? user.organization.name : null,
+    orgabbr: user && user.organization ? user.organization.abbr : null,
+  };
+}
+
 // สำเนาข้อมูลผู้ลงนาม/ผู้อนุมัติ ณ ตอนนั้น ใช้เป็นหลักฐานแม้ข้อมูลผู้ใช้จะเปลี่ยนภายหลัง
 async function personSnapshot(userId) {
-  const person = await ChkUser.findByPk(userId);
+  const person = await ChkUser.findByPk(userId, {
+    include: [{ model: ChkOrganize, as: "organization", attributes: ["costctr", "name", "abbr"] }],
+  });
+  const org = person ? person.organization : null;
   return {
     inspector_name: person ? person.name : null,
     inspector_pos: person ? person.position : null,
     inspector_tel: person ? person.tel : null,
+    inspector_orgid: person ? person.orgid : null,
+    inspector_org_name: org ? org.name : null,
+    inspector_org_abbr: org ? org.abbr : null,
   };
 }
 

@@ -271,8 +271,9 @@ function buildPlan(kept, existing) {
   });
 
   // ---- ชื่อซ้ำใต้หน่วยแม่เดียวกัน (uq_orgunit_name) ----
+  // คีย์ต้องเขียนหน่วยแม่แบบเดียวกับของเดิมในฐานข้อมูล (unit_id) ไม่งั้นเทียบกันไม่เจอ
+  // แล้วไปพังตอน INSERT ทั้งไฟล์ (เดิมแผนกใช้รหัสกองในคีย์ จึงไม่เคยชนกับแผนกเดิม)
   // กองตรวจตรงได้เพราะ parent เป็น null เสมอ
-  // แผนกยังไม่รู้ unit_id ของกอง จึงใช้ parentCode แทนในคีย์ชั่วคราว
   const takenNames = new Map();
   existing.units.forEach((u) => {
     takenNames.set(nameKey(u.orgid, u.parent_unit_id, u.name), u.costctr || `unit#${u.unit_id}`);
@@ -290,10 +291,24 @@ function buildPlan(kept, existing) {
       return true;
     });
 
+  const keptSections = dropNameClash(sections, (i) => nameKey(i.orgid, null, i.name));
+  const keptSectionCodes = new Set(keptSections.map((s) => s.costctr));
+
+  // หน่วยแม่ของแผนกในคีย์ ให้ตรงกับที่ writePlan จะบันทึกจริง
+  //   กองมีในฐานข้อมูลแล้ว       -> unit_id ของกองนั้น (เทียบกับแผนกเดิมได้)
+  //   กองใหม่ในไฟล์เดียวกัน      -> รหัสกอง (ยังไม่มี unit_id แต่ก็ยังไม่มีแผนกเดิมให้ชน)
+  //   ไม่มีกอง หรือกองถูกข้ามไป -> 0 เพราะ writePlan จะบันทึกเป็นแผนกขึ้นตรงกับฝ่าย
+  const deptParentKey = (i) => {
+    if (!i.parentCode) return 0;
+    const existingParent = unitByCode.get(i.parentCode);
+    if (existingParent) return existingParent.unit_id;
+    return keptSectionCodes.has(i.parentCode) ? `p:${i.parentCode}` : 0;
+  };
+
   return {
     organizes,
-    sections: dropNameClash(sections, (i) => nameKey(i.orgid, null, i.name)),
-    departments: dropNameClash(departments, (i) => `${i.orgid}|p:${i.parentCode || 0}|${i.name}`),
+    sections: keptSections,
+    departments: dropNameClash(departments, (i) => nameKey(i.orgid, deptParentKey(i), i.name)),
     notes,
   };
 }

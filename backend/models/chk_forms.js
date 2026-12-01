@@ -12,6 +12,8 @@ const Forms = sequelize.define(
     status: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 1 },
     tor_min_age_months: { type: DataTypes.INTEGER, allowNull: false },
     unfit_threshold: decimalColumn("unfit_threshold", 5, 2, { allowNull: false, defaultValue: 45 }),
+    // ชื่อ คำแนะนำ และช่องบังคับของรูปประกอบ 6 ช่อง (migration 026, อ่านผ่าน services/photoSlots.js)
+    photo_slots: { type: DataTypes.JSON, allowNull: true },
   },
   { tableName: "chk_forms", timestamps: false }
 );

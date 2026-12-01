@@ -1,4 +1,4 @@
-// เมนู "แก้ไขเกณฑ์คะแนน" (เฉพาะ superadmin)
+// เมนู "เกณฑ์คะแนนและรูปประกอบ" ในหน้าจัดการข้อมูล (เฉพาะ superadmin)
 // ตรรกะ ตรวจค่า และการบันทึกอยู่ที่ services/criteriaService.js ไฟล์นี้มีแต่การรับ-ส่ง
 const criteria = require("../services/criteriaService");
 
@@ -13,7 +13,7 @@ exports.list = async (req, res) => {
   }
 };
 
-// PUT /criteria/:formId   body: { unfit_threshold, tor_min_age_months, bands: { AGE: [...], MILEAGE: [...] } }
+// PUT /criteria/:formId   body: { unfit_threshold, tor_min_age_months, bands: { AGE: [...], MILEAGE: [...] }, photo_slots: [6 ช่อง] }
 exports.save = async (req, res) => {
   try {
     const formId = Number(req.params.formId);

@@ -659,7 +659,8 @@ async function drawPhotoPage(pdfDoc, font, data, subtitle, loadImage) {
   const cellW = (usableW - gap * (cols - 1)) / cols;
   const cellH = (A.contentTopY - A.bottomY - gap * (rows - 1)) / rows;
 
-  // ชื่อช่องตายตัวตามประเภทรถ รอบตรวจเดิมที่ผู้ตรวจตั้งชื่อไว้เองยังใช้ชื่อเดิม
+  // ชื่อช่องตามแบบตรวจ ชุดที่ล็อกไว้ตอนเริ่มตรวจ (แก้ชื่อภายหลัง PDF เก่าไม่เปลี่ยน)
+  // รอบตรวจเดิมที่ผู้ตรวจตั้งชื่อไว้เองยังใช้ชื่อเดิม
   // ช่องบังคับต้องมีรูปก่อนส่งผล ช่องว่างจึงมีแค่ช่องไม่บังคับ (เช่น รถไม่มีกระบะ)
   const slotDefs = data.detail.photo_slots || [];
 

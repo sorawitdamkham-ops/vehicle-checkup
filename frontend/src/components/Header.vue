@@ -3,6 +3,7 @@ import { mapGetters } from "vuex";
 import Swal from "@/utils/swal";
 import api from "@/services/api";
 import { nameInitial } from "@/utils/nameInitial";
+import { confirmLeave } from "@/utils/leaveGuard";
 
 export default {
   data() {
@@ -27,7 +28,6 @@ export default {
         { path: "/sign", label: "ลงนาม", roles: ["superadmin", "admin"] },
         { path: "/report", label: "รายงาน", roles: ["superadmin", "admin"] },
         { path: "/manage", label: "จัดการข้อมูล", roles: ["superadmin"] },
-        { path: "/criteria", label: "เกณฑ์คะแนน", roles: ["superadmin"] },
       ];
     },
 
@@ -122,6 +122,8 @@ export default {
 
     async logout() {
       this.closeMenus();
+      // หน้าที่มีสิ่งที่แก้ค้างอยู่ได้ถามก่อน (ถ้าเลือกไปกดบันทึก จะไม่ออกจากระบบ)
+      if (!(await confirmLeave())) return;
       const result = await Swal.fire({
         title: "ออกจากระบบ?",
         text: "ต้องการออกจากระบบ หรือไม่",

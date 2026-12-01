@@ -37,6 +37,13 @@ const numOrNull = (v) => (v === null || v === undefined ? null : Number(v));
  * @param {string} [filters.orgid] ฝ่ายที่แผนตรวจปีนั้นสังกัด (ว่าง = ทุกฝ่าย)
  * @param {string} [filters.verdict] "pass" | "unfit" (ว่าง = ทั้งสองอย่าง)
  */
+// ชื่อฝ่ายที่แสดงในรายงาน ใช้สำเนาตอนส่งผลก่อน ให้ตรงกับใบรายงาน PDF
+// (pdfGenerator.js ใช้ org_abbr_snapshot เหมือนกัน) ฝ่ายเปลี่ยนชื่อหรือตัวย่อภายหลัง รายงานเก่าจึงไม่เปลี่ยนตาม
+// รอบเก่าที่ไม่มีสำเนาใช้ชื่อปัจจุบันของฝ่ายในแผน ตัวกรองฝ่ายยังใช้ของแผน (p.orgid) เหมือนเดิม
+function orgLabel(row) {
+  return row.org_abbr_snapshot || row.org_name_snapshot || row.org_abbr || row.org_name || row.plan_orgid;
+}
+
 async function buildReport({ year, orgid, verdict }) {
   // ── ฝ่ายใช้ของแผน (p.orgid) ไม่ใช่ของรถ (v.orgid) ──
   //
@@ -67,6 +74,7 @@ async function buildReport({ year, orgid, verdict }) {
         i.inspection_id, i.inspection_date, i.mile, i.age_source, i.age_years, i.age_months,
         i.tor_required, i.tor_result, i.summary_score, i.is_unfit, i.criteria_snapshot,
         i.unit_id_snapshot, i.division_snapshot, i.section_snapshot,
+        i.org_abbr_snapshot, i.org_name_snapshot,
         p.id AS plan_id, p.year, p.orgid AS plan_orgid,
         v.vehicle_id,
         -- เลขที่ระบุตัวรถใช้สำเนาตอนส่งผลก่อน เพราะเลขในตารางรถเปลี่ยนได้หลังตรวจ
@@ -193,7 +201,7 @@ async function buildReport({ year, orgid, verdict }) {
       defects.push({
         inspectionId: row.inspection_id,
         year: row.year,
-        org: row.org_abbr || row.org_name || row.plan_orgid,
+        org: orgLabel(row),
         assetNo: row.asset_no,
         plate: row.plate_no,
         section: a.item_name,
@@ -245,7 +253,7 @@ async function buildReport({ year, orgid, verdict }) {
       inspectionId: row.inspection_id,
       seq,
       year: row.year,
-      orgName: row.org_abbr || row.org_name || row.plan_orgid,
+      orgName: orgLabel(row),
       // รถสังกัดได้ถึงระดับกองหรือแผนก ถ้าเป็นแผนกจะมีกองเป็นแม่
       division,
       section,

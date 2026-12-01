@@ -189,6 +189,17 @@ exports.importOrgs = async (req, res) => {
   } catch (error) {
     console.error("import orgs error:", error);
 
+    // กันเหนียว: ตัววางแผนดักชื่อ/ตัวย่อซ้ำไว้แล้ว ถ้ายังหลุดถึงฐานข้อมูล ทั้งไฟล์ถูกย้อนกลับ
+    // บอกเป็นภาษาคนพร้อมค่าที่ชน แทน "Validation error"
+    if (error.name === "SequelizeUniqueConstraintError") {
+      const value = (error.errors || []).map((e) => e.value).filter(Boolean).join(", ");
+      return res.status(409).json({
+        message:
+          `มีหน่วยงานชื่อหรือตัวย่อซ้ำกับที่มีอยู่แล้ว${value ? ` (${value})` : ""} ` +
+          "ระบบยกเลิกการนำเข้าทั้งไฟล์ ข้อมูลเดิมไม่เปลี่ยน",
+      });
+    }
+
     const message = /zip|xlsx|corrupt|end of central/i.test(String(error.message))
       ? "อ่านไฟล์ไม่สำเร็จ ไฟล์อาจไม่ใช่ .xlsx จริงหรือเสียหาย"
       : error.message || "นำเข้าหน่วยงานไม่สำเร็จ";

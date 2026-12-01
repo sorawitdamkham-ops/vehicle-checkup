@@ -16,7 +16,7 @@ const {
 } = require("../models");
 // ใช้เกณฑ์ที่ล็อกไว้กับรอบตรวจตอนเริ่มตรวจ ไม่ใช่เกณฑ์ปัจจุบัน (services/criteriaService.js)
 const { loadTemplateFor } = require("../services/criteriaService");
-const { photoSlotsFor } = require("../services/photoSlots");
+const { photoSlotsOf } = require("../services/photoSlots");
 const { scoreInspection, sanitizeAnswers } = require("../services/scoring");
 const { notifyNextSigner } = require("../services/signerNotify");
 const { canActOn, ownerLabel, forbidden, sendForbidden } = require("../services/orgAccess");
@@ -181,8 +181,8 @@ exports.getOne = async (req, res) => {
       // ข้อความที่หน้าเว็บต้องเอาไปแสดงข้างช่องติ๊ก ให้ตรงกับที่จะถูกบันทึกจริง
       certification_text: CERTIFICATION_TEXT,
       remark_limits: { per_item: REMARK_MAX, total: REMARK_TOTAL_MAX },
-      // ชื่อ คำแนะนำ และช่องบังคับของรูป 6 ช่อง ตามประเภทรถ (services/photoSlots.js)
-      photo_slots: photoSlotsFor(vehicle.form_id),
+      // ชื่อ คำแนะนำ และช่องบังคับของรูป 6 ช่อง ชุดที่ล็อกไว้ตอนเริ่มตรวจ (services/photoSlots.js)
+      photo_slots: photoSlotsOf(template),
       plan: { id: plan.id, year: plan.year, orgid: plan.orgid, statusid: plan.statusid },
       vehicle: {
         vehicle_id: vehicle.vehicle_id,
@@ -375,7 +375,7 @@ exports.save = async (req, res) => {
 
     // รูปประกอบการตรวจ 6 ช่อง: ช่องบังคับต้องมีรูปจริงเท่านั้น ระบุเหตุผลแทนไม่ได้
     // (ช่องไม่บังคับเว้นได้) ด่านตรวจทำเฉพาะตอนส่งผล ตอนบันทึกร่างยังขาดได้
-    const photoSlots = photoSlotsFor(vehicle.form_id);
+    const photoSlots = photoSlotsOf(template);
     const conditionPhotos = await InspectionFile.findAll({
       where: { inspection_id: inspectionId, file_kind: "condition" },
       attributes: ["file_index", "file_path"],

@@ -210,10 +210,20 @@ export default {
             if (this.readonly) this.detailOpen = false;
         },
 
+        // ปุ่ม "ดู" ในตาราง เลื่อนลงไปที่รายละเอียด / คลิกที่แถวเฉย ๆ ไม่เลื่อน จะได้ไล่คลิกดูหลายรายการได้
+        async openDetail(user) {
+            if (await this.select(user)) this.scrollToDetail();
+        },
+
         async editRow(user) {
             if (!(await this.select(user))) return;
             this.mode = "edit";
-            // มือถือเปิดเป็นหน้าต่างลอย ไม่ต้องเลื่อนจอ
+            this.scrollToDetail();
+        },
+
+        // แผงรายละเอียด/ฟอร์มอยู่ใต้ตาราง ถ้าไม่เลื่อนลงไปจะเหมือนกดแล้วไม่มีอะไรเกิดขึ้น
+        // มือถือเปิดเป็นหน้าต่างลอย ไม่ต้องเลื่อนจอ
+        scrollToDetail() {
             if (window.innerWidth < 768) return;
             this.$nextTick(() => {
                 this.$refs.detailPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -256,6 +266,7 @@ export default {
             this.selectedSectionId = null;
             this.mode = "create";
             this.detailOpen = true;
+            this.scrollToDetail();
         },
 
         cancel() {
@@ -481,6 +492,13 @@ export default {
                         </select>
                     </label>
                 </div>
+                <!-- 768px ขึ้นไป ปุ่มอยู่ใต้ตัวกรอง (แบบเดียวกับหน้าจัดการยานพาหนะ) มือถืออยู่ข้างช่องค้นหา -->
+                <div class="hidden md:block text-center">
+                    <button type="button" @click="applyFilter"
+                        class="mt-3 bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
+                        ค้นหา
+                    </button>
+                </div>
             </div>
 
             <!-- รายการ -->
@@ -561,7 +579,7 @@ export default {
                                         </span>
                                     </td>
                                     <td class="text-center py-2 px-2 whitespace-nowrap">
-                                        <button type="button" @click.stop="select(u)"
+                                        <button type="button" @click.stop="openDetail(u)"
                                             class="bg-white border border-line text-navy hover:bg-mist rounded-lg px-3 py-1 text-xs mr-1 transition-colors">
                                             ดู
                                         </button>
@@ -726,7 +744,7 @@ export default {
                             @change="onSectionChange"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 disabled:bg-gray-100 disabled:text-slate-600 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15">
                             <option :value="null">— สังกัดกอง —</option>
-                            <option v-for="s in sections" :key="s.unit_id" :value="s.unit_id">{{ s.abbr }}</option>
+                            <option v-for="s in sections" :key="s.unit_id" :value="s.unit_id">{{ s.abbr }} ({{ s.costctr }})</option>
                         </select>
                     </label>
 
@@ -738,7 +756,7 @@ export default {
                             <option value="">
                                 {{ selectedSectionId ? "— สังกัดแผนก —" : departments.length ? "— ไม่เลือกแผนก —" : "— ไม่มีแผนกขึ้นตรง —" }}
                             </option>
-                            <option v-for="d in departments" :key="d.unit_id" :value="d.unit_id">{{ d.abbr }}</option>
+                            <option v-for="d in departments" :key="d.unit_id" :value="d.unit_id">{{ d.abbr }} ({{ d.costctr }})</option>
                         </select>
                     </label>
 
