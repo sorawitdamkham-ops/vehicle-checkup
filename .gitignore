@@ -33,3 +33,11 @@ pnpm-debug.log*
 *.sln
 *.sw?
 
+# Personal notes and documents: keep on this computer only, not in git
+/*.txt
+/*.xlsx
+/report-context.md
+/cleanup-onelogin.bat
+/database/
+
+
