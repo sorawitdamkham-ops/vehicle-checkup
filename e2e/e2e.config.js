@@ -43,7 +43,13 @@ const USERS = {
   A3: { usercode: "300001", role: "admin" }, // คนละฝ่าย (อสก.)
   LOGIN: { usercode: "200003", role: "admin" }, // ใช้ทดสอบเข้า/ออกจากระบบ
   LOCK: { usercode: "200005", role: "admin" }, // ใช้ทดสอบล็อกบัญชี
+  NO_EMAIL: { usercode: "300002", role: "admin" }, // reset-db ลบอีเมลออก (ทดสอบขอ OTP)
+  INACTIVE: { usercode: "300003", role: "admin" }, // reset-db ปิดใช้งาน (ทดสอบขอ OTP)
+  NO_ACCESS: { usercode: "300004", role: "admin" }, // reset-db ถอดสิทธิ์รายปี (ทดสอบขอ OTP และเข้าสู่ระบบ)
 };
+
+// รหัสที่ไม่มีในระบบ (ทดสอบขอ OTP)
+const UNKNOWN_USERCODE = "999999";
 
 const OWNER_ORG = "O0002";
 
@@ -73,6 +79,7 @@ module.exports = {
   WEB_URL,
   PASSWORD,
   USERS,
+  UNKNOWN_USERCODE,
   OWNER_ORG,
   VEHICLES,
   authFile,

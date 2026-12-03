@@ -39,6 +39,45 @@ test("ใส่รหัสผ่านผิด 5 ครั้ง บัญช�
   await expect(page).toHaveURL(/\/login/);
 });
 
+// ── ขอ OTP (ปุ่ม "สร้างรหัสผ่านใหม่"): บอกผู้ใช้ตรง ๆ ว่าขอได้หรือไม่ได้เพราะอะไร ──
+// เทสต์ปิดการส่งอีเมล กรณีสำเร็จจึงไม่มีอีเมลออกไปจริง แต่หน้าจอยังไปขั้นกรอก OTP ตามปกติ
+async function requestOtp(page, usercode) {
+  await page.goto("login");
+  await page.getByRole("button", { name: "สร้างรหัสผ่านใหม่" }).click();
+  await page.locator("#fpUsercode").fill(usercode);
+  await page.getByRole("button", { name: "ส่งรหัส OTP" }).click();
+}
+
+const CANNOT_OTP = [
+  ["รหัสที่ไม่มีในระบบ", () => E.UNKNOWN_USERCODE, "ไม่พบรหัสพนักงานในระบบ กรุณาติดต่อ หวพ-ห. 60521"],
+  ["บัญชีที่ไม่มีอีเมล", () => E.USERS.NO_EMAIL.usercode, "บัญชีนี้ยังไม่มีอีเมลในระบบ กรุณาติดต่อ หวพ-ห. 60521"],
+  ["บัญชีที่ถูกระงับ", () => E.USERS.INACTIVE.usercode, "บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อ หวพ-ห. 60521"],
+  ["บัญชีที่ไม่มีสิทธิ์ปีนี้", () => E.USERS.NO_ACCESS.usercode, "บัญชีนี้ไม่มีสิทธิ์การใช้งาน กรุณาติดต่อ หวพ-ห. 60521"],
+];
+
+test("เข้าสู่ระบบด้วยบัญชีที่ไม่มีสิทธิ์ปีนี้: ข้อความเดียวกับตอนขอ OTP ไม่บอกปี", async ({ page }) => {
+  await h.login(page, E.USERS.NO_ACCESS.usercode);
+  await expect(page.locator(".error-msg")).toHaveText("บัญชีนี้ไม่มีสิทธิ์การใช้งาน กรุณาติดต่อ หวพ-ห. 60521");
+  await expect(page).toHaveURL(/\/login/);
+});
+
+for (const [label, code, message] of CANNOT_OTP) {
+  test(`ขอ OTP ด้วย${label}: บอกเหตุผลและช่องทางติดต่อ อยู่หน้าเดิม`, async ({ page }) => {
+    await requestOtp(page, code());
+    await expect(page.locator(".error-msg")).toHaveText(message);
+    await expect(page.locator("#fpUsercode")).toBeVisible(); // ยังอยู่ขั้นกรอกรหัสพนักงาน
+    await expect(page.locator("#fpOtp")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "ส่งรหัส OTP" })).toBeEnabled(); // ไม่ติดนับถอยหลัง
+  });
+}
+
+test("ขอ OTP ด้วยบัญชีที่ใช้ได้: ไปขั้นกรอก OTP และบอกอีเมลที่ส่งไป", async ({ page }) => {
+  await requestOtp(page, E.USERS.LOGIN.usercode);
+  await expect(page.locator(".info-msg")).toContainText("ส่งรหัส OTP ไปที่อีเมลที่ลงทะเบียนไว้แล้ว");
+  await expect(page.locator(".hint-msg")).toContainText("ส่งไปที่");
+  await expect(page.locator("#fpOtp")).toBeVisible();
+});
+
 test("admin พิมพ์ที่อยู่หน้าจัดการข้อมูลเอง ระบบพากลับหน้าหลัก", async ({ browser }, testInfo) => {
   const { context, page } = await h.openAs(browser, "A1", testInfo);
   await page.goto("manage");

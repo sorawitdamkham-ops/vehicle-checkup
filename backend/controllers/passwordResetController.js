@@ -4,10 +4,16 @@
 // จังหวะที่ 3 ใช้ "ความจำใน session" เป็นตัวยืนยันว่าเพิ่งผ่าน OTP มา
 // ไม่ใช้โทเคนที่ผู้ใช้ต้องกรอกเอง (ผู้ใช้ไม่ต้องรู้ว่ามีสิ่งนี้อยู่)
 //
-// หลักสำคัญ: ทุก endpoint ต้องไม่บอกว่ารหัสพนักงานนี้มีอยู่จริงหรือไม่
-// ไม่งั้นหน้า login จะกลายเป็นเครื่องมือไล่หารหัสพนักงานที่ใช้งานได้
+// ขอ OTP: บอกผู้ใช้ตรง ๆ ว่าขอไม่ได้เพราะอะไร และให้ติดต่อใคร (หัวหน้ากองสั่ง 2026-12-02)
+//   ไม่พบรหัสพนักงาน / ถูกระงับ / ไม่มีสิทธิ์ปีนี้ / ไม่มีอีเมล (เช็กตามลำดับนี้)
+//   -> แจ้งเหตุผล + ช่องทางติดต่อ (config/support.js)
+//   เดิมตอบข้อความกลางเหมือนกันทุกกรณี เพื่อไม่ให้รู้ว่ารหัสไหนมีจริง
+//   เปลี่ยนเพราะรหัสพนักงานไม่ใช่ความลับ และต่อให้รู้รหัสก็ยังต้องเข้าอีเมลของเจ้าของได้ถึงจะได้ OTP
+//   ส่วนการตรวจ OTP และตั้งรหัสใหม่ยังตอบแบบไม่บอกว่ามีบัญชีหรือไม่เหมือนเดิม
 const bcrypt = require("bcryptjs");
 const { ChkUser } = require("../models");
+const { withContact } = require("../config/support");
+const { checkAccess, NO_ACCESS_MESSAGE } = require("../services/accessYear");
 const otpService = require("../services/otpService");
 const { sendMail } = require("../services/mailer");
 const { passwordResetOtp } = require("../services/mailTemplates");
@@ -16,10 +22,8 @@ const PURPOSE = "reset";
 const MIN_PASSWORD_LEN = 8;
 const VERIFY_WINDOW_MINUTES = 10; // ผ่าน OTP แล้วมีเวลาตั้งรหัสใหม่กี่นาที
 
-// ข้อความเดียวที่ตอบกลับเสมอ ไม่ว่าจะเจอบัญชีหรือไม่
-const GENERIC_SENT =
-  "หากรหัสพนักงานนี้มีอยู่ในระบบ เราได้ส่งรหัส OTP ไปที่อีเมลที่ลงทะเบียนไว้แล้ว "
-  + "กรุณาตรวจสอบกล่องจดหมาย (รวมถึงอีเมลขยะ)";
+// ขอ OTP สำเร็จ (หน้าเว็บแสดงอีเมลแบบปิดบางส่วนต่อท้ายให้อีกบรรทัด)
+const OTP_SENT = "ส่งรหัส OTP ไปที่อีเมลที่ลงทะเบียนไว้แล้ว กรุณาตรวจสอบกล่องจดหมาย (รวมถึงอีเมลขยะ)";
 
 const clientIp = (req) =>
   (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.ip || null;
@@ -48,15 +52,22 @@ exports.forgotPassword = async (req, res) => {
     // บัญชีที่ถูกล็อกชั่วคราวยังขอ OTP ได้
     // เพราะคนที่ลืมรหัสจริง ๆ มักกรอกผิดจนโดนล็อกก่อนแล้วค่อยนึกได้ว่ามีปุ่มนี้
     // ถ้าห้ามจะกลายเป็นทางตัน
-    const usable = user && user.is_active && user.email;
-
-    if (!usable) {
-      // ไม่มีบัญชี / ปิดใช้งาน / ไม่มีอีเมล -> ตอบเหมือนกรณีสำเร็จ
-      // แต่จดไว้ใน log ให้ผู้ดูแลตามได้
-      if (user && !user.email) {
-        console.warn(`[reset] ${usercode} ไม่มีอีเมลในระบบ ต้องให้ผู้ดูแลเพิ่มอีเมลที่หน้าจัดการผู้ใช้`);
-      }
-      return res.json({ message: GENERIC_SENT });
+    // ขอไม่ได้ -> บอกเหตุผลตรง ๆ พร้อมช่องทางติดต่อ ไม่สร้าง OTP
+    if (!user) {
+      return res.status(404).json({ message: withContact("ไม่พบรหัสพนักงานในระบบ"), code: "NOT_FOUND" });
+    }
+    if (!user.is_active) {
+      return res.status(403).json({ message: withContact("บัญชีนี้ถูกระงับการใช้งาน"), code: "INACTIVE" });
+    }
+    // ไม่มีสิทธิ์ปีนี้ เช็กก่อนอีเมล เพราะต่อให้มีอีเมลก็เข้าสู่ระบบไม่ได้อยู่ดี
+    // ใช้กติกาเดียวกับตอนเข้าสู่ระบบ (superadmin ผ่านทุกปี)
+    const access = await checkAccess(user);
+    if (!access.allowed) {
+      return res.status(403).json({ message: NO_ACCESS_MESSAGE, code: "NO_ACCESS_THIS_YEAR" });
+    }
+    if (!user.email) {
+      console.warn(`[reset] ${usercode} ไม่มีอีเมลในระบบ ต้องให้ผู้ดูแลเพิ่มอีเมลที่หน้าจัดการผู้ใช้`);
+      return res.status(400).json({ message: withContact("บัญชีนี้ยังไม่มีอีเมลในระบบ"), code: "NO_EMAIL" });
     }
 
     const limit = await otpService.checkRateLimit(user.user_id, PURPOSE);
@@ -87,7 +98,7 @@ exports.forgotPassword = async (req, res) => {
     }
 
     return res.json({
-      message: GENERIC_SENT,
+      message: OTP_SENT,
       // บอกแค่อีเมลที่ปกปิดไว้ ช่วยให้ผู้ใช้รู้ว่าต้องไปเปิดกล่องไหน
       email_hint: maskEmail(user.email),
       expire_minutes: otp.expireMinutes,

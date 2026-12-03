@@ -10,6 +10,11 @@
 //                  เขียนรองรับไว้เผื่อเปลี่ยนไปใช้ภายหลัง ยังไม่เปิดใช้
 
 const ChkUserYear = require("../models/chk_user_year");
+const { withContact } = require("../config/support");
+
+// ข้อความเมื่อไม่มีสิทธิ์ปีนี้ ใช้ทั้งตอนเข้าสู่ระบบและตอนขอ OTP ให้ผู้ใช้เห็นเหมือนกัน
+// ไม่บอกปี (หัวหน้ากองสั่ง 2026-12-03)
+const NO_ACCESS_MESSAGE = withContact("บัญชีนี้ไม่มีสิทธิ์การใช้งาน");
 
 const MODE = (process.env.ACCESS_YEAR_MODE || "calendar").toLowerCase();
 
@@ -43,5 +48,6 @@ async function checkAccess(user, date = new Date()) {
 module.exports = {
   currentAccessYear,
   checkAccess,
+  NO_ACCESS_MESSAGE,
   ACCESS_YEAR_MODE: MODE,
 };

@@ -94,6 +94,14 @@ async function addTestData(conn) {
     [thaiYear, thaiYear + 1],
   );
 
+  // บัญชีสำหรับทดสอบขอ OTP ไม่ได้: ไม่มีอีเมล / ถูกระงับ
+  await conn.query("UPDATE chk_users SET email = NULL WHERE usercode = ?", [E.USERS.NO_EMAIL.usercode]);
+  await conn.query("UPDATE chk_users SET is_active = 0 WHERE usercode = ?", [E.USERS.INACTIVE.usercode]);
+  await conn.query(
+    "DELETE y FROM chk_user_year y JOIN chk_users u ON u.user_id = y.user_id WHERE u.usercode = ?",
+    [E.USERS.NO_ACCESS.usercode],
+  );
+
   let i = 0;
   for (const v of Object.values(E.VEHICLES)) {
     i++;

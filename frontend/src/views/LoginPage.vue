@@ -334,7 +334,7 @@ export default {
            ใช้ปุ่มขอบกรมท่าพื้นขาว เพื่อไม่ให้แย่งความสำคัญกับปุ่มเข้าสู่ระบบ -->
       <div class="first-time">
         <p class="first-time-text">สร้างรหัสผ่านสำหรับการใช้งานครั้งแรก หรือลืมรหัสผ่าน</p>
-        <button type="button" class="btn-first-time" @click="openForgot">สร้างรหัสผ่านใหม่</button>
+        <button type="button" class="btn-first-time" @click="openForgot">สร้างรหัสผ่านใหม่ / ลืมรหัสผ่าน</button>
       </div>
     </div>
   </div>

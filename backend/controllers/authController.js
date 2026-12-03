@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 const ChkUser = require("../models/chk_user");
 const ChkOrganize = require("../models/chk_organize");
-const { checkAccess, currentAccessYear } = require("../services/accessYear");
+const { checkAccess, currentAccessYear, NO_ACCESS_MESSAGE } = require("../services/accessYear");
 
 // ── ค่าคงที่ ────────────────────────────────────────────
 const MAX_FAILED = 5;                 // ล็อกบัญชีหลังผิดกี่ครั้ง
@@ -71,7 +71,7 @@ exports.login = async (req, res) => {
 
     if (!access.allowed) {
       return res.status(403).json({
-        message: `บัญชีนี้ไม่มีสิทธิ์ใช้งานระบบในปี ${access.year} กรุณาติดต่อผู้ดูแลระบบ`,
+        message: NO_ACCESS_MESSAGE, // ข้อความเดียวกับตอนขอ OTP ไม่บอกปี
         code: "NO_ACCESS_THIS_YEAR",
         year: access.year,
       });
