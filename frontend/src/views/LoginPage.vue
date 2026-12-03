@@ -2,10 +2,11 @@
 import api from "@/services/api";
 import store from "@/store";
 import BusySpinner from "@/components/BusySpinner.vue";
+import PasswordToggle from "@/components/PasswordToggle.vue";
 
 export default {
   name: "LoginPage",
-  components: { BusySpinner },
+  components: { BusySpinner, PasswordToggle },
 
   data() {
     return {
@@ -14,6 +15,9 @@ export default {
       loginError: "",
       loginInfo: "",
       loginLoading: false,
+
+      // ปุ่มลูกตา: ช่องไหนกำลังแสดงรหัสผ่านอยู่ (แยกกันทีละช่อง)
+      showPw: { login: false, newPw: false, confirm: false },
 
       // ── ลืมรหัสผ่าน ──
       // step: "" = ไม่ได้อยู่ในขั้นตอนนี้ | ask = ขอ OTP | verify = กรอก OTP | reset = ตั้งรหัสใหม่
@@ -85,6 +89,8 @@ export default {
       this.fpForm = { usercode: "", otp: "", newPw: "", confirm: "" };
       this.fpError = "";
       this.fpInfo = "";
+      // ออกจากขั้นตอนนี้แล้วกลับมาใหม่ ต้องเริ่มที่ซ่อนรหัสเสมอ
+      this.showPw = { login: false, newPw: false, confirm: false };
     },
 
     // นับถอยหลังปุ่มขอรหัสใหม่ กันกดรัวจนโควตาอีเมลหมด
@@ -274,13 +280,21 @@ export default {
 
         <div class="form-group">
           <label for="fpNewPw">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</label>
-          <input id="fpNewPw" v-model="fpForm.newPw" type="password" required minlength="8"
-            autocomplete="new-password" />
+          <div class="pw-field">
+            <input id="fpNewPw" v-model="fpForm.newPw" :type="showPw.newPw ? 'text' : 'password'" required minlength="8"
+              autocomplete="new-password" />
+            <PasswordToggle class="pw-toggle" target="fpNewPw" :shown="showPw.newPw"
+              @toggle="showPw.newPw = !showPw.newPw" />
+          </div>
         </div>
         <div class="form-group">
           <label for="fpConfirm">ยืนยันรหัสผ่านใหม่</label>
-          <input id="fpConfirm" v-model="fpForm.confirm" type="password" required minlength="8"
-            autocomplete="new-password" />
+          <div class="pw-field">
+            <input id="fpConfirm" v-model="fpForm.confirm" :type="showPw.confirm ? 'text' : 'password'" required
+              minlength="8" autocomplete="new-password" />
+            <PasswordToggle class="pw-toggle" target="fpConfirm" :shown="showPw.confirm"
+              @toggle="showPw.confirm = !showPw.confirm" />
+          </div>
         </div>
 
         <p v-if="fpError" class="error-msg">{{ fpError }}</p>
@@ -317,8 +331,12 @@ export default {
 
         <div class="form-group">
           <label for="password" class="text-left">รหัสผ่าน</label>
-          <input id="password" v-model="form.password" type="password" required autocomplete="current-password"
-            placeholder="กรอกรหัสผ่าน" />
+          <div class="pw-field">
+            <input id="password" v-model="form.password" :type="showPw.login ? 'text' : 'password'" required
+              autocomplete="current-password" placeholder="กรอกรหัสผ่าน" />
+            <PasswordToggle class="pw-toggle" target="password" :shown="showPw.login"
+              @toggle="showPw.login = !showPw.login" />
+          </div>
         </div>
 
         <p v-if="loginInfo" class="info-msg">{{ loginInfo }}</p>
@@ -500,6 +518,59 @@ export default {
   background: #fff;
   border-color: var(--navy);
   box-shadow: 0 0 0 3px rgba(11, 42, 91, 0.12);
+}
+
+/* ── ช่องรหัสผ่าน + ปุ่มลูกตา ──
+   กล่องครอบเป็น relative แล้ววางปุ่มแบบ absolute ทับมุมขวาของช่องกรอก
+   ช่องกรอกเว้นขอบขวาเท่าความกว้างปุ่ม ตัวอักษรจะได้ไม่วิ่งไปอยู่ใต้ปุ่ม */
+.pw-field {
+  position: relative;
+  display: flex;
+}
+
+/* เขียนให้เจาะจงกว่า .form-group input เพราะกฎจอมือถือด้านล่างตั้ง padding ใหม่ทั้งชุด
+   ถ้าเจาะจงเท่ากัน กฎมือถือที่อยู่ท้ายไฟล์จะทับขอบขวานี้ ตัวอักษรจะไปอยู่ใต้ปุ่ม */
+.form-group .pw-field input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 2.75em;
+}
+
+/* Edge มีปุ่มดูรหัสของตัวเองในช่อง password จะได้ลูกตา 2 อัน จึงซ่อนของ Edge */
+.pw-field input::-ms-reveal,
+.pw-field input::-ms-clear {
+  display: none;
+}
+
+.pw-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2.75em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 0 0.5em 0.5em 0;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.pw-toggle:hover {
+  color: var(--navy);
+}
+
+.pw-toggle:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+/* svg อยู่ข้างในคอมโพเนนต์ลูก สไตล์แบบ scoped ของหน้านี้เข้าไม่ถึง จึงต้องใช้ :deep */
+.pw-toggle :deep(svg) {
+  width: 1.25em;
+  height: 1.25em;
 }
 
 .error-msg {

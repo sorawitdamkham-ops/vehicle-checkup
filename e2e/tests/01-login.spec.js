@@ -10,6 +10,22 @@ test("รหัสผ่านผิด: แจ้งเตือนและบ
   await expect(page).toHaveURL(/\/login/);
 });
 
+test("ปุ่มลูกตา: กดแล้วเห็นรหัสผ่าน กดอีกครั้งซ่อน ค่าที่พิมพ์ไม่หาย และเคอร์เซอร์ยังอยู่ในช่อง", async ({ page }) => {
+  await page.goto("login");
+  const pw = page.locator("#password");
+  await pw.fill("Secret#123");
+  await expect(pw).toHaveAttribute("type", "password");
+
+  await page.getByRole("button", { name: "แสดงรหัสผ่าน" }).click();
+  await expect(pw).toHaveAttribute("type", "text");
+  await expect(pw).toHaveValue("Secret#123");
+  await expect(pw).toBeFocused();
+
+  await page.getByRole("button", { name: "ซ่อนรหัสผ่าน" }).click();
+  await expect(pw).toHaveAttribute("type", "password");
+  await expect(pw).toHaveValue("Secret#123");
+});
+
 test("เข้าสู่ระบบได้ ออกจากระบบแล้วกดย้อนกลับก็ไม่เห็นหน้าเดิม", async ({ page }) => {
   await h.login(page, E.USERS.LOGIN.usercode);
   await expect(page).toHaveURL(/\/admin/);
