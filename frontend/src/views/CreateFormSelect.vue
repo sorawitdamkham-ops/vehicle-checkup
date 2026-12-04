@@ -1,5 +1,5 @@
 <script>
-import Swal from "@/utils/swal";
+import Swal, { escapeHtml } from "@/utils/swal";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
 
@@ -17,6 +17,8 @@ export default {
       pageSize: 25,
       // กำลังสร้างแผน เลือกรถหลายคันจะใช้เวลาสักพัก ระหว่างนี้ปุ่มกดซ้ำไม่ได้
       submitting: false,
+      // หน้าต่างยืนยันก่อนสร้างแผนเปิดอยู่ (กันกดซ้ำ แต่ไม่ให้ปุ่มขึ้นว่ากำลังดำเนินการ)
+      confirming: false,
     };
   },
 
@@ -172,7 +174,7 @@ export default {
         return;
       }
       // กด Enter ในช่องค้นหาก็ส่งฟอร์มได้ จึงกันซ้ำที่นี่ด้วย ไม่ใช่แค่ปิดปุ่ม
-      if (this.submitting) return;
+      if (this.submitting || this.confirming) return;
 
       // ดูรถของหน่วยงานอื่นได้ แต่สร้างแผนได้เฉพาะหน่วยงานในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
       // costctr ของหน่วยงานที่เลือกคือรหัสฝ่าย จึงเทียบกับ orgid ของผู้ใช้ได้ตรง ๆ
@@ -182,6 +184,28 @@ export default {
         this.notify("error", "สร้างแผนไม่ได้", "ไม่สามารถสร้างแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้");
         return;
       }
+
+      // ถามยืนยันก่อนสร้าง (เช็กเรื่องฝ่ายก่อน จะได้ไม่ถามแล้วค่อยบอกว่าสร้างไม่ได้)
+      // บอกหน่วยงาน ปี และทะเบียนให้ทวน เกิน 5 คันบอกจำนวนที่เหลือ แบบเดียวกับหน้าลบแผน
+      const chosen = this.vehicles.filter((v) => this.selectedVehicles.includes(v.vehicle_id));
+      const plates = chosen.map((v) => v.plate_no || "ไม่มีทะเบียน");
+      const more = plates.length > 5 ? ` และอีก ${plates.length - 5} คัน` : "";
+      const orgText = this.receivedOrg?.abbr || this.receivedOrg?.name || "-";
+      this.confirming = true;
+      let confirm;
+      try {
+        confirm = await Swal.fire({
+          icon: "question",
+          title: `สร้างแผนการตรวจ ${chosen.length} คัน?`,
+          html: `หน่วยงาน <b>${escapeHtml(orgText)}</b> ปี <b>${escapeHtml(this.receivedYear)}</b><br>`
+            + escapeHtml(plates.slice(0, 5).join(", ") + more),
+          showCancelButton: true,
+          confirmButtonText: "สร้างแผน",
+        });
+      } finally {
+        this.confirming = false;
+      }
+      if (!confirm.isConfirmed) return;
 
       this.submitting = true;
       try {

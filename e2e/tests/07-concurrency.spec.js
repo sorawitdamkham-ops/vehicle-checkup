@@ -182,7 +182,8 @@ test.describe.serial("หลายคนใช้งานพร้อมกั�
         "SELECT file_index, file_path FROM chk_inspectionfiles WHERE inspection_id = ? AND file_kind = 'condition' ORDER BY file_index",
         [inspectionId],
       );
-      expect(files.map((f) => f.file_index), `${who}: ต้องมีรูปครบช่อง 1-6`).toEqual([1, 2, 3, 4, 5, 6]);
+      // รถทดสอบทั้งสองคันเป็นรถยนต์ (แบบ 1 และ 2) จึงมี 8 ช่อง
+      expect(files.map((f) => f.file_index), `${who}: ต้องมีรูปครบช่อง 1-8`).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
       for (const f of files) {
         // ชื่อไฟล์ขึ้นต้นด้วยเลขรอบตรวจที่อัปโหลด ต้องตรงกับงานของตัวเอง
         expect(f.file_path, `${who}: รูปต้องเป็นของงานตัวเอง`).toContain(`insp${inspectionId}-`);

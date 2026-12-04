@@ -63,6 +63,11 @@ async function createPlan(page, plateNo) {
   await row.locator('input[type="checkbox"]').check();
   await page.getByRole("button", { name: "สร้างแผนการตรวจ", exact: true }).click();
 
+  // หน้าต่างยืนยันก่อนสร้าง บอกจำนวนและทะเบียนให้ทวน
+  await expect(swal(page)).toContainText("สร้างแผนการตรวจ 1 คัน?");
+  await expect(swal(page)).toContainText(plateNo);
+  await swalClick(page, "สร้างแผน");
+
   await expect(swal(page)).toContainText("สร้างแผนเรียบร้อย");
   await swalClick(page, "ตกลง");
 }
@@ -100,18 +105,26 @@ async function fillInspection(page, { mileage = "50000", torPass = false } = {})
   await uploadPhotos(page);
 }
 
-// รูปประกอบ 6 ช่อง (ช่องเลือกไฟล์ซ่อนอยู่ แนบไฟล์ตรงได้เลย ไม่ต้องกดปุ่ม)
-async function uploadPhotos(page) {
-  const photos = page.locator("section").filter({
+// รูปประกอบทุกช่องของรอบตรวจ (รถยนต์ 8 / จักรยานยนต์ 6) ช่องเลือกไฟล์ซ่อนอยู่ แนบไฟล์ตรงได้เลย
+// expectedCount: ตรวจจำนวนช่องด้วย (ไม่ส่งมา = ใช้ตามที่หน้าเว็บแสดง)
+function photoSection(page) {
+  return page.locator("section").filter({
     has: page.getByRole("heading", { name: /ภาพถ่ายประกอบการตรวจ/ }),
   });
+}
+
+async function uploadPhotos(page, { expectedCount } = {}) {
+  const photos = photoSection(page);
   const inputs = photos.locator('input[type="file"]');
-  await expect(inputs).toHaveCount(6);
-  for (let i = 0; i < 6; i++) {
+  await expect(inputs.first()).toBeAttached();
+  if (expectedCount) await expect(inputs).toHaveCount(expectedCount);
+  const count = await inputs.count();
+  for (let i = 0; i < count; i++) {
     await inputs.nth(i).setInputFiles(PHOTO);
     await expect(photos.getByRole("button", { name: "เปลี่ยนรูป" })).toHaveCount(i + 1);
   }
-  await expect(photos).toContainText("แนบแล้ว 6/6 รูป");
+  await expect(photos).toContainText(`แนบแล้ว ${count}/${count} รูป`);
+  return count;
 }
 
 // ── 4. ติ๊กรับรองแล้วส่งผล ──
@@ -160,6 +173,7 @@ module.exports = {
   startInspection,
   fillInspection,
   uploadPhotos,
+  photoSection,
   certifyAndSubmit,
   assignSigner,
   openSignDetail,

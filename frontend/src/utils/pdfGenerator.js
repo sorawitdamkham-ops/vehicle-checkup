@@ -3,7 +3,7 @@
 //   หน้า 1  โหลดแบบฟอร์มต้นแบบ (vehicle_form.pdf ใบเดียวใช้ทุกแบบตรวจ)
 //           แล้วพ่นข้อมูลลงตามพิกัดใน vehicleFormTemplate.js
 //   ถัดไป   สร้างเอง: รายละเอียดการดัดแปลง เฉพาะรถที่ตอบว่า "มี"
-//   ท้ายสุด สร้างเอง: รูปถ่ายประกอบการตรวจ 6 ช่อง
+//   ท้ายสุด สร้างเอง: รูปถ่ายประกอบการตรวจ (รถยนต์ 8 / จักรยานยนต์ 6 / รอบเก่า 6 ช่อง) หน้าเดียว
 //
 // ข้อมูลทั้งหมดมาจาก endpoint ที่มีอยู่แล้ว ไม่ต้องมี API เฉพาะสำหรับ PDF
 
@@ -654,17 +654,21 @@ async function drawModifyPages(pdfDoc, font, data, subtitle, loadImage) {
 async function drawPhotoPage(pdfDoc, font, data, subtitle, loadImage) {
   const page = startAttachmentPage(pdfDoc, font, "ภาพถ่ายประกอบการตรวจสภาพ", subtitle);
 
-  const { cols, rows, gap, captionHeight } = A.photoGrid;
-  const usableW = A.size[0] - A.margin * 2;
-  const cellW = (usableW - gap * (cols - 1)) / cols;
-  const cellH = (A.contentTopY - A.bottomY - gap * (rows - 1)) / rows;
-
   // ชื่อช่องตามแบบตรวจ ชุดที่ล็อกไว้ตอนเริ่มตรวจ (แก้ชื่อภายหลัง PDF เก่าไม่เปลี่ยน)
   // รอบตรวจเดิมที่ผู้ตรวจตั้งชื่อไว้เองยังใช้ชื่อเดิม
   // ช่องบังคับต้องมีรูปก่อนส่งผล ช่องว่างจึงมีแค่ช่องไม่บังคับ (เช่น รถไม่มีกระบะ)
   const slotDefs = data.detail.photo_slots || [];
 
-  for (let i = 0; i < cols * rows; i += 1) {
+  // จำนวนแถวตามจำนวนช่องของรอบตรวจ ทุกรูปอยู่ในหน้าเดียว
+  // 6 ช่อง (รถจักรยานยนต์ / รอบเก่า) = 3 แถวเท่าเดิม / 8 ช่อง (รถยนต์) = 4 แถว รูปเล็กลง
+  const { cols, rows: minRows, gap, captionHeight } = A.photoGrid;
+  const slotCount = Math.max(slotDefs.length, data.slots.length, 1);
+  const rows = Math.max(minRows, Math.ceil(slotCount / cols));
+  const usableW = A.size[0] - A.margin * 2;
+  const cellW = (usableW - gap * (cols - 1)) / cols;
+  const cellH = (A.contentTopY - A.bottomY - gap * (rows - 1)) / rows;
+
+  for (let i = 0; i < Math.min(slotCount, cols * rows); i += 1) {
     const slot = data.slots[i] || {};
     const def = slotDefs[i] || {};
     const col = i % cols;

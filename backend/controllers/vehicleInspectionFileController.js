@@ -1,6 +1,6 @@
 // ไฟล์แนบของรอบตรวจสภาพ มี 4 ชนิด เก็บในตาราง chk_inspectionfiles ตารางเดียว
 //
-//   condition     รูปสภาพรถ        6 ช่องตายตัว อ้างแถวด้วย file_index 1-6
+//   condition     รูปสภาพรถ        ช่องตายตัวตามรอบตรวจ (รถยนต์ 8 / จักรยานยนต์ 6 / รอบเก่า 6) อ้างแถวด้วย file_index
 //                                   ชื่อช่องและช่องบังคับอยู่ที่ services/photoSlots.js
 //   modify_photo  รูปจุดที่ดัดแปลง  โหมดรายการ อ้างแถวด้วย id
 //   modify_doc    เอกสารแนบ        โหมดรายการ อ้างแถวด้วย id
@@ -32,18 +32,21 @@ const path = require("path");
 const { ChkCheckupplan, ChkInspection, ChkVehicle, InspectionFile } = require("../models");
 const { canActOn, ownerLabel } = require("../services/orgAccess");
 const { convertHeicToJpeg } = require("../services/imageConvert");
+const { loadTemplateFor } = require("../services/criteriaService");
+const { photoSlotsOf } = require("../services/photoSlots");
 
 const STATUS_DONE = 6; // เสร็จสิ้น (ปิดงานแล้ว)
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads");
 
-const MAX_SLOTS = 6; // จำนวนช่องรูปสภาพรถ คงเดิมไม่เปลี่ยน
+// จำนวนช่องรูปสภาพรถไม่ตายตัวแล้ว: รถยนต์ 8 / รถจักรยานยนต์ 6 และรอบที่เริ่มก่อนเปลี่ยนยังเป็น 6
+// ใช้ตามช่องของรอบตรวจนั้น (ชื่อที่ล็อกไว้ตอนเริ่มตรวจ) ดู slotCountOf ข้างล่าง
 
 // เพดานกันดิสก์เต็ม ไม่ใช่ข้อจำกัดเชิงธุรกิจ
 // รถที่ดัดแปลง 30 จุดไม่มีจริง ถ้าถึงเพดานนี้แปลว่ามีอะไรผิดปกติ
 const LIST_HARD_CAP = 30;
 
 const KINDS = {
-  condition: { mode: "slots", maxSlots: MAX_SLOTS, noun: "รูป", label: "รูปสภาพรถ" },
+  condition: { mode: "slots", noun: "รูป", label: "รูปสภาพรถ" },
   modify_photo: { mode: "list", noun: "รูป", label: "รูปจุดที่ดัดแปลง" },
   modify_doc: { mode: "list", noun: "เอกสาร", label: "เอกสารแนบ" },
   defect_photo: { mode: "list", noun: "รูป", label: "รูปจุดชำรุด" },
@@ -58,9 +61,9 @@ function parseKind(value) {
   return KINDS[kind] ? kind : null;
 }
 
-function parseSlot(value) {
+function parseSlot(value, maxSlots) {
   const slot = Number(value);
-  return Number.isInteger(slot) && slot >= 1 && slot <= MAX_SLOTS ? slot : null;
+  return Number.isInteger(slot) && slot >= 1 && slot <= maxSlots ? slot : null;
 }
 
 function parseId(value) {
@@ -78,13 +81,13 @@ async function loadEditableContext(inspectionId, user) {
   const plan = await ChkCheckupplan.findByPk(inspection.plan_id);
   if (!plan) return { error: { code: 404, message: "ไม่พบแผนการตรวจของรอบนี้" } };
 
-  const vehicle = await ChkVehicle.findByPk(plan.vehicle_id, { attributes: ["orgid"] });
+  const vehicle = await ChkVehicle.findByPk(plan.vehicle_id, { attributes: ["orgid", "form_id"] });
   const vehicleOrgid = vehicle ? vehicle.orgid : null;
   const canAct = canActOn(user, vehicleOrgid);
 
   const editable = (plan.statusid !== STATUS_DONE || user.role === "superadmin") && canAct;
 
-  return { inspection, plan, editable, canAct, vehicleOrgid };
+  return { inspection, plan, editable, canAct, vehicleOrgid, formId: vehicle ? vehicle.form_id : null };
 }
 
 // ลบไฟล์จริงออกจากดิสก์ ไม่ให้ไฟล์ขยะค้าง
@@ -110,6 +113,12 @@ const rowJson = (row) => ({
   file_path: row.file_path || null,
   uploaded_at: row.uploaded_at,
 });
+
+// จำนวนช่องรูปสภาพรถของรอบตรวจ ตามชื่อชุดที่ล็อกไว้ตอนเริ่มตรวจ (รอบเก่า 6 / รถยนต์รอบใหม่ 8)
+async function slotCountOf(ctx) {
+  const template = ctx.formId ? await loadTemplateFor(ctx.formId, ctx.inspection.criteria_snapshot) : null;
+  return photoSlotsOf(template).length;
+}
 
 // รวมขั้นตอนเปิดหัวเรื่องที่ทุก endpoint ต้องทำเหมือนกัน
 // คืน { error } ถ้าไม่ผ่าน เพื่อให้ผู้เรียกตัดสินใจเองว่าจะเก็บกวาดไฟล์ด้วยไหม
@@ -144,7 +153,10 @@ async function prepare(req, { requireEditable }) {
     };
   }
 
-  return { inspectionId, kind, config: KINDS[kind], editable: ctx.editable };
+  // โหมดช่องตายตัว: จำนวนช่องของรอบตรวจนี้
+  const slotCount = KINDS[kind].mode === "slots" ? await slotCountOf(ctx) : 0;
+
+  return { inspectionId, kind, config: KINDS[kind], editable: ctx.editable, slotCount };
 }
 
 // ───────────────────────────────────────────────────────────
@@ -170,7 +182,7 @@ exports.list = async (req, res) => {
       });
     }
 
-    // โหมดช่องตายตัว: คืน 6 ช่องเสมอ ช่องที่ยังไม่มีรูปจะเป็นค่าว่าง
+    // โหมดช่องตายตัว: คืนครบทุกช่องของรอบตรวจนี้เสมอ ช่องที่ยังไม่มีรูปจะเป็นค่าว่าง
     // หน้าเว็บจะได้วาดตารางได้ตรง ๆ (รูปแบบคำตอบเดิม ห้ามเปลี่ยน)
     const byIndex = {};
     rows.forEach((row) => {
@@ -178,7 +190,7 @@ exports.list = async (req, res) => {
     });
 
     const slots = [];
-    for (let i = 1; i <= MAX_SLOTS; i += 1) {
+    for (let i = 1; i <= p.slotCount; i += 1) {
       const row = byIndex[i];
       slots.push({
         file_index: i,
@@ -193,7 +205,7 @@ exports.list = async (req, res) => {
       kind: p.kind,
       slots,
       editable: p.editable,
-      max_slots: MAX_SLOTS,
+      max_slots: p.slotCount,
     });
   } catch (error) {
     console.error("list inspection files error:", error);
@@ -219,9 +231,9 @@ exports.upload = async (req, res) => {
     if (p.error) return await reject(p.error.code, p.error.message);
     if (!req.file) return await reject(400, "ไม่พบไฟล์ที่อัปโหลด");
 
-    const slot = p.config.mode === "slots" ? parseSlot(req.body.file_index) : null;
+    const slot = p.config.mode === "slots" ? parseSlot(req.body.file_index, p.slotCount) : null;
     if (p.config.mode === "slots" && !slot) {
-      return await reject(400, `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}`);
+      return await reject(400, `ช่องรูปต้องอยู่ระหว่าง 1-${p.slotCount}`);
     }
 
     if (p.config.mode === "list") {
@@ -322,8 +334,8 @@ exports.updateTitle = async (req, res) => {
       return res.json({ message: "บันทึกคำกำกับเรียบร้อย", item: rowJson(row) });
     }
 
-    const slot = parseSlot(req.params.file_index);
-    if (!slot) return res.status(400).json({ message: `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}` });
+    const slot = parseSlot(req.params.file_index, p.slotCount);
+    if (!slot) return res.status(400).json({ message: `ช่องรูปต้องอยู่ระหว่าง 1-${p.slotCount}` });
 
     const [row] = await InspectionFile.findOrCreate({
       where: { inspection_id: p.inspectionId, file_kind: p.kind, file_index: slot },
@@ -361,8 +373,8 @@ exports.remove = async (req, res) => {
       if (!fileId) return res.status(400).json({ message: "รหัสไฟล์ไม่ถูกต้อง" });
       where.id = fileId;
     } else {
-      const slot = parseSlot(req.params.file_index);
-      if (!slot) return res.status(400).json({ message: `ช่องรูปต้องอยู่ระหว่าง 1-${MAX_SLOTS}` });
+      const slot = parseSlot(req.params.file_index, p.slotCount);
+      if (!slot) return res.status(400).json({ message: `ช่องรูปต้องอยู่ระหว่าง 1-${p.slotCount}` });
       where.file_index = slot;
     }
 

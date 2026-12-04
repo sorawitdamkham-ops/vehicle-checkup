@@ -7,6 +7,17 @@ test("แก้ชื่อรูปแล้วออกจากหน้า: 
   const { context, page } = await h.openAs(browser, "S1", testInfo);
   await page.goto("manage/criteria");
 
+  // จำนวนช่องรูปตามประเภทรถ: รถยนต์ 8 ช่อง (6 = เลขไมล์ บังคับ) / รถจักรยานยนต์ 6 ช่อง
+  await page.getByRole("button", { name: /แบบ 04/ }).click();
+  await expect(page.getByRole("heading", { name: "รูปประกอบการตรวจ (6 ช่อง)" })).toBeVisible();
+  await expect(page.getByLabel("ชื่อภาพช่องที่ 6").filter({ visible: true })).toHaveValue("ภาพหน้าปัดเลขไมล์");
+  await expect(page.getByLabel("ชื่อภาพช่องที่ 7").filter({ visible: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /แบบ 01/ }).click();
+  await expect(page.getByRole("heading", { name: "รูปประกอบการตรวจ (8 ช่อง)" })).toBeVisible();
+  await expect(page.getByLabel("ชื่อภาพช่องที่ 6").filter({ visible: true })).toHaveValue("ภาพหน้าปัดเลขไมล์");
+  await expect(page.getByLabel("ชื่อภาพช่องที่ 8").filter({ visible: true })).toHaveValue("กระบะ / ห้องโดยสาร");
+  await expect(page.getByLabel("บังคับแนบรูปช่องที่ 6").filter({ visible: true })).toHaveAttribute("aria-checked", "true");
+
   const slot5 = page.getByLabel("ชื่อภาพช่องที่ 5").filter({ visible: true });
   const original = await slot5.inputValue();
   await slot5.fill("ภาพห้องเครื่องยนต์ (E2E)");

@@ -7,7 +7,7 @@
 import api from "@/services/api";
 import { getPlanYears } from "@/utils/yearOptions";
 import { statusColor, RESULT_COLORS } from "@/utils/statusPalette";
-import { ageText, plateText, scoreText, byPlate } from "@/utils/dashboardFormat";
+import { ageText, plateText, scoreText, byPlate, snapshotNote } from "@/utils/dashboardFormat";
 import StatusDoughnut from "@/components/dashboard/StatusDoughnut.vue";
 import StatusBars from "@/components/dashboard/StatusBars.vue";
 import StatusCards from "@/components/dashboard/StatusCards.vue";
@@ -16,7 +16,7 @@ import TablePager from "@/components/dashboard/TablePager.vue";
 import OrgPicker from "@/components/dashboard/OrgPicker.vue";
 import VehicleDetailModal from "@/components/dashboard/VehicleDetailModal.vue";
 
-const PAGE_SIZE = 20;
+import { loadPageSize, savePageSize, rowsPerPage } from "@/utils/pageSizePref";
 
 export default {
   name: "DashboardOrg",
@@ -42,7 +42,7 @@ export default {
       activeResult: null, // 'pass' | 'fail' | null
       search: "",
       page: 1,
-      pageSize: PAGE_SIZE,
+      pageSize: loadPageSize(), // แถวต่อหน้าที่เลือก 0 = ทั้งหมด (จำไว้ในเครื่อง)
       detail: null, // แถวรถที่เปิดหน้าต่างรายละเอียดอยู่
       resultColors: RESULT_COLORS,
     };
@@ -114,12 +114,16 @@ export default {
         })
         .sort(byPlate);
     },
+    // จำนวนแถวที่ตัดจริง ("ทั้งหมด" = ทุกแถวที่กรองแล้ว)
+    perPage() {
+      return rowsPerPage(this.pageSize, this.filteredRows.length);
+    },
     pageCount() {
-      return Math.max(1, Math.ceil(this.filteredRows.length / PAGE_SIZE));
+      return Math.max(1, Math.ceil(this.filteredRows.length / this.perPage));
     },
     pagedRows() {
-      const start = (this.page - 1) * PAGE_SIZE;
-      return this.filteredRows.slice(start, start + PAGE_SIZE);
+      const start = (this.page - 1) * this.perPage;
+      return this.filteredRows.slice(start, start + this.perPage);
     },
   },
   watch: {
@@ -135,6 +139,11 @@ export default {
       this.loadOrgOptions();
     },
     search() {
+      this.page = 1;
+    },
+    // เปลี่ยนจำนวนแถวต่อหน้า: จำไว้ และกลับไปหน้า 1 (หน้าเดิมอาจไม่มีแล้ว)
+    pageSize(value) {
+      savePageSize(value);
       this.page = 1;
     },
   },
@@ -154,6 +163,7 @@ export default {
     ageText,
     plateText,
     scoreText,
+    snapshotNote,
 
     async load() {
       if (!this.selectedYear || !this.orgid) return;
@@ -211,7 +221,7 @@ export default {
     },
 
     seq(index) {
-      return (this.page - 1) * PAGE_SIZE + index + 1;
+      return (this.page - 1) * this.perPage + index + 1;
     },
 
     scoreStyle(v) {
@@ -253,6 +263,11 @@ export default {
               ไม่รวมฝ่ายในสังกัด
             </p>
             <p class="mt-1 text-xs lg:text-sm text-slate-500">การตรวจสภาพประจำปี {{ selectedYear }}</p>
+            <!-- ปีที่ผ่านไปแล้ว: ตัวเลขและอายุรถคงที่ ณ สิ้นปีนั้น -->
+            <p v-if="data && snapshotNote(data.snapshot, data.year)" data-testid="snapshot-note"
+              class="mt-1 inline-block text-xs lg:text-sm text-navy bg-mist border border-line rounded px-2 py-0.5">
+              {{ snapshotNote(data.snapshot, data.year) }}
+            </p>
           </div>
 
           <div class="flex flex-col sm:flex-row gap-2 lg:w-[34rem] shrink-0">
@@ -411,7 +426,7 @@ export default {
           </div>
 
           <TablePager v-model:page="page" :page-count="pageCount" :total-rows="filteredRows.length"
-            :page-size="pageSize" />
+            :page-size="perPage" v-model:size-choice="pageSize" />
         </section>
       </template>
     </div>

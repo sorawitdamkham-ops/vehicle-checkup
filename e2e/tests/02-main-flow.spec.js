@@ -30,9 +30,25 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
 
     await h.fillInspection(page);
 
-    // ยังไม่ติ๊กรับรอง → ส่งไม่ได้ และบอกเหตุผล
+    // รถยนต์ 8 ช่อง: 6 = หน้าปัดเลขไมล์ (บังคับ) / 7-8 = กระบะ / ห้องโดยสาร (ไม่บังคับ)
+    const photos = h.photoSection(page);
+    await expect(photos).toContainText("แนบแล้ว 8/8 รูป");
+    await expect(photos).toContainText("6. ภาพหน้าปัดเลขไมล์");
+    await expect(photos).toContainText("7. กระบะ / ห้องโดยสาร");
+    await expect(photos).toContainText("8. กระบะ / ห้องโดยสาร");
+
+    // ลบรูปเลขไมล์ออก แล้วลองส่ง (ยังไม่ติ๊กรับรองด้วย) → ส่งไม่ได้ บอกทั้งสองเหตุผล
+    const mileageSlot = photos.locator("div.border.rounded", { hasText: "6. ภาพหน้าปัดเลขไมล์" });
+    await mileageSlot.getByRole("button", { name: "ลบ", exact: true }).click();
+    await h.swalClick(page, "ลบรูป");
+    await expect(photos).toContainText("แนบแล้ว 7/8 รูป");
     await page.getByRole("button", { name: "ส่งผลการตรวจ", exact: true }).click();
+    await expect(page.getByText('กรุณาแนบรูป "ภาพหน้าปัดเลขไมล์"')).toBeVisible();
     await expect(page.getByText("กรุณาติ๊กรับรองว่าข้อมูลถูกต้องและเป็นความจริง")).toBeVisible();
+
+    // แนบรูปเลขไมล์กลับ
+    await mileageSlot.locator('input[type="file"]').setInputFiles(h.PHOTO);
+    await expect(photos).toContainText("แนบแล้ว 8/8 รูป");
 
     await h.certifyAndSubmit(page);
     await context.close();

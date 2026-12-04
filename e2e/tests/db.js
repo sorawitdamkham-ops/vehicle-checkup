@@ -31,4 +31,11 @@ async function planOf(plateNo) {
   return rows[0] || null;
 }
 
-module.exports = { query, planOf };
+// เขียนฐานทดสอบตรง ๆ ใช้เตรียมสถานการณ์ที่สร้างผ่านหน้าเว็บไม่ได้
+// เช่น ข้อมูลของปีที่ผ่านไปแล้ว (09-year-snapshot) ต่อได้เฉพาะฐาน _e2e เท่านั้น
+async function execute(sql, params = []) {
+  if (!/_e2e$/.test(E.DB_NAME)) throw new Error(`ไม่ยอมเขียนฐาน ${E.DB_NAME}: ต้องเป็นฐาน _e2e`);
+  return query(sql, params);
+}
+
+module.exports = { query, planOf, execute };

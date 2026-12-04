@@ -130,13 +130,14 @@ export default {
       });
     },
 
-    goTocreateformedit(orgid, orgname) {
+    // ส่งตัวย่อหน่วยงานไปแสดงที่หัวข้อหน้าแก้ไขแผน ให้ตรงกับคอลัมน์หน่วยงานในตารางหน้านี้
+    goTocreateformedit(orgid, orgabbr) {
       this.$router.push({
         name: "CreateFormEdit",
         query: {
           year: this.selectedYear,
           org: orgid,
-          orgname,
+          orgabbr,
         },
       });
     },
@@ -256,7 +257,7 @@ export default {
                   <button @click="
                     goTocreateformedit(
                       plan.orgid,
-                      plan.organization?.name || '-',
+                      plan.organization?.abbr || plan.organization?.name || '-',
                     )
                     " class="bg-gold hover:bg-gold-deep text-navy font-semibold px-3 py-1.5 lg:px-4 lg:py-2 rounded-lg whitespace-nowrap transition-colors">
                     ดูรายละเอียด

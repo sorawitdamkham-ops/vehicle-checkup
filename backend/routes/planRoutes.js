@@ -9,6 +9,7 @@ router.get("/plan/year", planController.getDistinctYears);
 router.get("/plan/data", planController.findbyyear);
 router.get("/plan/data/vehicles", planController.findbydept);
 router.get("/plan/vehicles", planController.findVehiclePlans);
+router.get("/plan/delete-permission", planController.deletePermission);
 
 // Update
 router.put("/plan/updatestatus/:id", planController.updatestatus);

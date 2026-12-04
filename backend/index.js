@@ -93,6 +93,9 @@ sequelize
   .then(() => {
     console.log("Database connected");
 
+    // จดรายชื่อรถของปีปัจจุบันเป็นระยะ ให้แดชบอร์ดปีที่ผ่านไปแล้วคงที่ (services/yearSnapshot.js)
+    require("./services/yearSnapshot").startYearSnapshot();
+
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });

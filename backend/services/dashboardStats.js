@@ -28,6 +28,17 @@
 //   ใช้สังกัดปัจจุบันของรถ (chk_vehicles.orgid / unit_id) เพราะรถที่ยังไม่มีแผน
 //   ไม่มีที่อื่นให้ดูสังกัด ทั้งหน้าจึงใช้แหล่งเดียวกัน ตัวเลขทุกส่วนจะรวมกันได้พอดี
 //
+// ปีที่ผ่านไปแล้ว: ปีใครปีมัน ไม่ขยับตามข้อมูลรถวันนี้ (ตกลงกับผู้ใช้ 2026-12-03)
+//   ปีปัจจุบัน (และปีอนาคต) ใช้ข้อมูลสดตามกติกาข้างบน
+//   ปีที่ผ่านไปแล้ว ใช้รายชื่อรถที่จดไว้ระหว่างปีนั้น (chk_vehicle_year, services/yearSnapshot.js)
+//     รถที่นับ    = รถที่จดไว้ว่าใช้งานอยู่ + รถที่มีแผนในปีนั้น
+//     สังกัด      = ตามที่จดไว้ (รถที่มีแผนแต่ไม่ได้จดไว้ ใช้หน่วยงานของแผน และแผนกตอนตรวจ)
+//     สถานะรถ    = ตามที่จดไว้
+//     อายุรถ      = นับถึง 31 ธ.ค. ของปีนั้น
+//   สถานะของแผนและผลตรวจยังเป็นค่าจริงล่าสุด (ทางเลือก ก.)
+//     งานของปีเก่าที่ปิดช้าในปีถัดไป จะเปลี่ยนเป็นเสร็จสิ้นตามจริง
+//   ปีที่ไม่มีบันทึกเลย (ก่อนมีระบบจด) นับเฉพาะรถที่มีแผนในปีนั้น จึงไม่มีกลุ่ม "ยังไม่มีแผน"
+//
 // ขอบเขต 9.2 (แบบ ข.)
 //   รถที่สังกัดหน่วยงานนั้นโดยตรง + รถในกอง/แผนกที่อยู่ใต้หน่วยงานนั้น
 //   หน่วยงานเป็นฝ่ายหรือ ผช. ก็ได้ (ผช. ไม่รวมฝ่ายในสังกัด)
@@ -37,6 +48,7 @@
 // จะไม่รู้สายงาน และไปอยู่กลุ่ม "ไม่ระบุสายงาน"
 const { sequelize } = require("../models");
 const { VEHICLE_STATUS, VEHICLE_STATUS_LABEL } = require("./vehicleRules");
+const { currentYear } = require("./yearSnapshot");
 
 const NO_PLAN = 0;
 const STATUS_DONE = 6;
@@ -82,7 +94,15 @@ const dateOnly = (value) => {
   return String(value).slice(0, 10);
 };
 
-// อายุการใช้งานนับจากวันที่เริ่มใช้งานถึงวันนี้ เป็นปีและเดือนเต็ม
+// ปีที่ผ่านไปแล้ว (ใช้ข้อมูลที่จดไว้) หรือไม่
+const isPastYear = (year) => Number(year) < currentYear();
+
+// วันที่ใช้คิดอายุรถ: ปีที่ผ่านไปแล้ว = 31 ธ.ค. ของปีนั้น / ปีปัจจุบัน = วันนี้
+function asOfDate(year) {
+  return isPastYear(year) ? `${Number(year) - 543}-12-31` : todayBangkok();
+}
+
+// อายุการใช้งานนับจากวันที่เริ่มใช้งานถึงวันที่กำหนด (today) เป็นปีและเดือนเต็ม
 function ageOf(firstUseDate, today) {
   const from = dateOnly(firstUseDate);
   if (!from) return null;
@@ -128,21 +148,50 @@ async function loadStatuses() {
   return { statuses, names };
 }
 
+// ส่วน FROM/WHERE ที่เลือก "รถที่นับในปีนั้น" พร้อมสังกัดของปีนั้น ใช้ร่วมกันทั้งตัวเลขและรายชื่อหน่วยงาน
+//   ปีปัจจุบัน: ข้อมูลสดจากตารางรถ
+//   ปีที่ผ่านไปแล้ว: รายชื่อที่จดไว้ (s) + รถที่มีแผนในปีนั้น (p)
+function vehicleScope(year, orgid) {
+  if (!isPastYear(year)) {
+    return {
+      orgExpr: "v.orgid",
+      unitExpr: "v.unit_id",
+      statusExpr: "v.status",
+      from: `FROM chk_vehicles v
+             LEFT JOIN chk_checkupplan p ON p.vehicle_id = v.vehicle_id AND p.year = :year
+             LEFT JOIN chk_inspections i ON i.plan_id = p.id`,
+      where: `WHERE (v.status = :active OR p.id IS NOT NULL) ${orgid ? "AND v.orgid = :orgid" : ""}`,
+    };
+  }
+  const orgExpr = "COALESCE(s.orgid, p.orgid)";
+  return {
+    orgExpr,
+    // จดไว้ = ใช้แผนกตามที่จด / ไม่ได้จด (มีแผนแต่ไม่อยู่ในบันทึก) = แผนกที่บันทึกตอนตรวจ
+    unitExpr: "CASE WHEN s.vehicle_id IS NOT NULL THEN s.unit_id ELSE i.unit_id_snapshot END",
+    statusExpr: "COALESCE(s.vehicle_status, v.status)",
+    from: `FROM chk_vehicles v
+           LEFT JOIN chk_vehicle_year s ON s.vehicle_id = v.vehicle_id AND s.year = :year
+           LEFT JOIN chk_checkupplan p ON p.vehicle_id = v.vehicle_id AND p.year = :year
+           LEFT JOIN chk_inspections i ON i.plan_id = p.id`,
+    where: `WHERE (p.id IS NOT NULL OR (s.vehicle_id IS NOT NULL AND s.vehicle_status = :active))
+            ${orgid ? `AND ${orgExpr} = :orgid` : ""}`,
+  };
+}
+
 /**
  * รถที่นับในปีนั้น พร้อมแผนและผลตรวจ (ถ้ามี)
  * orgid ไม่ระบุ = ทุกหน่วยงาน
  */
 async function loadVehicles(year, orgid = null) {
+  const scope = vehicleScope(year, orgid);
   const [rows] = await sequelize.query(
     `SELECT v.vehicle_id, v.asset_no, v.plate_no, v.plate_province, v.brand, v.model, v.color,
-            v.first_use_date, v.orgid, v.unit_id, v.status AS vehicle_status,
+            v.first_use_date,
+            ${scope.orgExpr} AS orgid, ${scope.unitExpr} AS unit_id, ${scope.statusExpr} AS vehicle_status,
             p.id AS plan_id, p.statusid,
             i.inspection_id, i.inspection_date, i.summary_score, i.is_unfit
-     FROM chk_vehicles v
-     LEFT JOIN chk_checkupplan p ON p.vehicle_id = v.vehicle_id AND p.year = :year
-     LEFT JOIN chk_inspections i ON i.plan_id = p.id
-     WHERE (v.status = :active OR p.id IS NOT NULL)
-       ${orgid ? "AND v.orgid = :orgid" : ""}`,
+     ${scope.from}
+     ${scope.where}`,
     { replacements: { year, orgid, active: VEHICLE_STATUS.ACTIVE } },
   );
   return rows.map((r) => {
@@ -207,6 +256,19 @@ function summaryOf(tally) {
   };
 }
 
+// ข้อมูลประกอบป้าย "ข้อมูล ณ สิ้นปี" บนหน้าเว็บ
+//   frozen       = ปีที่ผ่านไปแล้ว (ตัวเลขไม่ขยับตามข้อมูลรถวันนี้)
+//   has_snapshot = มีรายชื่อรถที่จดไว้ของปีนั้น (ไม่มี = นับเฉพาะรถที่มีแผน)
+//   captured_at  = เวลาที่จดครั้งสุดท้ายของปีนั้น
+async function snapshotInfo(year) {
+  if (!isPastYear(year)) return { frozen: false, has_snapshot: false, captured_at: null };
+  const [[row]] = await sequelize.query(
+    "SELECT COUNT(*) AS n, MAX(captured_at) AS captured_at FROM chk_vehicle_year WHERE `year` = :year",
+    { replacements: { year } },
+  );
+  return { frozen: true, has_snapshot: Number(row.n) > 0, captured_at: row.captured_at || null };
+}
+
 const orgLabel = (org, code) => ({
   abbr: org ? org.abbr : null,
   name: org ? org.name : code,
@@ -256,16 +318,23 @@ async function overview(year) {
       };
     });
 
-  return { year, statuses, ...summaryOf(all), lines: lineRows, orgs: orgRows };
+  return {
+    year,
+    snapshot: await snapshotInfo(year),
+    statuses,
+    ...summaryOf(all),
+    lines: lineRows,
+    orgs: orgRows,
+  };
 }
 
 // รายชื่อหน่วยงานที่มีรถนับในปีนั้น สำหรับช่อง "ดูหน่วยงาน"
 async function orgOptions(year) {
+  const scope = vehicleScope(year, null);
   const [rows] = await sequelize.query(
-    `SELECT DISTINCT v.orgid
-     FROM chk_vehicles v
-     LEFT JOIN chk_checkupplan p ON p.vehicle_id = v.vehicle_id AND p.year = :year
-     WHERE v.status = :active OR p.id IS NOT NULL`,
+    `SELECT DISTINCT ${scope.orgExpr} AS orgid
+     ${scope.from}
+     ${scope.where}`,
     { replacements: { year, active: VEHICLE_STATUS.ACTIVE } },
   );
   const codes = rows.map((r) => r.orgid).sort();
@@ -297,7 +366,7 @@ async function orgDashboard(year, orgid) {
 
   const all = emptyTally(statuses);
   const units = new Map(); // unit_id (null = สังกัดหน่วยงานโดยตรง) -> tally
-  const today = todayBangkok();
+  const today = asOfDate(year); // ปีที่ผ่านไปแล้วคิดอายุถึง 31 ธ.ค. ของปีนั้น
 
   const vehicleRows = vehicles.map((v) => {
     addTo(all, v);
@@ -350,6 +419,8 @@ async function orgDashboard(year, orgid) {
 
   return {
     year,
+    snapshot: await snapshotInfo(year),
+    age_as_of: today,
     org: {
       orgid,
       abbr: self.abbr,
@@ -374,4 +445,5 @@ module.exports = {
   levelOf,
   ancestorCodesOf,
   ageOf,
+  asOfDate,
 };

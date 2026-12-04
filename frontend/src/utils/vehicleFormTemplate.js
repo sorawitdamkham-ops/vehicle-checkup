@@ -150,7 +150,7 @@ export const attachmentPage = {
   contentTopY: 745,
   bottomY: 70,
   text: { title: 18, subtitle: 14, body: 13 },
-  // รูปถ่าย 2 คอลัมน์ 3 แถว
+  // รูปถ่าย 2 คอลัมน์ อย่างน้อย 3 แถว (6 ช่อง) รถยนต์ 8 ช่องเพิ่มเป็น 4 แถวในหน้าเดียว (pdfGenerator.drawPhotoPage)
   photoGrid: { cols: 2, rows: 3, gap: 16, captionHeight: 18 },
   // หน้าการดัดแปลง รูปต้องใหญ่กว่ารูปประกอบการตรวจ จึงจำกัดไว้หน้าละ 4 รูป
   modifyPage: {

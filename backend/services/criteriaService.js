@@ -6,7 +6,7 @@
 //   tor_min_age_months  รถอายุเกินกี่เดือนต้องตรวจ ตรอ.           (chk_forms)
 //   bands AGE           ช่วงอายุรถ (เดือน) -> คะแนน                (chk_scorebands)
 //   bands MILEAGE       ช่วงเลขไมล์ (กม.) -> คะแนน                 (chk_scorebands)
-//   photo_slots         ชื่อ คำแนะนำ ช่องบังคับ ของรูปประกอบ 6 ช่อง (chk_forms, migration 026)
+//   photo_slots         ชื่อ คำแนะนำ ช่องบังคับ ของรูปประกอบ รถยนต์ 8 / จักรยานยนต์ 6 ช่อง (chk_forms, migration 026, 027)
 //                       ไม่เกี่ยวกับคะแนน แต่ล็อกตอนเริ่มตรวจเหมือนกัน PDF เก่าจึงใช้ชื่อเดิม
 // หมวด ข้อย่อย และคะแนนเต็ม ไม่อยู่ในนี้ เพราะพิมพ์อยู่ในแบบฟอร์ม PDF แก้ผ่านเว็บไม่ได้
 // (ดู edit_vehicle_inspection.txt)
@@ -175,7 +175,8 @@ function normalizeInput(body) {
   };
 }
 
-function validateCriteria(input, limits) {
+// formId ใช้ตรวจจำนวนช่องรูป (รถยนต์ 8 / รถจักรยานยนต์ 6)
+function validateCriteria(input, limits, formId) {
   const errors = [];
   if (!twoDecimals(input.unfit_threshold) || input.unfit_threshold < 0 || input.unfit_threshold > limits.total_max) {
     errors.push(`เกณฑ์ไม่ควรใช้งานต่อ ต้องอยู่ระหว่าง 0-${limits.total_max} (ทศนิยมไม่เกิน 2 ตำแหน่ง)`);
@@ -184,7 +185,7 @@ function validateCriteria(input, limits) {
     errors.push("อายุรถที่ต้องตรวจ ตรอ. ต้องเป็นจำนวนเต็ม 1-600 เดือน");
   }
   BAND_TYPES.forEach((type) => validateBands(type, input.bands[type], limits.band_max, errors));
-  if (input.photo_slots) validateSlots(input.photo_slots, errors);
+  if (input.photo_slots) validateSlots(input.photo_slots, errors, formId);
   return errors;
 }
 
@@ -197,7 +198,7 @@ async function saveCriteria(formId, body, userId) {
   if (!template) return { status: 404, message: "ไม่พบแบบตรวจนี้" };
 
   const input = normalizeInput(body || {});
-  const errors = validateCriteria(input, limitsOf(template));
+  const errors = validateCriteria(input, limitsOf(template), formId);
   if (errors.length) return { status: 400, message: "ข้อมูลเกณฑ์ไม่ถูกต้อง", errors };
 
   const before = criteriaOf(template);

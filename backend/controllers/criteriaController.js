@@ -13,7 +13,7 @@ exports.list = async (req, res) => {
   }
 };
 
-// PUT /criteria/:formId   body: { unfit_threshold, tor_min_age_months, bands: { AGE: [...], MILEAGE: [...] }, photo_slots: [6 ช่อง] }
+// PUT /criteria/:formId   body: { unfit_threshold, tor_min_age_months, bands: { AGE: [...], MILEAGE: [...] }, photo_slots: [รถยนต์ 8 / จักรยานยนต์ 6 ช่อง] }
 exports.save = async (req, res) => {
   try {
     const formId = Number(req.params.formId);

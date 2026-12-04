@@ -32,3 +32,12 @@ export function thaiDate(value) {
 export function byPlate(a, b) {
   return String(a.plate_no || "").localeCompare(String(b.plate_no || ""), "th", { numeric: true });
 }
+
+// ป้ายใต้หัวข้อแดชบอร์ดของปีที่ผ่านไปแล้ว (snapshot จาก API /dashboard/*)
+// ปีปัจจุบันคืนค่าว่าง = ไม่แสดงป้าย
+export function snapshotNote(snapshot, year) {
+  if (!snapshot || !snapshot.frozen) return "";
+  return snapshot.has_snapshot
+    ? `ข้อมูลยานพาหนะ ณ สิ้นปี ${year}`
+    : `ปี ${year} ไม่มีบันทึกรายชื่อยานพาหนะ แสดงเฉพาะยานพาหนะที่มีแผน`;
+}

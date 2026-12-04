@@ -8,6 +8,12 @@ const { Sequelize } = require("sequelize");
 const { Op } = require("sequelize");
 // ทุกคนดูแผนได้ทุกฝ่าย แต่สร้าง/ลบ/เริ่มตรวจได้เฉพาะรถในฝ่ายตัวเอง
 const { checkVehicleIds, checkPlanIds, sendForbidden } = require("../services/orgAccess");
+const { withContact } = require("../config/support");
+
+// ลบแผนได้เฉพาะ superadmin (2026-12-03) ผู้ใช้ทั่วไปสร้างแผนผิดต้องติดต่อ หวพ-ห.
+// ข้อความเดียวกันใช้ทั้งตอนปฏิเสธการลบ และส่งไปแสดงเป็นแถบแจ้งเตือนในหน้าแก้ไขแผน
+const PLAN_DELETE_DENIED = withContact("บัญชีผู้ใช้งานไม่สามารถลบแผนการตรวจสภาพได้");
+const canDeletePlans = (user) => user?.role === "superadmin";
 
 const STATUS_WAITING = 1; // รอตรวจ
 const STATUS_INSPECTING = 2; // กำลังตรวจ
@@ -327,8 +333,22 @@ async function startedPlans(planIds) {
   });
 }
 
+// GET /plan/delete-permission
+// หน้าแก้ไขแผนถามว่าผู้ใช้คนนี้ลบแผนได้ไหม และถ้าไม่ได้ให้แสดงข้อความอะไร
+// (หน้าเว็บซ่อนปุ่มลบตาม role ใน store แต่ข้อความมาจากที่นี่ ชื่อและเบอร์ติดต่อจะได้อยู่ที่เดียว)
+exports.deletePermission = (req, res) => {
+  const allowed = canDeletePlans(req.user);
+  res.json({ can_delete: allowed, message: allowed ? null : PLAN_DELETE_DENIED });
+};
+
 exports.deleteSelectedPlans = async (req, res) => {
   try {
+    // ด่านจริงของกติกา "ลบได้เฉพาะ superadmin" หน้าเว็บแค่ซ่อนปุ่ม
+    // role ในเบราว์เซอร์แก้เองได้ จึงต้องเช็กจาก session ที่นี่ก่อนทำอะไรทั้งหมด
+    if (!canDeletePlans(req.user)) {
+      return res.status(403).json({ message: PLAN_DELETE_DENIED, code: "SUPERADMIN_ONLY" });
+    }
+
     // แปลงเป็นเลขล้วนก่อนใช้ทุกขั้น ตัวตรวจสิทธิ์กับคำสั่งลบจะได้ใช้รายการชุดเดียวกันแน่นอน
     const id = [].concat(req.query.id || []).map(Number).filter(Number.isInteger);
     if (id.length === 0) {

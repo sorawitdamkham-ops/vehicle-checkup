@@ -14,14 +14,26 @@
         <div class="h-1"></div>
         <div class="p-4 space-y-4">
           <h1 class="text-navy text-base lg:text-3xl font-bold mb-2">
-            แก้ไขรายการยานพาหนะหน่วยงาน {{ receivedOrgName }} ปี {{ receivedYear }}
+            แก้ไขรายการยานพาหนะหน่วยงาน {{ receivedOrgAbbr }} ปี {{ receivedYear }}
           </h1>
 
           <input v-model="searchKeyword" type="text" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
             class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
+          <!-- ลบแผนได้เฉพาะ superadmin: คนอื่นเห็นแถบแดงนี้ตั้งแต่เปิดหน้า และไม่มีช่องติ๊ก/ปุ่มลบให้กด
+               ข้อความมาจากหลังบ้าน (ชื่อหน่วยงานและเบอร์ติดต่ออยู่ที่ backend/config/support.js) -->
+          <p v-if="!canDelete" role="note" data-testid="plan-delete-denied"
+            class="flex items-start gap-2 rounded-lg border border-red-200 bg-red-100 text-red-800 px-3 py-2 text-left font-medium">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"
+              class="w-5 h-5 shrink-0" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+            </svg>
+            <span>{{ deleteNotice }}</span>
+          </p>
+
           <!-- แผนที่เริ่มตรวจแล้วลบไม่ได้ เพราะมีผลตรวจอ้างถึงอยู่ บอกจำนวนไว้ก่อนให้รู้ว่าทำไมบางคันติ๊กไม่ได้ -->
-          <div v-if="vehicles.length" class="flex flex-wrap justify-center gap-2 text-xs lg:text-sm">
+          <div v-if="canDelete && vehicles.length" class="flex flex-wrap justify-center gap-2 text-xs lg:text-sm">
             <span class="rounded-full border border-line bg-white px-3 py-1 text-navy">
               ลบได้ <b>{{ vehicles.length - startedCount }}</b> คัน
             </span>
@@ -34,7 +46,7 @@
                ทั้งการ์ดเป็น <label> แตะตรงไหนก็ติ๊กได้ / การ์ดที่เลือกแล้ว ขอบแดง พื้นแดงอ่อน
                (หน้านี้ติ๊กเพื่อลบ จึงใช้สีแดงสื่อว่าจะถูกเอาออกจากแผน) -->
           <div class="md:hidden">
-            <p class="mb-2 text-slate-600 text-right">
+            <p v-if="canDelete" class="mb-2 text-slate-600 text-right">
               เลือกแล้ว <b class="text-navy">{{ selectedCount }}</b> คัน จากที่ลบได้ {{ vehicles.length - startedCount }} คัน
             </p>
 
@@ -42,12 +54,14 @@
 
             <ul v-else class="space-y-3">
               <li v-for="item in filteredVehicles" :key="'card-' + item.id">
+                <!-- ลบไม่ได้ (ไม่ใช่ superadmin) การ์ดเป็นแค่ข้อมูล ไม่มีช่องติ๊ก ไม่เปลี่ยนสีตามการเลือก -->
                 <label class="block rounded-xl border text-left overflow-hidden transition-colors"
-                  :class="item.started ? 'border-line bg-slate-100 cursor-not-allowed'
+                  :class="!canDelete ? 'border-line bg-white'
+                    : item.started ? 'border-line bg-slate-100 cursor-not-allowed'
                     : item.selected ? 'border-red-400 border-2 bg-red-50 cursor-pointer' : 'border-line bg-white cursor-pointer'">
                   <div class="flex items-center gap-2.5 px-3 py-2.5">
-                    <input type="checkbox" class="w-4 h-4 shrink-0 disabled:opacity-40" v-model="item.selected" :disabled="item.started" />
-                    <span class="flex-1 min-w-0 text-sm font-semibold" :class="item.started ? 'text-slate-500' : 'text-navy'">{{ item.detail?.plate_no || "-" }}</span>
+                    <input v-if="canDelete" type="checkbox" class="w-4 h-4 shrink-0 disabled:opacity-40" v-model="item.selected" :disabled="item.started" />
+                    <span class="flex-1 min-w-0 text-sm font-semibold" :class="canDelete && item.started ? 'text-slate-500' : 'text-navy'">{{ item.detail?.plate_no || "-" }}</span>
                     <span class="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs text-navy whitespace-nowrap" :style="pillStyle(item.statusid)">
                       <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: statusColor(item.statusid) }"></span>
                       {{ item.status_name || "-" }}
@@ -63,7 +77,7 @@
                     <span class="text-xs text-slate-500">ตรวจปีล่าสุด :</span>
                     <span class="text-navy">{{ item.lastCheckYear || "-" }}</span>
                   </div>
-                  <p v-if="item.started" class="border-t border-line px-3 py-2 text-xs text-slate-500">
+                  <p v-if="canDelete && item.started" class="border-t border-line px-3 py-2 text-xs text-slate-500">
                     เริ่มตรวจแล้ว ลบไม่ได้
                   </p>
                 </label>
@@ -76,7 +90,7 @@
             <table class="min-w-full bg-white">
               <thead class="bg-blue-200 text-navy border-b-2">
                 <tr>
-                  <th class="text-center py-2">เลือก</th>
+                  <th v-if="canDelete" class="text-center py-2">เลือก</th>
                   <th class="text-center py-2">ลำดับ</th>
                   <th class="text-center py-2">ทะเบียน</th>
                   <th class="text-center py-2">ยี่ห้อ</th>
@@ -89,16 +103,16 @@
 
               <tbody>
                 <tr v-if="filteredVehicles.length === 0">
-                  <td colspan="8" class="text-center py-4 text-slate-500">
+                  <td :colspan="canDelete ? 8 : 7" class="text-center py-4 text-slate-500">
                     ไม่พบข้อมูล
                   </td>
                 </tr>
 
                 <tr v-for="(item, index) in filteredVehicles" :key="item.id"
                   class="transition-colors"
-                  :class="item.started ? 'bg-slate-100 text-slate-500' : 'even:bg-mist/40 hover:bg-mist'"
-                  :title="item.started ? 'เริ่มตรวจแล้ว ลบไม่ได้' : ''">
-                  <td class="text-center py-2">
+                  :class="canDelete && item.started ? 'bg-slate-100 text-slate-500' : 'even:bg-mist/40 hover:bg-mist'"
+                  :title="canDelete && item.started ? 'เริ่มตรวจแล้ว ลบไม่ได้' : ''">
+                  <td v-if="canDelete" class="text-center py-2">
                     <input type="checkbox" class="disabled:opacity-40 disabled:cursor-not-allowed" v-model="item.selected"
                       :disabled="item.started" :aria-label="item.started ? 'เริ่มตรวจแล้ว ลบไม่ได้' : 'เลือกเพื่อลบ'" />
                   </td>
@@ -130,7 +144,7 @@
                       <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: statusColor(item.statusid) }"></span>
                       {{ item.status_name || "-" }}
                     </span>
-                    <span v-if="item.started" class="block mt-0.5 text-xs text-slate-500">ลบไม่ได้</span>
+                    <span v-if="canDelete && item.started" class="block mt-0.5 text-xs text-slate-500">ลบไม่ได้</span>
                   </td>
                 </tr>
               </tbody>
@@ -142,14 +156,15 @@
 
     <!-- มือถือ: ปุ่มติดล่างจอ ไม่ต้องเลื่อนหาท้ายรายการ / แท็บเล็ตขึ้นไป: อยู่ใต้กล่องเหมือนเดิม -->
     <div class="fixed md:static inset-x-0 bottom-0 z-20 flex justify-center gap-2 bg-white md:bg-transparent border-t md:border-0 border-line px-4 py-3 md:p-0 shadow-[0_-4px_12px_rgba(11,42,91,0.08)] md:shadow-none">
-      <button @click="deleteSelected"
+      <button v-if="canDelete" @click="deleteSelected"
         class="flex-1 md:flex-none min-h-[40px] bg-white border border-red-300 text-red-700 hover:bg-red-50 font-medium px-4 py-1.5 lg:py-2 focus:outline-none rounded-lg transition-colors">
         ลบยานพาหนะ<span class="md:hidden"> ({{ selectedCount }} คัน)</span>
       </button>
 
+      <!-- คนที่ลบไม่ได้ หน้านี้เป็นแค่หน้าดูรายการ ปุ่มนี้จึงเป็นแค่ "กลับ" -->
       <router-link to="/create-form"
         class="flex-1 md:flex-none min-h-[40px] inline-flex items-center justify-center bg-navy hover:bg-navy-deep text-white font-medium px-4 py-1.5 lg:py-2 focus:outline-none rounded-lg transition-colors">
-        ยืนยัน
+        {{ canDelete ? "ยืนยัน" : "กลับ" }}
       </router-link>
     </div>
   </div>
@@ -168,20 +183,31 @@ export default {
       vehicles: [],
       searchKeyword: "",
       currentThaiYear: new Date().getFullYear() + 543,
+      // ข้อความแถบแดงสำหรับคนที่ลบแผนไม่ได้ (ดึงจากหลังบ้าน) ค่าเริ่มต้นใช้ตอนดึงไม่สำเร็จ
+      deleteNotice: "บัญชีผู้ใช้งานไม่สามารถลบแผนการตรวจสภาพได้",
     };
   },
 
   created() {
     this.fetchData();
+    if (!this.canDelete) this.fetchDeleteNotice();
   },
 
   computed: {
+    // ลบแผนได้เฉพาะ superadmin ใช้ซ่อน/แสดงส่วนที่เกี่ยวกับการลบ
+    // (แค่หน้าตา ด่านจริงอยู่ที่หลังบ้าน planController.deleteSelectedPlans)
+    canDelete() {
+      return this.$store.state.user?.role === "superadmin";
+    },
+
     receivedOrg() {
       return this.$route.query.org;
     },
 
-    receivedOrgName() {
-      return this.$route.query.orgname;
+    // ตัวย่อหน่วยงานที่หน้าแผนการตรวจ (CreateForm) ส่งมาทาง URL ใช้แสดงที่หัวข้อเท่านั้น
+    // การดึงข้อมูลและสิทธิ์ยึดรหัสหน่วยงาน (org) ไม่ใช้ค่านี้
+    receivedOrgAbbr() {
+      return this.$route.query.orgabbr;
     },
 
     receivedYear() {
@@ -241,6 +267,15 @@ export default {
       }
     },
 
+    async fetchDeleteNotice() {
+      try {
+        const res = await api.get("/plan/delete-permission");
+        if (res.data?.message) this.deleteNotice = res.data.message;
+      } catch (error) {
+        console.error("Error fetching delete permission:", error);
+      }
+    },
+
     statusColor,
 
     // ป้ายสถานะแบบเม็ดยา สีเดียวกับหน้าบันทึกข้อมูลและแดชบอร์ด
@@ -269,6 +304,11 @@ export default {
     },
 
     async deleteSelected() {
+      // ปุ่มซ่อนอยู่แล้วสำหรับคนที่ลบไม่ได้ กันไว้อีกชั้นเผื่อถูกเรียกทางอื่น
+      if (!this.canDelete) {
+        this.notify("error", "ลบแผนไม่ได้", this.deleteNotice);
+        return;
+      }
       try {
         const selectedVehicles = this.vehicles.filter(
           (item) => item.selected,
@@ -281,15 +321,7 @@ export default {
           return;
         }
 
-        // ดูแผนของฝ่ายอื่นได้ แต่ลบได้เฉพาะแผนในฝ่ายตัวเอง (superadmin ได้ทุกฝ่าย)
-        // เทียบ orgid ปัจจุบันของรถทุกคันที่เลือก กฎเดียวกับหลังบ้าน (services/orgAccess.js)
-        const user = this.$store.state.user;
-        const otherOrg = user?.role !== "superadmin" &&
-          selectedVehicles.some((item) => String(item.detail?.orgid || "") !== String(user?.orgid || ""));
-        if (otherOrg) {
-          this.notify("error", "ลบแผนไม่ได้", "ไม่สามารถลบแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้");
-          return;
-        }
+        // (เดิมเช็ก "แผนของฝ่ายอื่น" ตรงนี้ ตอนนี้ลบได้เฉพาะ superadmin ซึ่งลบได้ทุกฝ่าย จึงตัดออก)
 
         // ถามยืนยันก่อนลบ บอกทะเบียนให้ทวนว่าเลือกถูกคัน (เกิน 5 คันบอกจำนวนที่เหลือ)
         const plates = selectedVehicles.map((item) => item.detail?.plate_no || "ไม่มีทะเบียน");
@@ -317,8 +349,7 @@ export default {
       } catch (error) {
         console.error("Error deleting vehicles:", error);
         if (error.response?.status === 403) {
-          this.notify("error", "ลบแผนไม่ได้",
-            error.response.data?.message || "ไม่สามารถลบแผนตรวจสภาพยานพาหนะที่อยู่หน่วยงานภายในฝ่ายอื่นได้");
+          this.notify("error", "ลบแผนไม่ได้", error.response.data?.message || this.deleteNotice);
         } else if (error.response?.status === 409) {
           // มีคนกดเริ่มตรวจระหว่างที่เปิดหน้านี้ค้างไว้ โหลดสถานะล่าสุดให้เห็นว่าคันไหน
           await this.notify("error", "ลบแผนไม่ได้", error.response.data?.message || "มีแผนที่เริ่มตรวจแล้ว");
