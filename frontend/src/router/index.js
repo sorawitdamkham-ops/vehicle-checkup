@@ -48,11 +48,13 @@ const router = createRouter({
     },
     {
       path: "/admin",
+      // ทางเข้าสาธารณะสำหรับลิงก์บนเว็บ อหท. (หน้าเดียวกัน) 2026-12-04
+      alias: "/dashboard",
       name: "DashboardOverview",
       component: DashboardOverview,
       meta: {
-        requiresAuth: true,
-        roles: ["superadmin", "admin"],       // ← อนุญาตทั้ง superadmin + admin
+        // แดชบอร์ดเปิดได้โดยไม่ต้องเข้าสู่ระบบ (ดูได้อย่างเดียว) หลังบ้านเปิดเฉพาะ GET ที่หน้านี้ใช้
+        // ดู PUBLIC_READ_PATHS ใน backend/middlewares/authMiddleware.js
         title: "Home - Checkup Online",
         useYear: true,
       },
@@ -63,8 +65,7 @@ const router = createRouter({
       name: "DashboardOrg",
       component: DashboardOrg,
       meta: {
-        requiresAuth: true,
-        roles: ["superadmin", "admin"],
+        // เปิดได้โดยไม่ต้องเข้าสู่ระบบ เหมือนแดชบอร์ดรวม
         title: "Dashboard - Checkup Online",
         useYear: true,
       },

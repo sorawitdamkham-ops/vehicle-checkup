@@ -85,7 +85,7 @@ async function loadEditableContext(inspectionId, user) {
   const vehicleOrgid = vehicle ? vehicle.orgid : null;
   const canAct = canActOn(user, vehicleOrgid);
 
-  const editable = (plan.statusid !== STATUS_DONE || user.role === "superadmin") && canAct;
+  const editable = (plan.statusid !== STATUS_DONE || user?.role === "superadmin") && canAct; // ผู้ชม (user = null) แก้ไม่ได้
 
   return { inspection, plan, editable, canAct, vehicleOrgid, formId: vehicle ? vehicle.form_id : null };
 }

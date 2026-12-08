@@ -35,11 +35,13 @@ test("เข้าสู่ระบบได้ ออกจากระบบ�
   await h.swalClick(page, "ออกจากระบบ");
   await expect(page).toHaveURL(/\/login/);
 
-  // กดย้อนกลับ: ต้องยังเห็นหน้าเข้าสู่ระบบ ไม่เห็นข้อมูลของหน้าหลัก
-  // (ตรวจสิ่งที่เห็นบนจอ ไม่ตรวจ URL เพราะช่อง URL อาจยังค้างเป็น /admin ทั้งที่จอแสดงหน้าเข้าสู่ระบบ)
+  // กดย้อนกลับ: ต้องไม่อยู่ในสถานะเข้าสู่ระบบแล้ว (ไม่มีโปรไฟล์ ไม่มีเมนูหน้าอื่น)
+  // หน้าหลัก /admin เป็นแดชบอร์ดซึ่งเปิดสาธารณะแล้ว (2026-12-04) ย้อนกลับจึงอาจเห็นแดชบอร์ดแบบผู้ชม
+  // ที่มีแค่ปุ่ม "เข้าสู่ระบบ" หรือเห็นหน้าเข้าสู่ระบบ ก็ถูกทั้งคู่
   await page.goBack();
-  await expect(page.locator("#usercode")).toBeVisible();
   await expect(page.getByRole("button", { name: /^โปรไฟล์/ })).toHaveCount(0);
+  await expect(page.locator("nav").first().getByRole("link", { name: "บันทึกข้อมูล", exact: true })).toHaveCount(0);
+  await expect(page.locator("#usercode").or(page.getByRole("link", { name: "เข้าสู่ระบบ" }))).toBeVisible();
 });
 
 test("ใส่รหัสผ่านผิด 5 ครั้ง บัญชีถูกล็อก แม้รหัสถูกก็เข้าไม่ได้", async ({ page }) => {

@@ -221,8 +221,9 @@ exports.getSigners = async (req, res) => {
     const parts = splitRoles(rows);
     const stage = stageOf(plan, parts);
     const currentScore = result.total;
-    const me = req.user.user_id;
-    const isSuperadmin = req.user.role === "superadmin";
+    // ผู้ชมที่ไม่ได้เข้าสู่ระบบ (แดชบอร์ดสาธารณะ) req.user = null: ไม่มีบทบาท ไม่มีคิวให้ทำ
+    const me = req.user ? req.user.user_id : null;
+    const isSuperadmin = req.user?.role === "superadmin";
     const mine = rows.find((r) => r.inspector_id === me) || null;
 
     const signers = rows.map((row) => {

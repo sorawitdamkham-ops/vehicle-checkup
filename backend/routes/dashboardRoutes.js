@@ -2,12 +2,11 @@
 const express = require("express");
 const router = express.Router();
 const dashboardController = require("../controllers/dashboardController");
-const { requireRole } = require("../middlewares/authMiddleware");
 
-const staff = requireRole("superadmin", "admin");
+// เปิดให้ทุกคนดูได้โดยไม่ต้องเข้าสู่ระบบ (2026-12-04 ลิงก์บนเว็บ อหท.) ด่านอยู่ที่ requireAuthExceptPublicRead ใน index.js
 
-router.get("/dashboard/overview", staff, dashboardController.overview);
-router.get("/dashboard/orgs", staff, dashboardController.orgs);
-router.get("/dashboard/org/:orgid", staff, dashboardController.org);
+router.get("/dashboard/overview", dashboardController.overview);
+router.get("/dashboard/orgs", dashboardController.orgs);
+router.get("/dashboard/org/:orgid", dashboardController.org);
 
 module.exports = router;

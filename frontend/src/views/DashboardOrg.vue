@@ -238,7 +238,8 @@ export default {
     <div class="container mx-auto p-4 space-y-4">
       <!-- แถบนำทาง -->
       <nav class="text-sm text-slate-600 pt-2 text-left" aria-label="ตำแหน่งหน้า">
-        <router-link :to="{ path: '/admin', query: { year: selectedYear } }"
+        <!-- ผู้ชมที่ไม่ได้เข้าสู่ระบบ กลับไปทางเข้าสาธารณะ /dashboard (หน้าเดียวกับ /admin) -->
+        <router-link :to="{ path: $store.state.user ? '/admin' : '/dashboard', query: { year: selectedYear } }"
           class="text-navy hover:text-gold underline-offset-2 hover:underline text-xs lg:text-lg">ทั้ง กฟผ.</router-link>
         <span class="mx-1.5 text-slate-400 text-xs lg:text-lg">›</span>
         <span class="text-xs lg:text-lg">{{ org ? org.abbr || org.name : orgid }}</span>

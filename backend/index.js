@@ -23,7 +23,7 @@ const importRoutes = require("./routes/importRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const criteriaRoutes = require("./routes/criteriaRoutes");
 
-const { requireAuth } = require("./middlewares/authMiddleware");
+const { requireAuthExceptPublicRead } = require("./middlewares/authMiddleware");
 
 const app = express();
 
@@ -63,7 +63,9 @@ app.use(
 app.use(BASE, authRoutes);
 
 // ── Middleware: ต้อง login ───────────────────────────────
-app.use(BASE, requireAuth);
+// แดชบอร์ด 2 หน้า รายละเอียดรถ และ PDF อ่านได้โดยไม่ต้องเข้าสู่ระบบ (รายการเส้นอยู่ใน authMiddleware.js)
+// เส้นอื่นทั้งหมด และการเขียนทุกชนิด ยังต้องเข้าสู่ระบบเหมือนเดิม
+app.use(BASE, requireAuthExceptPublicRead);
 
 // ── Routes ที่ต้อง login แล้ว ────────────────────────────
 app.use(BASE, vehicleCheckupRoutes);

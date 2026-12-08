@@ -213,7 +213,7 @@ exports.getOne = async (req, res) => {
       // แต่เป็นสถานะที่ "ต้องแก้ได้"
       //
       // และต้องเป็นรถในฝ่ายของผู้ใช้ด้วย คนนอกฝ่ายได้หน้าแบบอ่านอย่างเดียว
-      editable: (plan.statusid !== STATUS_DONE || req.user.role === "superadmin") && canAct,
+      editable: (plan.statusid !== STATUS_DONE || req.user?.role === "superadmin") && canAct, // ผู้ชมไม่เข้าสู่ระบบ (req.user = null) แก้ไม่ได้
       // หน้าเว็บใช้แยกเหตุผลที่แก้ไม่ได้ เพื่อขึ้นแถบแจ้งให้ถูกเรื่อง
       org_access: { can_act: canAct, owner: canAct ? null : await ownerLabel(vehicle.orgid) },
     });

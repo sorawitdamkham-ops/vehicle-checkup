@@ -153,7 +153,8 @@ export default {
       <div
         class="container mx-auto px-3 lg:px-4 py-0.5 lg:py-3 flex justify-between items-center gap-2"
       >
-        <router-link to="/" class="min-w-0 truncate lg:whitespace-normal lg:overflow-visible text-white text-sm lg:text-lg font-semibold hover:text-gold transition-colors">
+        <!-- ผู้ชมที่ไม่ได้เข้าสู่ระบบ กดชื่อระบบแล้วกลับแดชบอร์ดสาธารณะ (หน้า "/" จะพาไปหน้า login) -->
+        <router-link :to="isAuthenticated ? '/' : '/dashboard'" class="min-w-0 truncate lg:whitespace-normal lg:overflow-visible text-white text-sm lg:text-lg font-semibold hover:text-gold transition-colors">
           ระบบตรวจสภาพยานพาหนะ<span class="hidden min-[400px]:inline"> ออนไลน์</span>
         </router-link>
 
@@ -181,6 +182,7 @@ export default {
           </div>
 
           <button
+            v-if="isAuthenticated && userRole"
             type="button"
             @click="toggleMobileMenu"
             :aria-expanded="isMobileMenuOpen"
@@ -258,6 +260,12 @@ export default {
               </div>
             </transition>
           </div>
+
+          <!-- ผู้ชมที่ไม่ได้เข้าสู่ระบบ (เปิดแดชบอร์ดจากลิงก์บนเว็บ อหท.) เห็นแค่ปุ่มนี้ปุ่มเดียว ไม่มีเมนูหน้าอื่น -->
+          <router-link v-if="!isAuthenticated" to="/login"
+            class="shrink-0 inline-flex items-center min-h-[36px] px-3 lg:px-4 rounded-lg bg-gold hover:bg-gold-deep text-navy text-sm lg:text-base font-semibold transition-colors">
+            เข้าสู่ระบบ
+          </router-link>
         </div>
       </div>
     </nav>
