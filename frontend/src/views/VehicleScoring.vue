@@ -42,6 +42,7 @@ export default {
             // ฝ่ายเจ้าของรถ เมื่อผู้ใช้อยู่นอกฝ่าย (null = ผู้ใช้ทำได้)
             // แยกจาก editable เพื่อขึ้นแถบแจ้งให้ถูกเรื่อง: นอกฝ่าย กับ ปิดงานแล้ว
             orgLockedOwner: null,
+            supportContact: "", // ช่องทางติดต่อจากหลังบ้าน แสดงในแถบปิดงานแล้ว
             saving: false,
             // ปุ่มที่กำลังรอ (draft | submit) ไอคอนหมุนขึ้นเฉพาะปุ่มที่กด
             // ส่งผลใหม่หลังถูกตีกลับ หลังบ้านจะส่งอีเมลถึงผู้ลงนาม ใช้เวลาราว 2 วินาที
@@ -244,6 +245,7 @@ export default {
                 this.planStatusId = data.plan.statusid;
                 this.editable = data.editable;
                 this.orgLockedOwner = data.org_access && !data.org_access.can_act ? data.org_access.owner : null;
+                this.supportContact = data.support_contact || "";
 
                 const ins = data.inspection;
                 if (ins.inspection_date) this.inspectionDate = ins.inspection_date;
@@ -459,7 +461,7 @@ export default {
                 ยานพาหนะนี้อยู่ในฝ่าย {{ orgLockedOwner }} ดูได้อย่างเดียว แก้ไขได้เฉพาะผู้ใช้ในฝ่ายนั้น
             </template>
             <template v-else>
-                ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว ดูได้แต่แก้ไขไม่ได้ (ต้องให้ผู้ดูแลระบบแก้)
+                ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว ดูได้แต่แก้ไขไม่ได้<template v-if="supportContact"> หากต้องการแก้ไข กรุณาติดต่อ {{ supportContact }}</template>
             </template>
         </div>
 

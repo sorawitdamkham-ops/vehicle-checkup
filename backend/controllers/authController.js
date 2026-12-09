@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const ChkUser = require("../models/chk_user");
 const ChkOrganize = require("../models/chk_organize");
 const { checkAccess, currentAccessYear, NO_ACCESS_MESSAGE } = require("../services/accessYear");
+const { withContact } = require("../config/support");
 
 // ── ค่าคงที่ ────────────────────────────────────────────
 const MAX_FAILED = 5;                 // ล็อกบัญชีหลังผิดกี่ครั้ง
@@ -28,7 +29,8 @@ exports.login = async (req, res) => {
 
     // ตรวจว่าถูกปิดใช้งานหรือไม่
     if (!user.is_active) {
-      return res.status(403).json({ message: "บัญชีนี้ถูกระงับการใช้งาน" });
+      // ข้อความเดียวกับตอนขอ OTP
+      return res.status(403).json({ message: withContact("บัญชีนี้ถูกระงับการใช้งาน") });
     }
 
     // ตรวจว่าถูกล็อกอยู่หรือไม่

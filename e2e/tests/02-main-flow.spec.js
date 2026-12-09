@@ -58,6 +58,18 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     const { context, page } = await h.openAs(browser, "A1", testInfo);
     await page.goto(`vehicle-scoring?inspectionid=${inspectionId}`);
 
+    // ระบุคนที่ใช้งานไม่ได้: บอกเหตุผลพร้อมช่องทางติดต่อ (ไม่มีสิทธิ์ปีนี้ คงปีไว้)
+    const LABEL = "(ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ) กรุณาติดต่อ กพน-ห. 60521";
+    const cannotSign = [
+      [E.UNKNOWN_USERCODE, `ไม่พบรหัสพนักงาน ${E.UNKNOWN_USERCODE} ${LABEL}`],
+      [E.USERS.INACTIVE.usercode, `บัญชี ${E.USERS.INACTIVE.usercode} ถูกระงับการใช้งาน ${LABEL}`],
+      [E.USERS.NO_ACCESS.usercode, new RegExp(`${E.USERS.NO_ACCESS.usercode} ไม่มีสิทธิ์ใช้งานระบบในปี \\d{4} ${LABEL.replace(/[().]/g, "\\$&")}`)],
+    ];
+    for (const [code, message] of cannotSign) {
+      await h.assignSigner(page, code);
+      await expect(page.locator(".bg-red-100")).toContainText(message);
+    }
+
     await h.assignSigner(page, E.USERS.A3.usercode);
     await expect(page.locator(".bg-red-100")).toBeVisible();
     await expect(page.getByPlaceholder("รหัสพนักงาน")).toBeVisible(); // ยังระบุใหม่ได้
@@ -138,6 +150,17 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     // ผู้ตรวจ (admin) เปิดงานที่ปิดแล้วได้แบบอ่านอย่างเดียว
     await page.goto(`vehicle-scoring?inspectionid=${inspectionId}`);
     await expect(page.getByRole("button", { name: "ส่งผลการตรวจ", exact: true })).toHaveCount(0);
+    // แถบบนหน้าบอกช่องทางติดต่อ (หลังบ้านส่งมาจาก config/support.js)
+    await expect(page.getByText("ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว ดูได้แต่แก้ไขไม่ได้ หากต้องการแก้ไข กรุณาติดต่อ กพน-ห. 60521")).toBeVisible();
+
+    // หน้าเว็บซ่อนปุ่มแก้ไขไว้แล้ว แต่ถ้าส่งคำสั่งแก้ไขตรงไปที่หลังบ้าน (เช่นเปิดหน้าค้างไว้ตอนงานถูกปิด)
+    // ต้องถูกปฏิเสธพร้อมช่องทางติดต่อ ทั้งบันทึกผลและแก้รูป
+    const save = await page.request.put(`${E.API_URL}/vehicle-inspection/${inspectionId}`, { data: { submit: false } });
+    expect(save.status()).toBe(403);
+    expect((await save.json()).message).toBe("ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว แก้ไขไม่ได้ กรุณาติดต่อ กพน-ห. 60521");
+    const removePhoto = await page.request.delete(`${E.API_URL}/vehicle-inspection/${inspectionId}/files/1?kind=condition`);
+    expect(removePhoto.status()).toBe(403);
+    expect((await removePhoto.json()).message).toBe("ผลการตรวจนี้ปิดงานแล้ว แก้ไขรูปสภาพรถไม่ได้ กรุณาติดต่อ กพน-ห. 60521");
     await context.close();
   });
 });

@@ -79,6 +79,12 @@ test("เข้าสู่ระบบด้วยบัญชีที่ไ�
   await expect(page).toHaveURL(/\/login/);
 });
 
+test("เข้าสู่ระบบด้วยบัญชีที่ถูกระงับ: บอกช่องทางติดต่อ ข้อความเดียวกับตอนขอ OTP", async ({ page }) => {
+  await h.login(page, E.USERS.INACTIVE.usercode);
+  await expect(page.locator(".error-msg")).toHaveText("บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อ กพน-ห. 60521");
+  await expect(page).toHaveURL(/\/login/);
+});
+
 for (const [label, code, message] of CANNOT_OTP) {
   test(`ขอ OTP ด้วย${label}: บอกเหตุผลและช่องทางติดต่อ อยู่หน้าเดิม`, async ({ page }) => {
     await requestOtp(page, code());

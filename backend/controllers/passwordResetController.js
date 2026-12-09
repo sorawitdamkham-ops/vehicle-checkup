@@ -12,7 +12,7 @@
 //   ส่วนการตรวจ OTP และตั้งรหัสใหม่ยังตอบแบบไม่บอกว่ามีบัญชีหรือไม่เหมือนเดิม
 const bcrypt = require("bcryptjs");
 const { ChkUser } = require("../models");
-const { withContact } = require("../config/support");
+const { withContact, SUPPORT_CONTACT } = require("../config/support");
 const { checkAccess, NO_ACCESS_MESSAGE } = require("../services/accessYear");
 const otpService = require("../services/otpService");
 const { sendMail } = require("../services/mailer");
@@ -75,7 +75,7 @@ exports.forgotPassword = async (req, res) => {
       return res.status(429).json({
         message: limit.waitSeconds
           ? `ขอรหัสถี่เกินไป กรุณารออีก ${limit.waitSeconds} วินาที`
-          : "ขอรหัสเกินจำนวนที่กำหนด กรุณาลองใหม่ในภายหลัง",
+          : `ขอรหัสเกินจำนวนที่กำหนด กรุณาลองใหม่ในภายหลัง หรือติดต่อ ${SUPPORT_CONTACT}`,
         code: "RATE_LIMITED",
         wait_seconds: limit.waitSeconds,
       });

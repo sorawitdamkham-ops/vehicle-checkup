@@ -43,6 +43,7 @@ const {
   notifyReturned,
 } = require("../services/signerNotify");
 const { checkAccess } = require("../services/accessYear");
+const { withContact } = require("../config/support");
 const { canActOn, forbidden, sendForbidden } = require("../services/orgAccess");
 
 const STATUS_SAVED = 3; // บันทึกผล (รอผู้ลงนาม)
@@ -147,13 +148,15 @@ async function resolveSigner(usercode, label) {
   if (!code) return { error: `กรุณากรอกรหัสพนักงานของ${label}` };
 
   const user = await ChkUser.findOne({ where: { usercode: code } });
-  if (!user) return { error: `ไม่พบรหัสพนักงาน ${code} (${label})` };
+  // ผู้ตรวจเป็นคนเห็นข้อความเหล่านี้ (ไม่ใช่เจ้าของบัญชี) จึงบอกช่องทางติดต่อไว้ด้วย
+  if (!user) return { error: withContact(`ไม่พบรหัสพนักงาน ${code} (${label})`) };
 
-  if (!user.is_active) return { error: `บัญชี ${code} ถูกระงับการใช้งาน (${label})` };
+  if (!user.is_active) return { error: withContact(`บัญชี ${code} ถูกระงับการใช้งาน (${label})`) };
 
   const access = await checkAccess(user);
   if (!access.allowed) {
-    return { error: `${code} ไม่มีสิทธิ์ใช้งานระบบในปี ${access.year} (${label})` };
+    // คงปีไว้ ผู้ตรวจจะรู้ว่าทำไมระบุคนนี้ไม่ได้ (ปีเปลี่ยนตามปีที่ใช้งาน)
+    return { error: withContact(`${code} ไม่มีสิทธิ์ใช้งานระบบในปี ${access.year} (${label})`) };
   }
 
   return { user };

@@ -34,6 +34,7 @@ const { canActOn, ownerLabel } = require("../services/orgAccess");
 const { convertHeicToJpeg } = require("../services/imageConvert");
 const { loadTemplateFor } = require("../services/criteriaService");
 const { photoSlotsOf } = require("../services/photoSlots");
+const { withContact } = require("../config/support");
 
 const STATUS_DONE = 6; // เสร็จสิ้น (ปิดงานแล้ว)
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads");
@@ -148,7 +149,7 @@ async function prepare(req, { requireEditable }) {
     return {
       error: {
         code: 403,
-        message: `ผลการตรวจนี้ปิดงานแล้ว แก้ไข${KINDS[kind].label}ได้เฉพาะผู้ดูแลระบบ`,
+        message: withContact(`ผลการตรวจนี้ปิดงานแล้ว แก้ไข${KINDS[kind].label}ไม่ได้`),
       },
     };
   }

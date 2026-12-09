@@ -20,6 +20,7 @@ const { photoSlotsOf } = require("../services/photoSlots");
 const { scoreInspection, sanitizeAnswers } = require("../services/scoring");
 const { notifyNextSigner } = require("../services/signerNotify");
 const { canActOn, ownerLabel, forbidden, sendForbidden } = require("../services/orgAccess");
+const { SUPPORT_CONTACT, withContact } = require("../config/support");
 
 const STATUS_SAVED = 3; // บันทึกผล
 const STATUS_RETURNED = 7; // ส่งกลับแก้ไข
@@ -214,6 +215,8 @@ exports.getOne = async (req, res) => {
       //
       // และต้องเป็นรถในฝ่ายของผู้ใช้ด้วย คนนอกฝ่ายได้หน้าแบบอ่านอย่างเดียว
       editable: (plan.statusid !== STATUS_DONE || req.user?.role === "superadmin") && canAct, // ผู้ชมไม่เข้าสู่ระบบ (req.user = null) แก้ไม่ได้
+      // ช่องทางติดต่อ ให้หน้าเว็บแสดงในแถบ "ปิดงานแล้ว แก้ไขไม่ได้" (ชื่อ/เบอร์ตั้งที่ config/support.js ที่เดียว)
+      support_contact: SUPPORT_CONTACT,
       // หน้าเว็บใช้แยกเหตุผลที่แก้ไม่ได้ เพื่อขึ้นแถบแจ้งให้ถูกเรื่อง
       org_access: { can_act: canAct, owner: canAct ? null : await ownerLabel(vehicle.orgid) },
     });
@@ -256,7 +259,7 @@ exports.save = async (req, res) => {
     // ปิดงานแล้ว (อนุมัติครบ 2 คน) ห้ามแก้ ยกเว้น superadmin
     if (plan.statusid === STATUS_DONE && !isSuperadmin) {
       return res.status(403).json({
-        message: "ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว ต้องให้ผู้ดูแลระบบเป็นผู้แก้ไข",
+        message: withContact("ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว แก้ไขไม่ได้"),
         code: "LOCKED_AFTER_DONE",
       });
     }
