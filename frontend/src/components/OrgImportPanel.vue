@@ -5,7 +5,7 @@
      ตรรกะทั้งหมดอยู่หลังบ้านที่ backend/services/orgImport.js ใช้ร่วมกับคำสั่ง npm run import:orgs
      หน่วยงานที่ไม่มีในไฟล์ไม่ถูกลบหรือปิดใช้งาน และการนำเข้าไม่แตะสถานะเปิด/ปิดใช้งาน -->
 <script>
-import Swal from "@/utils/swal";
+import Swal, { swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import ChangeList from "@/components/ChangeList.vue";
 
@@ -136,11 +136,13 @@ export default {
         async confirmImport() {
             const confirm = await Swal.fire({
                 title: "ยืนยันนำเข้าหน่วยงาน?",
-                html: [
-                    `เพิ่มหน่วยงานใหม่ ${this.willAdd} หน่วยงาน`,
-                    `แก้ไขหน่วยงานเดิม ${this.willChange} หน่วยงาน`,
-                    "หน่วยงานที่ไม่มีในไฟล์คงไว้ตามเดิม ไม่ลบ",
-                ].map((l) => `<div>${l}</div>`).join(""),
+                html: swalSummary({
+                    rows: [
+                        { label: "เพิ่มหน่วยงานใหม่", value: `${this.willAdd} หน่วยงาน` },
+                        { label: "แก้ไขหน่วยงานเดิม", value: `${this.willChange} หน่วยงาน` },
+                    ],
+                    notes: ["หน่วยงานที่ไม่มีในไฟล์คงไว้ตามเดิม ไม่ลบ"],
+                }),
                 icon: "question",
                 showCancelButton: true,
                 confirmButtonText: "ยืนยันนำเข้า",

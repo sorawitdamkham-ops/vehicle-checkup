@@ -172,7 +172,7 @@
 </template>
 
 <script>
-import Swal, { SWAL_DANGER } from "@/utils/swal";
+import Swal, { SWAL_DANGER, swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import { statusColor } from "@/utils/statusPalette";
 
@@ -326,11 +326,11 @@ export default {
 
         // ถามยืนยันก่อนลบ บอกทะเบียนให้ทวนว่าเลือกถูกคัน (เกิน 5 คันบอกจำนวนที่เหลือ)
         const plates = selectedVehicles.map((item) => item.detail?.plate_no || "ไม่มีทะเบียน");
-        const more = plates.length > 5 ? ` และอีก ${plates.length - 5} คัน` : "";
+        const shown = { list: plates.slice(0, 5), more: plates.length > 5 ? `และอีก ${plates.length - 5} คัน` : "" };
         const confirm = await Swal.fire({
           icon: "warning",
           title: `ลบออกจากแผน ${planIds.length} คัน?`,
-          text: plates.slice(0, 5).join(", ") + more,
+          html: swalSummary({ rows: [{ label: "ทะเบียน", value: shown }] }),
           showCancelButton: true,
           customClass: SWAL_DANGER,
           confirmButtonText: "ลบ",

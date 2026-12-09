@@ -8,7 +8,7 @@
      ตรรกะอยู่หลังบ้านที่ backend/services/vehicleImport.js
      รถที่จับคู่ได้ (ด้วยหมายเลขคัสซี) และข้อมูลเหมือนเดิมทุกช่อง จะไม่ถูกเขียนทับ -->
 <script>
-import Swal from "@/utils/swal";
+import Swal, { swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import ChangeList from "@/components/ChangeList.vue";
 
@@ -115,17 +115,20 @@ export default {
 
         async confirmImport() {
             const s = this.result.summary;
-            const lines = [
-                `เพิ่มยานพาหนะใหม่ ${s.willInsert} คัน`,
-                `แก้ไขยานพาหนะเดิม ${s.willUpdate} คัน`,
-            ];
-            if (this.retireMissing && s.missingCount) {
-                lines.push(`ตั้งเป็นระงับการใช้งานชั่วคราว ${s.missingCount} คัน`);
-            }
+            const retire = this.retireMissing && s.missingCount;
 
             const confirm = await Swal.fire({
                 title: "ยืนยันนำเข้าข้อมูล?",
-                html: lines.map((l) => `<div>${l}</div>`).join(""),
+                html: swalSummary({
+                    rows: [
+                        { label: "เพิ่มยานพาหนะใหม่", value: `${s.willInsert} คัน` },
+                        { label: "แก้ไขยานพาหนะเดิม", value: `${s.willUpdate} คัน` },
+                    ],
+                    alerts: retire
+                        ? [{ type: "warn", text: `ตั้งเป็นระงับการใช้งานชั่วคราว ${s.missingCount} คัน (ไม่อยู่ในไฟล์)` }]
+                        : [],
+                    notes: retire ? [] : ["ยานพาหนะที่ไม่มีในไฟล์คงไว้ตามเดิม"],
+                }),
                 icon: "question",
                 showCancelButton: true,
                 confirmButtonText: "ยืนยันนำเข้า",

@@ -65,7 +65,8 @@ async function createPlan(page, plateNo) {
 
   // หน้าต่างยืนยันก่อนสร้าง บอกจำนวนและทะเบียนให้ทวน
   await expect(swal(page)).toContainText("สร้างแผนการตรวจ 1 คัน?");
-  await expect(swal(page)).toContainText(plateNo);
+  // จัดเป็นกล่องสรุป (swalSummary) ทะเบียนอยู่ในกล่อง
+  await expect(swal(page).locator(".swal-sum-box")).toContainText(plateNo);
   await swalClick(page, "สร้างแผน");
 
   await expect(swal(page)).toContainText("สร้างแผนเรียบร้อย");

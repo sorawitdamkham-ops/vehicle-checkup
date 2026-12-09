@@ -1,7 +1,7 @@
 <!--หน้าลงนามผลการตรวจสภาพ 1 รายการ-->
 <!--ส่วนบน = ผลการตรวจ (อ่านอย่างเดียว)  ส่วนล่าง = ผู้ลงนาม 1 คน + ผู้อนุมัติ 2 คน + ปุ่มลงนาม/อนุมัติ/ตีกลับ-->
 <script>
-import Swal, { escapeHtml } from "@/utils/swal";
+import Swal, { escapeHtml, swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import InspectionGuide from "@/components/InspectionGuide.vue";
 import { roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
@@ -200,16 +200,18 @@ export default {
 
         // ผู้ลงนามลงนาม -> งานไปรอ กพน-ห. อนุมัติ
         async sign() {
-            const lines = [
-                `ทะเบียน <b>${escapeHtml(this.plateText())}</b>`,
-                "ลงนามในฐานะ <b>ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ</b>",
-                `คะแนนรวมขณะนี้ <b>${this.fmt(this.signInfo.current_score)}</b>`,
-                "เมื่อลงนามแล้ว งานจะถูกส่งต่อให้ กพน-ห. อนุมัติ",
-            ];
+            const html = swalSummary({
+                rows: [
+                    { label: "ทะเบียน", value: this.plateText() },
+                    { label: "ลงนามในฐานะ", value: "ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ" },
+                    { label: "คะแนนรวมขณะนี้", value: this.fmt(this.signInfo.current_score) },
+                ],
+                notes: ["เมื่อลงนามแล้ว งานจะถูกส่งต่อให้ กพน-ห. อนุมัติ"],
+            });
 
             await this.submitAction({
                 title: "ยืนยันการลงนาม?",
-                lines,
+                html,
                 confirmText: "ยืนยันลงนาม",
                 url: "sign",
                 body: {},
@@ -233,47 +235,45 @@ export default {
             }
 
             const info = this.signInfo;
-            const lines = [
-                `ทะเบียน <b>${escapeHtml(this.plateText())}</b>`,
-                `อนุมัติในฐานะ <b>ผู้อนุมัติจาก กพน-ห. คนที่ ${info.approvals_done + 1} จาก ${info.approvals_required}</b>`,
-            ];
-
-            if (this.showTorInput && torText !== "") {
-                lines.push(`คะแนน ตรอ. ที่กรอก <b>${escapeHtml(torText)}</b> / ${info.tor_max}`);
-            } else {
-                lines.push(`คะแนนรวมขณะนี้ <b>${this.fmt(info.current_score)}</b>`);
-            }
-
-            if (this.isFinalApproval) {
-                lines.push(
-                    '<span style="color:#b45309">เมื่ออนุมัติแล้วครบ 2 คน ผลการตรวจจะถูกปิดงาน ' +
-                    "และแก้ไขได้เฉพาะผู้ดูแลระบบ</span>",
-                );
-            }
-
-            if (this.anyChangedAfterSign) {
-                lines.push(
-                    '<span style="color:#b91c1c">ผลการตรวจถูกแก้ไขหลังการลงนามหรือการอนุมัติก่อนหน้า</span>',
-                );
-            }
-
-            lines.push("อนุมัติแล้วยกเลิกไม่ได้ ถ้าพบปัญหาภายหลังต้องตีกลับ");
+            const torEntered = this.showTorInput && torText !== "";
+            const html = swalSummary({
+                rows: [
+                    { label: "ทะเบียน", value: this.plateText() },
+                    {
+                        label: "อนุมัติในฐานะ",
+                        value: "ผู้อนุมัติจาก กพน-ห.",
+                        sub: `คนที่ ${info.approvals_done + 1} จาก ${info.approvals_required}`,
+                    },
+                    torEntered
+                        ? { label: "คะแนน ตรอ. ที่กรอก", value: `${torText} / ${info.tor_max}` }
+                        : { label: "คะแนนรวมขณะนี้", value: this.fmt(info.current_score) },
+                ],
+                // แดง = ต้องระวัง มาก่อน / เหลือง = ผลที่จะตามมา
+                alerts: [
+                    this.anyChangedAfterSign && { type: "danger", text: "ผลการตรวจถูกแก้ไขหลังการลงนามหรือการอนุมัติก่อนหน้า" },
+                    this.isFinalApproval && {
+                        type: "warn",
+                        text: "เมื่ออนุมัติแล้วครบ 2 คน ผลการตรวจจะถูกปิดงาน และแก้ไขได้เฉพาะผู้ดูแลระบบ",
+                    },
+                ],
+                notes: ["อนุมัติแล้วยกเลิกไม่ได้ ถ้าพบปัญหาภายหลังต้องตีกลับ"],
+            });
 
             await this.submitAction({
                 title: this.isFinalApproval ? "ยืนยันการอนุมัติปิดงาน?" : "ยืนยันการอนุมัติ?",
-                lines,
+                html,
                 confirmText: "ยืนยันอนุมัติ",
                 url: "approve",
-                body: this.showTorInput && torText !== "" ? { tor_manual_score: torText } : {},
+                body: torEntered ? { tor_manual_score: torText } : {},
                 failTitle: "อนุมัติไม่สำเร็จ",
             });
         },
 
         // ถามยืนยันแล้วส่งคำสั่ง ใช้ร่วมกันทั้งลงนามและอนุมัติ
-        async submitAction({ title, lines, confirmText, url, body, failTitle }) {
+        async submitAction({ title, html, confirmText, url, body, failTitle }) {
             const confirm = await Swal.fire({
                 title,
-                html: lines.join("<br>"),
+                html,
                 icon: "warning",
                 showCancelButton: true,
                 confirmButtonText: confirmText,

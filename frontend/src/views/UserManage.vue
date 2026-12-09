@@ -2,7 +2,7 @@
 <!--ตารางด้านบนมีปุ่ม ดู/แก้ไข ทุกแถว รายละเอียดอยู่ด้านล่าง-->
 <!--ทุกช่องอ่านอย่างเดียวก่อน ต้องกดปุ่มแก้ไขจึงจะพิมพ์ได้-->
 <script>
-import Swal, { SWAL_DANGER } from "@/utils/swal";
+import Swal, { SWAL_DANGER, swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import OrgSelect from "@/components/OrgSelect.vue";
 
@@ -339,7 +339,12 @@ export default {
                     await Swal.fire({
                         icon: "success",
                         title: "เพิ่มผู้ใช้งานเรียบร้อย",
-                        text: `แจ้งเจ้าตัวให้กด "สร้างรหัสผ่านใหม่" ที่หน้าเข้าสู่ระบบ ระบบจะส่ง OTP ไปที่ ${res.data.user.email}`,
+                        html: swalSummary({
+                            rows: [
+                                { label: "ขั้นต่อไป", value: 'แจ้งเจ้าตัวให้กด "สร้างรหัสผ่านใหม่" ที่หน้าเข้าสู่ระบบ' },
+                                { label: "ส่ง OTP ไปที่", value: res.data.user.email },
+                            ],
+                        }),
                         confirmButtonText: "ตกลง",
                     });
                 } else {

@@ -21,7 +21,7 @@
      กันการบันทึกโดยไม่ตั้งใจ) / "ออกโดยไม่บันทึก" = ออกได้ / กดนอกหน้าต่างหรือ Esc = อยู่หน้าเดิม
      การรีเฟรชหรือปิดแท็บไม่ถาม (ผู้ใช้ตกลงไว้) -->
 <script>
-import Swal, { escapeHtml } from "@/utils/swal";
+import Swal, { swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
 import { setLeaveGuard, clearLeaveGuard } from "@/utils/leaveGuard";
@@ -291,10 +291,13 @@ export default {
 
             const ok = await Swal.fire({
                 title: "บันทึกการแก้ไข?",
-                html:
-                    `<div>${escapeHtml(this.shortTitle(this.form))}</div>` +
-                    "<div style='margin-top:6px'>มีผลกับรอบตรวจที่กด \"เริ่มตรวจ\" หลังจากนี้เท่านั้น</div>" +
-                    "<div>รอบตรวจที่เริ่มไปแล้วยังใช้เกณฑ์และชื่อรูปเดิม คะแนนและ PDF ไม่เปลี่ยน</div>",
+                html: swalSummary({
+                    rows: [
+                        { label: "แบบตรวจ", value: this.shortTitle(this.form) },
+                        { label: "มีผลกับ", value: 'รอบตรวจที่กด "เริ่มตรวจ" หลังจากนี้' },
+                    ],
+                    notes: ["รอบตรวจที่เริ่มไปแล้วยังใช้เกณฑ์และชื่อรูปเดิม คะแนนและ PDF ไม่เปลี่ยน"],
+                }),
                 icon: "question",
                 showCancelButton: true,
                 confirmButtonText: "บันทึก",

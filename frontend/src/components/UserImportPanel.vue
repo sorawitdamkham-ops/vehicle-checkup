@@ -8,7 +8,7 @@
      - ทุกคนในไฟล์ได้สิทธิ์ใช้งานของปีที่เลือก
      - แสดงรายชื่อที่จะได้/เสียสิทธิ์ superadmin ให้เห็นชัดก่อนยืนยัน -->
 <script>
-import Swal from "@/utils/swal";
+import Swal, { swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import ChangeList from "@/components/ChangeList.vue";
 
@@ -100,18 +100,21 @@ export default {
         },
 
         async confirmImport() {
-            const lines = [
-                `เพิ่มผู้ใช้ใหม่ ${this.s.willInsert} คน`,
-                `แก้ไขผู้ใช้เดิม ${this.s.willUpdate} คน`,
-                `ให้สิทธิ์ใช้งานปี ${this.result.year} (คนที่ยังไม่มี) ${this.s.grantYear} คน`,
-            ];
-            if (this.s.gainSuper) lines.push(`<b>ได้สิทธิ์ superadmin ${this.s.gainSuper} คน</b>`);
-            if (this.s.loseSuper) lines.push(`<b style="color:#b91c1c">ถูกลดจาก superadmin เป็น admin ${this.s.loseSuper} คน</b>`);
-            lines.push("คนที่ไม่อยู่ในไฟล์คงไว้ตามเดิม ไม่ลบ");
-
             const ok = await Swal.fire({
                 title: "ยืนยันนำเข้าผู้ใช้งาน?",
-                html: lines.map((l) => `<div>${l}</div>`).join(""),
+                html: swalSummary({
+                    rows: [
+                        { label: "เพิ่มผู้ใช้ใหม่", value: `${this.s.willInsert} คน` },
+                        { label: "แก้ไขผู้ใช้เดิม", value: `${this.s.willUpdate} คน` },
+                        // ชื่อสั้นให้พอดีจอมือถือ รายละเอียดอยู่บรรทัดรอง
+                        { label: `ให้สิทธิ์ปี ${this.result.year}`, value: `${this.s.grantYear} คน`, sub: "เฉพาะคนที่ยังไม่มีสิทธิ์" },
+                        { label: "ได้สิทธิ์ superadmin", value: this.s.gainSuper ? `${this.s.gainSuper} คน` : null },
+                    ],
+                    alerts: this.s.loseSuper
+                        ? [{ type: "danger", text: `ถูกลดจาก superadmin เป็น admin ${this.s.loseSuper} คน` }]
+                        : [],
+                    notes: ["คนที่ไม่อยู่ในไฟล์คงไว้ตามเดิม ไม่ลบ"],
+                }),
                 icon: "question",
                 showCancelButton: true,
                 confirmButtonText: "ยืนยันนำเข้า",

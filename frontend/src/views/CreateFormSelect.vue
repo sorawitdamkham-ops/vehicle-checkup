@@ -1,5 +1,5 @@
 <script>
-import Swal, { escapeHtml } from "@/utils/swal";
+import Swal, { swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
 
@@ -189,7 +189,7 @@ export default {
       // บอกหน่วยงาน ปี และทะเบียนให้ทวน เกิน 5 คันบอกจำนวนที่เหลือ แบบเดียวกับหน้าลบแผน
       const chosen = this.vehicles.filter((v) => this.selectedVehicles.includes(v.vehicle_id));
       const plates = chosen.map((v) => v.plate_no || "ไม่มีทะเบียน");
-      const more = plates.length > 5 ? ` และอีก ${plates.length - 5} คัน` : "";
+      const shown = { list: plates.slice(0, 5), more: plates.length > 5 ? `และอีก ${plates.length - 5} คัน` : "" };
       const orgText = this.receivedOrg?.abbr || this.receivedOrg?.name || "-";
       this.confirming = true;
       let confirm;
@@ -197,8 +197,13 @@ export default {
         confirm = await Swal.fire({
           icon: "question",
           title: `สร้างแผนการตรวจ ${chosen.length} คัน?`,
-          html: `หน่วยงาน <b>${escapeHtml(orgText)}</b> ปี <b>${escapeHtml(this.receivedYear)}</b><br>`
-            + escapeHtml(plates.slice(0, 5).join(", ") + more),
+          html: swalSummary({
+            rows: [
+              { label: "หน่วยงาน", value: orgText },
+              { label: "ปี", value: this.receivedYear },
+              { label: "ยานพาหนะ", value: `${chosen.length} คัน`, sub: shown },
+            ],
+          }),
           showCancelButton: true,
           confirmButtonText: "สร้างแผน",
         });
