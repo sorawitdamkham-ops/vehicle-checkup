@@ -66,7 +66,7 @@ export default {
     <nav v-if="pageCount > 1" class="flex items-center gap-1" aria-label="เปลี่ยนหน้า">
       <button type="button" :disabled="page === 1" @click="go(page - 1)"
         class="px-2.5 py-1 rounded border border-line text-navy disabled:opacity-40 hover:bg-mist">
-        ก่อนหน้า
+        &lsaquo; ก่อนหน้า
       </button>
       <template v-for="(p, i) in pages" :key="i">
         <span v-if="p === null" class="px-1 text-slate-400">…</span>
@@ -78,7 +78,7 @@ export default {
       </template>
       <button type="button" :disabled="page === pageCount" @click="go(page + 1)"
         class="px-2.5 py-1 rounded border border-line text-navy disabled:opacity-40 hover:bg-mist">
-        ถัดไป
+        ถัดไป &rsaquo;
       </button>
     </nav>
   </div>

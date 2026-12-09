@@ -32,9 +32,9 @@ export default {
       <div class="text-left mb-6">
         <button
           @click="goBack"
-          class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-lg"
+          class="bg-white border border-line text-navy hover:bg-mist font-medium py-2 px-4 rounded-lg transition-colors"
         >
-          ย้อนกลับ
+          &larr; ย้อนกลับ
         </button>
       </div>
 

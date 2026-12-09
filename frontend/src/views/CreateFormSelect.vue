@@ -295,7 +295,7 @@ export default {
           to="/create-form"
           class="inline-block bg-white border border-line text-navy hover:bg-mist font-medium py-1.5 lg:py-2 px-4 rounded-lg transition-colors"
         >
-          ย้อนกลับ
+          &larr; ย้อนกลับ
         </router-link>
       </div>
 

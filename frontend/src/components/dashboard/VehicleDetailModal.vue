@@ -137,7 +137,7 @@ export default {
           </div>
           <button ref="closeBtn" type="button" @click="$emit('close')"
             class="shrink-0 px-2.5 py-1 lg:px-3 lg:py-1.5 text-xs lg:text-base rounded-lg border border-line text-navy hover:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
-            ปิด
+            &#x2715; ปิด
           </button>
         </div>
       </div>

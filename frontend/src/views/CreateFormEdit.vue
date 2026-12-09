@@ -157,14 +157,15 @@
     <!-- มือถือ: ปุ่มติดล่างจอ ไม่ต้องเลื่อนหาท้ายรายการ / แท็บเล็ตขึ้นไป: อยู่ใต้กล่องเหมือนเดิม -->
     <div class="fixed md:static inset-x-0 bottom-0 z-20 flex justify-center gap-2 bg-white md:bg-transparent border-t md:border-0 border-line px-4 py-3 md:p-0 shadow-[0_-4px_12px_rgba(11,42,91,0.08)] md:shadow-none">
       <button v-if="canDelete" @click="deleteSelected"
-        class="flex-1 md:flex-none min-h-[40px] bg-white border border-red-300 text-red-700 hover:bg-red-50 font-medium px-4 py-1.5 lg:py-2 focus:outline-none rounded-lg transition-colors">
+        class="flex-1 md:flex-none min-h-[40px] bg-red-600 border border-red-600 text-white hover:bg-red-700 font-medium px-4 py-1.5 lg:py-2 focus:outline-none rounded-lg transition-colors">
         ลบยานพาหนะ<span class="md:hidden"> ({{ selectedCount }} คัน)</span>
       </button>
 
       <!-- คนที่ลบไม่ได้ หน้านี้เป็นแค่หน้าดูรายการ ปุ่มนี้จึงเป็นแค่ "กลับ" -->
       <router-link to="/create-form"
         class="flex-1 md:flex-none min-h-[40px] inline-flex items-center justify-center bg-navy hover:bg-navy-deep text-white font-medium px-4 py-1.5 lg:py-2 focus:outline-none rounded-lg transition-colors">
-        {{ canDelete ? "ยืนยัน" : "กลับ" }}
+        <template v-if="canDelete">ยืนยัน</template>
+        <template v-else>&larr; กลับ</template>
       </router-link>
     </div>
   </div>

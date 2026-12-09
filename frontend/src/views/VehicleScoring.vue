@@ -470,7 +470,7 @@ export default {
                     
                     <button type="button" @click="backToSaveData"
                         class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1.5 text-xs lg:text-base transition-colors">
-                        กลับหน้าบันทึกข้อมูล
+                        &larr; กลับหน้าบันทึกข้อมูล
                     </button>
                 </div>
             </div>
@@ -530,7 +530,7 @@ export default {
                                             1. อายุหรือระยะทาง
                                         </h2>
                                         <button type="button" @click="guideTopic = 'age'"
-                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
+                                            class="bg-navy border border-navy text-white hover:bg-navy-deep font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                             ดูคู่มือการตรวจ
                                         </button>
                                     </div>
@@ -600,7 +600,7 @@ export default {
                                             2. ตรอ./กรมขนส่งทางบก
                                         </h2>
                                         <button type="button" @click="guideTopic = 'tor'"
-                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
+                                            class="bg-navy border border-navy text-white hover:bg-navy-deep font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                             ดูคู่มือการตรวจ
                                         </button>
                                     </div>
@@ -664,7 +664,7 @@ export default {
                                             3. ประเมินสภาพยานพาหนะโดยหน่วยงานเจ้าของยานพาหนะ
                                         </h2>
                                         <button type="button" @click="guideTopic = 'checklist'"
-                                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
+                                            class="bg-navy border border-navy text-white hover:bg-navy-deep font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                             ดูคู่มือการตรวจ
                                         </button>
                                     </div>
@@ -831,7 +831,14 @@ export default {
                          sticky ยึดได้แค่ภายในขอบเขตของคอลัมน์ตัวเอง พอกริดจบก็ถูกปล่อย
                          ตอนนี้ของสองก้อนย้ายเข้าคอลัมน์ซ้ายแล้ว กริดจึงยาวจนสุดหน้า -->
                     <div class="bg-white border border-line rounded-xl shadow-sm p-4 lg:sticky lg:top-24">
-                        <h2 class="font-bold text-sm lg:text-lg mb-3 text-center">สรุปคะแนน</h2>
+                        <!-- หัวกล่องอยู่กลาง ปุ่ม "วิธีสรุปผล" ชิดมุมขวาบน -->
+                        <div class="relative mb-3 min-h-[28px] lg:min-h-[32px] flex items-center justify-center">
+                            <h2 class="font-bold text-sm lg:text-lg text-center">สรุปคะแนน</h2>
+                            <button v-if="result" type="button" @click="guideTopic = 'summary'"
+                                class="absolute right-0 top-1/2 -translate-y-1/2 whitespace-nowrap bg-navy border border-navy text-white hover:bg-navy-deep font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
+                                วิธีสรุปผล
+                            </button>
+                        </div>
 
                         <p v-if="!result" class="text-xs lg:text-sm text-slate-500 text-center">เลือกยานพาหนะเพื่อเริ่มให้คะแนน</p>
 
@@ -846,12 +853,6 @@ export default {
                                 <span :class="verdictClass"
                                     class="inline-block mt-2 px-3 py-1 rounded-full text-xs lg:text-sm font-semibold">{{
                                         verdictText }}</span>
-                                <div class="mt-2">
-                                    <button type="button" @click="guideTopic = 'summary'"
-                                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
-                                        วิธีสรุปผล
-                                    </button>
-                                </div>
                             </div>
 
                             <div class="mt-4">

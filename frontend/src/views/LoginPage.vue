@@ -239,7 +239,7 @@ export default {
           <template v-else>ส่งรหัส OTP</template>
         </button>
 
-        <button type="button" class="btn-link" @click="closeForgot">ย้อนกลับไปหน้าเข้าสู่ระบบ</button>
+        <button type="button" class="btn-secondary" @click="closeForgot">&larr; ย้อนกลับไปหน้าเข้าสู่ระบบ</button>
       </form>
 
       <!-- จังหวะ 2: กรอก OTP -->
@@ -271,7 +271,7 @@ export default {
           <template v-else>ไม่ได้รับรหัส ขอใหม่อีกครั้ง</template>
         </button>
 
-        <button type="button" class="btn-link" @click="closeForgot">ยกเลิก</button>
+        <button type="button" class="btn-secondary" @click="closeForgot">ยกเลิก</button>
       </form>
 
       <!-- จังหวะ 3: ตั้งรหัสใหม่ -->
@@ -303,7 +303,7 @@ export default {
           {{ fpLoading ? "กำลังบันทึก..." : "บันทึกรหัสผ่านใหม่" }}
         </button>
 
-        <button type="button" class="btn-link" @click="closeForgot">ยกเลิก</button>
+        <button type="button" class="btn-secondary" @click="closeForgot">ยกเลิก</button>
       </form>
     </div>
   </div>
@@ -628,6 +628,24 @@ export default {
   text-decoration: none;
 }
 
+/* ปุ่มรอง (ย้อนกลับ/ยกเลิก): ขาวขอบเทา แบบเดียวกับปุ่มรองทั้งระบบ */
+.btn-secondary {
+  min-height: 44px;
+  padding: 0.6em;
+  background: #fff;
+  color: var(--navy);
+  border: 1px solid var(--line);
+  border-radius: 0.5em;
+  font-size: 0.9em;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-secondary:hover {
+  background: var(--mist);
+}
+
 .btn-login {
   /* ปุ่มกดสูงอย่างน้อย 44px ตามขนาดนิ้วบนจอสัมผัส */
   min-height: 44px;
@@ -762,6 +780,11 @@ export default {
 
   .btn-link {
     min-height: 36px;
+  }
+
+  .btn-secondary {
+    min-height: 40px;
+    padding: 0.5em;
   }
 
   .first-time {

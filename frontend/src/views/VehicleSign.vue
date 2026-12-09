@@ -398,7 +398,7 @@ export default {
                 <h1 class="text-navy text-base lg:text-3xl font-bold">ลงนามผลการตรวจสภาพ</h1>
                 <button type="button" @click="backToList"
                     class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-2 text-xs lg:text-sm transition-colors">
-                    กลับหน้ารายการลงนาม
+                    &larr; กลับหน้ารายการลงนาม
                 </button>
             </div>
 
@@ -411,9 +411,9 @@ export default {
                 <div class="bg-white border border-line rounded-xl shadow-sm p-4 mb-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                         <h2 class="font-bold text-sm lg:text-lg text-navy">ผลการตรวจสภาพ</h2>
-                        <!-- ปุ่มรอง มีกรอบให้ดูออกว่ากดได้ แบบเดียวกับปุ่ม "ดูคู่มือ" / "วิธีสรุปผล" -->
+                        <!-- สีกรมท่าแบบเดียวกับปุ่ม "ดูคู่มือ" / "วิธีสรุปผล" ไม่ให้ซ้ำกับปุ่มขาว "กลับหน้ารายการลงนาม" ด้านบน -->
                         <button type="button" @click="openScoring"
-                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
+                            class="bg-navy border border-navy text-white hover:bg-navy-deep font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                             ดูรายละเอียดการให้คะแนน
                         </button>
                     </div>
@@ -472,7 +472,7 @@ export default {
                                 {{ fmt(row.score) }} <span class="font-normal text-slate-500">/ {{ row.max }}</span>
                             </span>
                             <button type="button" @click="guideTopic = row.guide"
-                                class="shrink-0 bg-white border border-line text-navy hover:bg-mist rounded-lg px-2 py-0.5 text-xs transition-colors">
+                                class="shrink-0 bg-navy border border-navy text-white hover:bg-navy-deep rounded-lg px-2 py-0.5 text-xs transition-colors">
                                 คู่มือ
                             </button>
                         </li>
@@ -505,7 +505,7 @@ export default {
                                 <td class="text-center py-2 px-2 text-slate-500">{{ row.max }}</td>
                                 <td class="text-center py-2 px-2">
                                     <button type="button" @click="guideTopic = row.guide"
-                                        class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
+                                        class="bg-navy border border-navy text-white hover:bg-navy-deep font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                                         ดูคู่มือ
                                     </button>
                                 </td>
@@ -534,7 +534,7 @@ export default {
                                     : "คะแนนไม่ต่ำกว่าเกณฑ์" }}
                         </span>
                         <button type="button" @click="guideTopic = 'summary'"
-                            class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
+                            class="bg-navy border border-navy text-white hover:bg-navy-deep font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                             วิธีสรุปผล
                         </button>
                         <span class="text-xs lg:text-sm text-slate-500">สถานะ: {{ signInfo.statusid === 7 ? "ส่งกลับแก้ไข" : "" }}</span>
@@ -686,8 +686,9 @@ export default {
 
                     <!-- ตีกลับ: เฉพาะผู้ดูแลระบบ -->
                     <div v-if="canReturn" class="mt-4 pt-3 border-t border-line max-w-md mx-auto text-center">
-                        <button type="button" @click="showReturn = !showReturn"
-                            class="text-xs lg:text-sm text-red-700 hover:underline">
+                        <!-- แดงทึบ แต่เล็กกว่าปุ่ม "อนุมัติ" ด้านบน ให้เห็นว่าอนุมัติคือทางหลัก -->
+                        <button type="button" @click="showReturn = !showReturn" :aria-expanded="showReturn ? 'true' : 'false'"
+                            class="bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg px-4 py-1.5 text-xs lg:text-sm transition-colors">
                             ตีกลับให้ผู้ตรวจแก้ไข
                         </button>
 

@@ -233,11 +233,11 @@ export default {
                 <div class="grid grid-cols-[1fr_2fr] md:flex gap-2">
                     <button type="button" @click="$router.push({ name: 'ManageHome' })" aria-label="กลับหน้าจัดการข้อมูล"
                         class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-xs md:text-[13px] lg:text-sm transition-colors">
-                        <span class="md:hidden">&larr; กลับ</span><span class="hidden md:inline">กลับหน้าจัดการข้อมูล</span>
+                        &larr; <span class="md:hidden">กลับ</span><span class="hidden md:inline">กลับหน้าจัดการข้อมูล</span>
                     </button>
                     <button type="button" @click="startAddDivision"
                         class="bg-navy hover:bg-navy-deep text-white font-medium rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
-                        เพิ่มฝ่าย
+                        + เพิ่มฝ่าย
                     </button>
                 </div>
             </div>
@@ -378,11 +378,11 @@ export default {
                             <div class="grid grid-cols-2 md:flex gap-2">
                                 <button type="button" @click="startAddUnit('กอง')"
                                     class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
-                                    เพิ่มกอง
+                                    + เพิ่มกอง
                                 </button>
                                 <button type="button" @click="startAddUnit('แผนก')"
                                     class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg min-h-[36px] lg:min-h-0 px-2 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm whitespace-nowrap transition-colors">
-                                    เพิ่มแผนกขึ้นตรง
+                                    + เพิ่มแผนกขึ้นตรง
                                 </button>
                             </div>
                         </div>
@@ -493,7 +493,7 @@ export default {
                                     <button type="button" @click="startEditUnit(section)"
                                         class="min-h-[36px] md:min-h-0 bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg px-3 py-1.5 text-xs transition-colors">แก้ไข</button>
                                     <button type="button" @click="startAddUnit('แผนก', section.unit_id)"
-                                        class="min-h-[36px] md:min-h-0 whitespace-nowrap bg-white border border-line text-navy hover:bg-mist rounded-lg px-1 md:px-3 py-1.5 text-xs transition-colors"><span class="md:hidden">+ </span>เพิ่มแผนก</button>
+                                        class="min-h-[36px] md:min-h-0 whitespace-nowrap bg-white border border-line text-navy hover:bg-mist rounded-lg px-1 md:px-3 py-1.5 text-xs transition-colors">+ เพิ่มแผนก</button>
                                     <button type="button" @click="removeUnit(section)"
                                         class="min-h-[36px] md:min-h-0 bg-red-600 hover:bg-red-700 text-white rounded-lg px-3 py-1.5 text-xs transition-colors">ลบ</button>
                                 </div>

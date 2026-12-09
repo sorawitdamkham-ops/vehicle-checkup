@@ -437,7 +437,7 @@ export default {
                             </table>
                         </div>
                         <button type="button" @click="addRow(sec.type)"
-                            class="mt-3 w-full md:w-auto min-h-[36px] md:min-h-0 px-3 py-1.5 rounded-lg border border-navy text-navy text-[13px] lg:text-sm hover:bg-mist">
+                            class="mt-3 w-full md:w-auto min-h-[36px] md:min-h-0 px-3 py-1.5 rounded-lg border border-navy bg-navy text-white text-[13px] lg:text-sm hover:bg-navy-deep transition-colors">
                             + เพิ่มช่วง
                         </button>
                         <p class="mt-2 text-xs text-slate-500">

@@ -405,11 +405,11 @@ export default {
                 <div class="grid grid-cols-[1fr_2fr] md:flex gap-2">
                     <button type="button" @click="$router.push({ name: 'ManageHome' })" aria-label="กลับหน้าจัดการข้อมูล"
                         class="bg-white border border-line text-navy hover:bg-mist font-medium rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-xs md:text-[13px] lg:text-sm transition-colors">
-                        <span class="md:hidden">&larr; กลับ</span><span class="hidden md:inline">กลับหน้าจัดการข้อมูล</span>
+                        &larr; <span class="md:hidden">กลับ</span><span class="hidden md:inline">กลับหน้าจัดการข้อมูล</span>
                     </button>
                     <button type="button" @click="startCreate"
                         class="bg-navy hover:bg-navy-deep text-white font-medium rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
-                        เพิ่มยานพาหนะ
+                        + เพิ่มยานพาหนะ
                     </button>
                 </div>
             </div>
@@ -607,7 +607,7 @@ export default {
 
                     <button v-if="readonly" type="button" @click="closeDetail"
                         class="md:hidden px-2.5 py-1 text-xs rounded-lg border border-line text-navy hover:bg-mist">
-                        ปิด
+                        &#x2715; ปิด
                     </button>
 
                     <div v-if="mode === 'view'" class="hidden md:flex items-center gap-2">
