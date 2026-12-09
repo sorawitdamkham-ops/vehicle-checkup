@@ -369,9 +369,9 @@ function drawFirstPage(page, font, data, issues) {
     const label = tor.result === 1 ? "ผ่าน" : tor.result === 0 ? "ไม่ผ่าน" : "-";
     cell(colResult, label, S.rows.tor);
   } else if (tor.required === false) {
-    // ยังไม่ถึงเกณฑ์ ตรอ. -> กพน.-ห. เป็นผู้ให้คะแนน ติ๊กข้อ 2.2
+    // ยังไม่ถึงเกณฑ์ ตรอ. -> กพน-ห. เป็นผู้ให้คะแนน ติ๊กข้อ 2.2
     drawTick(page, S.checkbox.manual, S.checkbox.scale);
-    cell(colResult, "กพน.-ห. ตรวจสภาพ", S.rows.tor);
+    cell(colResult, "กพน-ห. ตรวจสภาพ", S.rows.tor);
   } else {
     cell(colResult, "-", S.rows.tor);
   }

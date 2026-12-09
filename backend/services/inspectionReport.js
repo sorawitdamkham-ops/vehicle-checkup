@@ -119,7 +119,7 @@ async function buildReport({ year, orgid, verdict }) {
     { replacements: { ids } },
   );
 
-  // ── คะแนน ตรอ. ที่ กพน.-ห. กรอกเอง ──
+  // ── คะแนน ตรอ. ที่ กพน-ห. กรอกเอง ──
   const [torRows] = await sequelize.query(
     `SELECT inspection_id, score_received
      FROM chk_inspectiondetails
@@ -277,7 +277,7 @@ async function buildReport({ year, orgid, verdict }) {
           ? (result.tor.required ? "ต้องตรวจ" : "ไม่ต้องตรวจ")
           : null,
       torResult: !result || result.tor.required !== true
-        ? (result && result.tor.required === false ? "กพน.-ห. ตรวจสภาพ" : null)
+        ? (result && result.tor.required === false ? "กพน-ห. ตรวจสภาพ" : null)
         : result.tor.result === 1 ? "ผ่าน" : result.tor.result === 0 ? "ไม่ผ่าน" : null,
       torScore: result ? numOrNull(byType("TOR")?.score) : null,
 

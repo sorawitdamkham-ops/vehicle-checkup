@@ -25,8 +25,8 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     inspectionId = await h.startInspection(page, PLATE);
     expect(inspectionId).toBeGreaterThan(0);
 
-    // รถยังไม่ถึงเกณฑ์ ตรอ. หน้าบันทึกผลต้องบอกว่ารอ กพน.-ห. ให้คะแนน
-    await expect(page.getByText("รอ กพน.-ห. ให้คะแนน", { exact: true })).toBeVisible();
+    // รถยังไม่ถึงเกณฑ์ ตรอ. หน้าบันทึกผลต้องบอกว่ารอ กพน-ห. ให้คะแนน
+    await expect(page.getByText("รอ กพน-ห. ให้คะแนน", { exact: true })).toBeVisible();
 
     await h.fillInspection(page);
 

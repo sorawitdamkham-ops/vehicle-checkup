@@ -182,7 +182,7 @@ export default {
         currentUser() {
             return this.$store.state.user;
         },
-        // คะแนน ตรอ. ของรถที่ยังไม่ถึงเกณฑ์ กรอกได้เฉพาะ กพน.-ห. (superadmin)
+        // คะแนน ตรอ. ของรถที่ยังไม่ถึงเกณฑ์ กรอกได้เฉพาะ กพน-ห. (superadmin)
         canScoreTor() {
             return !!this.currentUser && this.currentUser.role === "superadmin";
         },
@@ -627,14 +627,14 @@ export default {
                             </div>
                             <div v-else>
                                 <p class="text-xs lg:text-sm mb-2">
-                                    ยานพาหนะยังไม่ถึงเกณฑ์ตรวจ ({{ torYears }} ปี) หน่วยงาน กพน.-ห. เป็นผู้ให้คะแนน 0-20
+                                    ยานพาหนะยังไม่ถึงเกณฑ์ตรวจ ({{ torYears }} ปี) หน่วยงาน กพน-ห. เป็นผู้ให้คะแนน 0-20
                                 </p>
 
                                 <!-- ผู้ตรวจส่งผลได้เลยโดยไม่ต้องกรอกช่องนี้
                                      ผู้ดูแลระบบจะกรอกตอนอนุมัติที่หน้าลงนาม -->
                                 <div v-if="!canScoreTor"
                                     class="p-3 rounded bg-orange-50 border border-orange-200 text-xs lg:text-sm text-orange-900">
-                                    <b>{{ torManualScore === "" ? "รอ กพน.-ห. ให้คะแนน" : "คะแนนที่ กพน.-ห. ให้ไว้: " +
+                                    <b>{{ torManualScore === "" ? "รอ กพน-ห. ให้คะแนน" : "คะแนนที่ กพน-ห. ให้ไว้: " +
                                         torManualScore }}</b>
                                     <p class="text-xs mt-1">
                                         ช่องนี้เฉพาะผู้ดูแลระบบกรอกได้ · ส่งผลการตรวจได้เลยโดยไม่ต้องรอ

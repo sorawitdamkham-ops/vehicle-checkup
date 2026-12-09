@@ -610,7 +610,7 @@ exports.sign = async (req, res) => {
     const mail = await notifyApprovalRequest(inspectionId);
 
     return res.json({
-      message: "ลงนามเรียบร้อย ส่งต่อให้ กพน.-ห. อนุมัติ",
+      message: "ลงนามเรียบร้อย ส่งต่อให้ กพน-ห. อนุมัติ",
       statusid: STATUS_SIGNED,
       score_at_sign: result.total,
       done: false,
@@ -634,7 +634,7 @@ exports.approve = async (req, res) => {
     }
 
     if (req.user.role !== "superadmin") {
-      return res.status(403).json({ message: "เฉพาะผู้ดูแลระบบ (กพน.-ห.) เท่านั้นที่อนุมัติได้" });
+      return res.status(403).json({ message: "เฉพาะผู้ดูแลระบบ (กพน-ห.) เท่านั้นที่อนุมัติได้" });
     }
 
     const ctx = await loadContext(inspectionId);

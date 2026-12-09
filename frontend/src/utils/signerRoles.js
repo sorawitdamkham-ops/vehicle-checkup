@@ -2,17 +2,17 @@
 // ใช้ร่วมกันทั้งหน้าบันทึกผล (InspectionSigners) และหน้าลงนาม (VehicleSign)
 // จะได้เรียกบทบาทด้วยคำเดียวกันทุกหน้า
 //
-// แบบใหม่: ผู้ลงนาม 1 คน (role sign) + ผู้อนุมัติจาก กพน.-ห. 2 คน (role approve)
+// แบบใหม่: ผู้ลงนาม 1 คน (role sign) + ผู้อนุมัติจาก กพน-ห. 2 คน (role approve)
 // แบบเดิม: ลงนาม 3 คนตามลำดับ (role legacy) เฉพาะงานที่ปิดไปก่อนเปลี่ยนขั้นตอน
 
 const LEGACY_LABELS = {
   1: "ผู้ตรวจยานพาหนะ",
   2: "ผู้แทนหน่วยงานเจ้าของยานพาหนะ",
-  3: "ผู้แทนหน่วยงาน กพน.-ห.",
+  3: "ผู้แทนหน่วยงาน กพน-ห.",
 };
 
 export const SIGNER_LABEL = "ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ";
-export const APPROVER_LABEL = "ผู้อนุมัติจาก กพน.-ห.";
+export const APPROVER_LABEL = "ผู้อนุมัติจาก กพน-ห.";
 
 export function roleLabel(row) {
   if (row.role === "legacy") return LEGACY_LABELS[row.order_approve] || "-";

@@ -6,7 +6,7 @@ const h = require("./helpers");
 const db = require("./db");
 
 const PLATE = E.VEHICLES.OTHER.plate_no;
-const DELETE_DENIED = "บัญชีผู้ใช้งานไม่สามารถลบแผนการตรวจสภาพได้ กรุณาติดต่อ หวพ-ห. 60521";
+const DELETE_DENIED = "บัญชีผู้ใช้งานไม่สามารถลบแผนการตรวจสภาพได้ กรุณาติดต่อ กพน-ห. 60521";
 const thisYear = new Date().getFullYear() + 543;
 const editPage = `create-form-edit?year=${thisYear}&org=${E.OWNER_ORG}&orgabbr=${encodeURIComponent("อสน.")}`;
 

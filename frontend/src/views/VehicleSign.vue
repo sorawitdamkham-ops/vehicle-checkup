@@ -148,7 +148,7 @@ export default {
             if (info.stage === "approve") {
                 if (info.my_role === "sign") return "คุณเป็นผู้ลงนามของงานนี้ จึงอนุมัติงานเดียวกันไม่ได้";
                 if (info.my_role === "approve") return "คุณอนุมัติแล้ว รอผู้ดูแลระบบอีกคนอนุมัติ";
-                return `รออนุมัติจาก กพน.-ห. (อนุมัติแล้ว ${info.approvals_done}/${info.approvals_required} คน)`;
+                return `รออนุมัติจาก กพน-ห. (อนุมัติแล้ว ${info.approvals_done}/${info.approvals_required} คน)`;
             }
             if (info.stage === "returned") return "ถูกตีกลับ รอผู้ตรวจแก้ไขและส่งผลใหม่";
             if (info.stage === "assign") return "ยังไม่ได้ระบุผู้ลงนาม";
@@ -198,13 +198,13 @@ export default {
             return `${this.vehicle.plate_no} ${this.vehicle.plate_province || ""}`.trim();
         },
 
-        // ผู้ลงนามลงนาม -> งานไปรอ กพน.-ห. อนุมัติ
+        // ผู้ลงนามลงนาม -> งานไปรอ กพน-ห. อนุมัติ
         async sign() {
             const lines = [
                 `ทะเบียน <b>${escapeHtml(this.plateText())}</b>`,
                 "ลงนามในฐานะ <b>ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ</b>",
                 `คะแนนรวมขณะนี้ <b>${this.fmt(this.signInfo.current_score)}</b>`,
-                "เมื่อลงนามแล้ว งานจะถูกส่งต่อให้ กพน.-ห. อนุมัติ",
+                "เมื่อลงนามแล้ว งานจะถูกส่งต่อให้ กพน-ห. อนุมัติ",
             ];
 
             await this.submitAction({
@@ -235,7 +235,7 @@ export default {
             const info = this.signInfo;
             const lines = [
                 `ทะเบียน <b>${escapeHtml(this.plateText())}</b>`,
-                `อนุมัติในฐานะ <b>ผู้อนุมัติจาก กพน.-ห. คนที่ ${info.approvals_done + 1} จาก ${info.approvals_required}</b>`,
+                `อนุมัติในฐานะ <b>ผู้อนุมัติจาก กพน-ห. คนที่ ${info.approvals_done + 1} จาก ${info.approvals_required}</b>`,
             ];
 
             if (this.showTorInput && torText !== "") {
@@ -541,7 +541,7 @@ export default {
                     </div>
 
                     <p v-if="signInfo.tor_pending" class="mt-3 text-xs lg:text-sm text-orange-700">
-                        คะแนนหมวด ตรอ. ยังว่าง รอ กพน.-ห. กรอกตอนอนุมัติ
+                        คะแนนหมวด ตรอ. ยังว่าง รอ กพน-ห. กรอกตอนอนุมัติ
                         (คะแนนที่แสดงยังไม่รวมส่วนนี้)
                     </p>
                 </div>

@@ -10,7 +10,7 @@ const { Op } = require("sequelize");
 const { checkVehicleIds, checkPlanIds, sendForbidden } = require("../services/orgAccess");
 const { withContact } = require("../config/support");
 
-// ลบแผนได้เฉพาะ superadmin (2026-12-03) ผู้ใช้ทั่วไปสร้างแผนผิดต้องติดต่อ หวพ-ห.
+// ลบแผนได้เฉพาะ superadmin (2026-12-03) ผู้ใช้ทั่วไปสร้างแผนผิดต้องติดต่อ กพน-ห.
 // ข้อความเดียวกันใช้ทั้งตอนปฏิเสธการลบ และส่งไปแสดงเป็นแถบแจ้งเตือนในหน้าแก้ไขแผน
 const PLAN_DELETE_DENIED = withContact("บัญชีผู้ใช้งานไม่สามารถลบแผนการตรวจสภาพได้");
 const canDeletePlans = (user) => user?.role === "superadmin";

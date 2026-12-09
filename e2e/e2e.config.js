@@ -34,7 +34,7 @@ const WEB_URL = `http://localhost:${WEB_PORT}/checkupapp/`;
 const PASSWORD = "E2e#Test2026";
 
 // บทบาทในเทสต์ ตรงกับผู้ใช้ที่ seed สร้าง (database/seed/demo.js)
-// O0001 = กพน.-ห. (superadmin) / O0002 = อสน. (ฝ่ายเจ้าของรถทดสอบ) / O0003 = อสก. (คนละฝ่าย)
+// O0001 = กพน-ห. (superadmin) / O0002 = อสน. (ฝ่ายเจ้าของรถทดสอบ) / O0003 = อสก. (คนละฝ่าย)
 const USERS = {
   S1: { usercode: "100001", role: "superadmin" },
   S2: { usercode: "100002", role: "superadmin" },

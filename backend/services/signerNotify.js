@@ -180,7 +180,7 @@ async function notifyApprovalRequest(inspectionId) {
   }
 }
 
-/** แจ้งผู้ลงนามว่างานผ่านการอนุมัติจาก กพน.-ห. ครบแล้ว (ส่งเฉพาะผู้ลงนาม) */
+/** แจ้งผู้ลงนามว่างานผ่านการอนุมัติจาก กพน-ห. ครบแล้ว (ส่งเฉพาะผู้ลงนาม) */
 async function notifyApproved(inspectionId) {
   try {
     const ctx = await loadContext(inspectionId);

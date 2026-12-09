@@ -42,7 +42,7 @@ export default {
                 case "sign":
                     return this.info.my_action === "sign" ? "ถึงคิวลงนามของคุณแล้ว" : "รอผู้ลงนามลงนาม";
                 case "approve":
-                    return `รออนุมัติจาก กพน.-ห. (อนุมัติแล้ว ${done}/${need} คน)`;
+                    return `รออนุมัติจาก กพน-ห. (อนุมัติแล้ว ${done}/${need} คน)`;
                 case "returned":
                     return "ถูกตีกลับ รอผู้ตรวจแก้ไขและส่งผลใหม่";
                 case "done":
@@ -183,7 +183,7 @@ export default {
             </div>
 
             <p v-if="info.tor_pending" class="mt-3 text-xs lg:text-sm text-orange-700">
-                คะแนนหมวด ตรอ. ยังว่าง รอ กพน.-ห. กรอกตอนอนุมัติ
+                คะแนนหมวด ตรอ. ยังว่าง รอ กพน-ห. กรอกตอนอนุมัติ
                 (คะแนนปัจจุบัน {{ fmt(info.current_score) }} ยังไม่รวมส่วนนี้)
             </p>
 

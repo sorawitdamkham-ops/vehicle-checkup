@@ -184,7 +184,7 @@ function scoreInspection(template, input) {
                 // ยังไม่ถึงเกณฑ์: หน่วยงานผู้ดูแลระบบให้คะแนนเอง 0 ถึงคะแนนเต็ม (ทศนิยมไม่เกิน 2 ตำแหน่ง)
                 const raw = input.torManualScore;
                 if (raw === null || raw === undefined || raw === "") {
-                    pending("TOR_MANUAL_MISSING", `รอ กพน.-ห. ให้คะแนน (0-${item.total_score})`);
+                    pending("TOR_MANUAL_MISSING", `รอ กพน-ห. ให้คะแนน (0-${item.total_score})`);
                 } else {
                     const v = Number(raw);
                     const valid =
