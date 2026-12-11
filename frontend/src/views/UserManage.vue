@@ -5,6 +5,8 @@
 import Swal, { SWAL_DANGER, swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import OrgSelect from "@/components/OrgSelect.vue";
+import TablePager from "@/components/TablePager.vue";
+import { tablePaging } from "@/utils/tablePaging";
 
 const emptyUser = () => ({
     user_id: null,
@@ -21,7 +23,8 @@ const emptyUser = () => ({
 
 export default {
     name: "UserManage",
-    components: { OrgSelect },
+    components: { OrgSelect, TablePager },
+    mixins: [tablePaging({ rows: "users" })], // กลับไปหน้า 1 ตอนค้นหา/กรอง ทำใน applyFilter
     data() {
         return {
             users: [],
@@ -31,8 +34,6 @@ export default {
 
             filters: { search: "", orgid: "", role: "", is_active: "", year: "" },
 
-            page: 1, // แบ่งหน้า หน้าละ 20 คน (ใช้ทั้งการ์ดบนมือถือและตาราง)
-            pageSize: 20,
 
             selectedId: null,
             detail: null, // ข้อมูลผู้ใช้ที่โหลดล่าสุด พร้อมชื่อหน่วยงาน ใช้แสดงโหมดดูบนมือถือ
@@ -71,20 +72,6 @@ export default {
         // ผู้ดูแลระบบใช้งานได้ทุกปีอยู่แล้ว ไม่ต้องให้สิทธิ์รายปี
         needsAccessYears() {
             return this.draft.role !== "superadmin";
-        },
-
-        // ---------- แบ่งหน้า ----------
-        totalPages() {
-            return Math.ceil(this.users.length / this.pageSize) || 1;
-        },
-        pageStart() {
-            return (this.page - 1) * this.pageSize;
-        },
-        pageEnd() {
-            return Math.min(this.pageStart + this.pageSize, this.users.length);
-        },
-        pagedUsers() {
-            return this.users.slice(this.pageStart, this.pageEnd);
         },
 
         // โหมดดูบนมือถือ: "ป้าย : ค่า" บรรทัดละข้อมูล แทนช่องกรอกสีเทา
@@ -143,8 +130,6 @@ export default {
             try {
                 const res = await api.get("/users/manage", { params: this.activeFilters() });
                 this.users = res.data.users;
-                // รายการสั้นลงกว่าเดิม (เช่น ปิดบัญชีแล้วหลุดตัวกรอง) ไม่ให้ค้างในหน้าที่ไม่มีแล้ว
-                if (this.page > this.totalPages) this.page = this.totalPages;
                 this.error = "";
             } catch (e) {
                 this.error = e.response?.data?.message || "โหลดรายชื่อผู้ใช้งานไม่สำเร็จ";
@@ -157,13 +142,6 @@ export default {
         applyFilter() {
             this.page = 1;
             return this.loadList();
-        },
-
-        // เปลี่ยนหน้าแล้วเลื่อนกลับไปหัวรายการ
-        goToPage(page) {
-            if (page < 1 || page > this.totalPages) return;
-            this.page = page;
-            this.$nextTick(() => this.$refs.listTop?.scrollIntoView({ behavior: "smooth", block: "start" }));
         },
 
         // คืน true เมื่อโหลดสำเร็จ หน้าต่างบนมือถือเปิดหลังโหลดเสร็จ จะได้ไม่เห็นข้อมูลของคนก่อนหน้า
@@ -507,7 +485,7 @@ export default {
             </div>
 
             <!-- รายการ -->
-            <div ref="listTop" class="bg-white border border-line rounded-xl shadow-sm p-3 lg:p-4 mb-4 text-center">
+            <div ref="listTop" class="scroll-mt-20 bg-white border border-line rounded-xl shadow-sm p-3 lg:p-4 mb-4 text-center">
                 <p v-if="loading" class="text-slate-500">กำลังโหลดข้อมูล...</p>
 
                 <template v-else>
@@ -520,7 +498,7 @@ export default {
                     <div class="md:hidden">
                         <p v-if="!users.length" class="py-6 text-slate-500">ไม่พบข้อมูล</p>
                         <ul v-else class="space-y-3">
-                            <li v-for="u in pagedUsers" :key="'card-' + u.user_id"
+                            <li v-for="u in pagedRows" :key="'card-' + u.user_id"
                                 class="border rounded-xl bg-white text-left overflow-hidden"
                                 :class="u.user_id === selectedId ? 'border-gold' : 'border-line'">
                                 <div class="flex items-center justify-between gap-2 px-3 py-2.5">
@@ -555,7 +533,7 @@ export default {
                     </div>
 
                     <!-- แท็บเล็ตขึ้นไป (768px+) ใช้ตารางเหมือนเดิม -->
-                    <div class="hidden md:block overflow-x-auto max-h-96 overflow-y-auto">
+                    <div ref="listScroll" class="hidden md:block overflow-x-auto max-h-96 overflow-y-auto">
                         <table class="min-w-full text-sm">
                             <thead class="bg-blue-200 text-navy border-b-2 sticky top-0">
                                 <tr>
@@ -568,7 +546,7 @@ export default {
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="u in pagedUsers" :key="u.user_id" @click="select(u)"
+                                <tr v-for="u in pagedRows" :key="u.user_id" @click="select(u)"
                                     class="border-t border-line cursor-pointer hover:bg-mist transition-colors"
                                     :class="{ 'bg-gold/25': u.user_id === selectedId }">
                                     <td class="py-2 px-2">{{ u.usercode }}</td>
@@ -601,23 +579,8 @@ export default {
                         </table>
                     </div>
 
-                    <!-- แบ่งหน้า หน้าละ 20 คน (แบบเดียวกับหน้าจัดการยานพาหนะ) -->
-                    <div v-if="users.length" class="mt-4 flex flex-col items-center gap-1.5">
-                        <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 lg:gap-3 text-navy">
-                            <button type="button" :disabled="page === 1" @click="goToPage(page - 1)"
-                                class="min-h-[36px] px-3 lg:px-4 bg-white border border-line rounded-lg font-medium hover:bg-mist disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors">
-                                ‹ ก่อนหน้า
-                            </button>
-                            <span class="whitespace-nowrap">หน้า {{ page }} / {{ totalPages }}</span>
-                            <button type="button" :disabled="page === totalPages" @click="goToPage(page + 1)"
-                                class="min-h-[36px] px-3 lg:px-4 bg-white border border-line rounded-lg font-medium hover:bg-mist disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors">
-                                ถัดไป ›
-                            </button>
-                        </div>
-                        <p class="text-xs lg:text-sm text-slate-500">
-                            แสดงลำดับที่ {{ pageStart + 1 }}–{{ pageEnd }} จากทั้งหมด {{ users.length }} คน
-                        </p>
-                    </div>
+                    <TablePager v-if="!loading" :page="page" :page-count="pageCount" :total-rows="rowCount"
+                        :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
                 </template>
             </div>
 

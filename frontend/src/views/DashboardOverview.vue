@@ -14,10 +14,10 @@ import StatusDoughnut from "@/components/dashboard/StatusDoughnut.vue";
 import StatusBars from "@/components/dashboard/StatusBars.vue";
 import StatusCards from "@/components/dashboard/StatusCards.vue";
 import ResultSummary from "@/components/dashboard/ResultSummary.vue";
-import TablePager from "@/components/dashboard/TablePager.vue";
+import TablePager from "@/components/TablePager.vue";
 import OrgPicker from "@/components/dashboard/OrgPicker.vue";
 
-import { loadPageSize, savePageSize, rowsPerPage } from "@/utils/pageSizePref";
+import { tablePaging } from "@/utils/tablePaging";
 
 export default {
   name: "DashboardOverview",
@@ -29,6 +29,7 @@ export default {
     TablePager,
     OrgPicker,
   },
+  mixins: [tablePaging({ rows: "filteredOrgs", resetOn: ["search"] })],
   data() {
     return {
       years: [],
@@ -38,8 +39,6 @@ export default {
       search: "",
       activeStatus: null, // เลขสถานะ 0-7 หรือ null = ทั้งหมด
       activeResult: null, // 'pass' | 'fail' | null
-      page: 1,
-      pageSize: loadPageSize(), // แถวต่อหน้าที่เลือก 0 = ทั้งหมด (จำไว้ในเครื่อง)
       resultColors: RESULT_COLORS,
     };
   },
@@ -98,17 +97,6 @@ export default {
         .slice()
         .sort((a, b) => this.filterCount(b) - this.filterCount(a) || a.orgid.localeCompare(b.orgid));
     },
-    // จำนวนแถวที่ตัดจริง ("ทั้งหมด" = ทุกแถวที่กรองแล้ว)
-    perPage() {
-      return rowsPerPage(this.pageSize, this.filteredOrgs.length);
-    },
-    pageCount() {
-      return Math.max(1, Math.ceil(this.filteredOrgs.length / this.perPage));
-    },
-    pagedOrgs() {
-      const start = (this.page - 1) * this.perPage;
-      return this.filteredOrgs.slice(start, start + this.perPage);
-    },
   },
   watch: {
     selectedYear(value, old) {
@@ -118,14 +106,6 @@ export default {
       this.activeResult = null;
       this.page = 1;
       this.load();
-    },
-    search() {
-      this.page = 1;
-    },
-    // เปลี่ยนจำนวนแถวต่อหน้า: จำไว้ และกลับไปหน้า 1 (หน้าเดิมอาจไม่มีแล้ว)
-    pageSize(value) {
-      savePageSize(value);
-      this.page = 1;
     },
   },
   async created() {
@@ -182,7 +162,7 @@ export default {
     },
 
     seq(index) {
-      return (this.page - 1) * this.perPage + index + 1;
+      return this.pageStart + index + 1;
     },
 
     // ส่วนของแถบสัดส่วนในแถว (เฉพาะสถานะที่มีรถ)
@@ -260,7 +240,7 @@ export default {
         <ResultSummary :result="data.result" clickable :active="activeResult" @select="pickResult" />
 
         <!-- ตารางฝ่าย -->
-        <section class="bg-white border border-line rounded-xl p-4 space-y-3">
+        <section ref="listTop" class="scroll-mt-20 bg-white border border-line rounded-xl p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h2 class="text-sm lg:text-lg font-semibold text-navy text-left">
               ฝ่ายที่มีรถ<template v-if="filtering"> - <span class="text-gold-deep">{{ filterLabel }}</span></template>
@@ -282,9 +262,9 @@ export default {
                เหลือ สายงาน / รถทั้งหมด / เสร็จสิ้น / ผ่าน·ไม่ผ่าน
                ตอนกดการ์ดสถานะเพื่อกรอง จะมีบรรทัดสีทองบอกจำนวนรถของสถานะนั้นเพิ่มขึ้นมา -->
           <div class="md:hidden">
-            <p v-if="!pagedOrgs.length" class="py-6 text-center text-slate-500">ไม่พบฝ่าย</p>
+            <p v-if="!pagedRows.length" class="py-6 text-center text-slate-500">ไม่พบฝ่าย</p>
             <ul v-else class="space-y-3">
-              <li v-for="o in pagedOrgs" :key="'card-' + o.orgid"
+              <li v-for="o in pagedRows" :key="'card-' + o.orgid"
                 class="border border-line rounded-xl bg-white text-left overflow-hidden">
                 <div class="flex items-center justify-between gap-2 px-3 py-2.5">
                   <p class="min-w-0 leading-snug">
@@ -346,10 +326,10 @@ export default {
                 </tr>
               </thead>
               <tbody>
-                <tr v-if="!pagedOrgs.length">
+                <tr v-if="!pagedRows.length">
                   <td :colspan="filtering ? 11 : 10" class="py-6 text-center text-slate-500">ไม่พบฝ่าย</td>
                 </tr>
-                <tr v-for="(o, i) in pagedOrgs" :key="o.orgid"
+                <tr v-for="(o, i) in pagedRows" :key="o.orgid"
                   class="border-t border-line hover:bg-mist/60 transition-colors">
                   <td class="py-2 px-2 text-center tabular-nums text-slate-500">{{ seq(i) }}</td>
                   <td class="py-2 px-2">
@@ -390,8 +370,8 @@ export default {
             </table>
           </div>
 
-          <TablePager v-model:page="page" :page-count="pageCount" :total-rows="filteredOrgs.length"
-            :page-size="perPage" v-model:size-choice="pageSize" />
+          <TablePager :page="page" :page-count="pageCount" :total-rows="rowCount"
+            :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
         </section>
       </template>
     </div>

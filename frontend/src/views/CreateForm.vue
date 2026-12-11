@@ -1,15 +1,20 @@
 <script>
 import OrgDropdown from "../components/OrgDropdown.vue";
+import TablePager from "@/components/TablePager.vue";
 import api from "@/services/api";
 import Swal from "@/utils/swal";
 import { getPlanYears } from "@/utils/yearOptions";
+import { tablePaging } from "@/utils/tablePaging";
 
 export default {
   name: "CreateForm",
 
   components: {
     OrgDropdown,
+    TablePager,
   },
+
+  mixins: [tablePaging({ rows: "filteredData", resetOn: ["selectedYear"] })],
 
   data() {
     return {
@@ -238,7 +243,7 @@ export default {
 
         <!--filteredData คือตัวแปรที่รับข้อมูลมาหลักจากดึงข้อมูลผ่าน api-->
         <!--เช็คว่า filteredData มีข้อมูลหรือไม่(โดยการเช็ค length)-->
-        <div v-if="filteredData.length" class="overflow-x-auto">
+        <div v-if="filteredData.length" ref="listTop" class="overflow-x-auto scroll-mt-20">
           <table class="min-w-full bg-white mt-4">
             <thead class="bg-blue-200 text-navy border-b-2">
               <tr>
@@ -251,9 +256,9 @@ export default {
             </thead>
 
             <tbody>
-              <tr v-for="(plan, index) in filteredData" :key="`${plan.year}-${plan.orgid}`"
+              <tr v-for="(plan, index) in pagedRows" :key="`${plan.year}-${plan.orgid}`"
                 class="even:bg-mist/40 hover:bg-mist transition-colors">
-                <td class="text-center py-2">{{ index + 1 }}</td>
+                <td class="text-center py-2">{{ pageStart + index + 1 }}</td>
                 <td class="text-center py-2">{{ plan.year }}</td>
                 <td class="text-center py-2">
                   {{ plan.organization?.abbr || plan.organization?.name || "-" }}
@@ -272,6 +277,9 @@ export default {
               </tr>
             </tbody>
           </table>
+
+          <TablePager :page="page" :page-count="pageCount" :total-rows="rowCount"
+            :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
         </div>
 
         <!--กรณีไม่พบยานพาหนะเลย-->

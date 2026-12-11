@@ -4,10 +4,13 @@
 import api from "@/services/api";
 import { statusColor, RESULT_COLORS } from "@/utils/statusPalette";
 import OrgUnitCell from "@/components/OrgUnitCell.vue";
+import TablePager from "@/components/TablePager.vue";
+import { tablePaging } from "@/utils/tablePaging";
 
 export default {
     name: "VehicleSignList",
-    components: { OrgUnitCell },
+    components: { OrgUnitCell, TablePager },
+    mixins: [tablePaging({ rows: "filteredItems", resetOn: ["activeTab", "searchKeyword"] })],
     data() {
         return {
             activeTab: "my_turn",
@@ -151,7 +154,7 @@ export default {
                     class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 mb-4 w-full md:w-80 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
                 <!-- มือถือ: แท็บแถวเดียวเลื่อนซ้ายขวาได้ / แท็บเล็ตขึ้นไปตัดบรรทัดตามปกติ -->
-                <div class="flex flex-nowrap md:flex-wrap gap-2 mb-4 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
+                <div ref="listTop" class="scroll-mt-20 flex flex-nowrap md:flex-wrap gap-2 mb-4 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
                     <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key" :class="tabClass(tab.key)">
                         {{ tab.label }}
                         <!-- ป้ายจำนวนเป็นพื้นขาวตัวอักษรกรม ใช้ได้ทั้งบนพื้นกรมและพื้นฟ้าอ่อน
@@ -171,7 +174,7 @@ export default {
                     <ul v-else class="space-y-3">
                         <!-- การ์ด 3 ชั้นแบบเดียวกับหน้าบันทึกข้อมูล: หัว / เนื้อหา (ป้าย + ค่า) / ปุ่ม
                              คะแนนสีเขียว = ผ่าน สีแดง = ต่ำกว่าเกณฑ์ -->
-                        <li v-for="item in filteredItems" :key="'card-' + item.inspection_id"
+                        <li v-for="item in pagedRows" :key="'card-' + item.inspection_id"
                             class="border border-line rounded-xl bg-white text-left overflow-hidden">
                             <div class="flex items-center justify-between gap-2 px-3 py-2.5">
                                 <p class="text-sm font-semibold text-navy leading-snug">
@@ -239,9 +242,9 @@ export default {
                                 <td colspan="9" class="text-center py-4 text-slate-500">ไม่มีรายการในกลุ่มนี้</td>
                             </tr>
 
-                            <tr v-else v-for="(item, index) in filteredItems" :key="item.inspection_id"
+                            <tr v-else v-for="(item, index) in pagedRows" :key="item.inspection_id"
                                 class="even:bg-mist/40 hover:bg-mist transition-colors">
-                                <td class="text-center py-2">{{ index + 1 }}</td>
+                                <td class="text-center py-2">{{ pageStart + index + 1 }}</td>
                                 <td class="text-center py-2">
                                     {{ item.vehicle?.plate_no || "-" }}
                                     <span class="text-slate-500 text-sm">{{ item.vehicle?.plate_province }}</span>
@@ -273,6 +276,9 @@ export default {
                         </tbody>
                     </table>
                 </div>
+
+                <TablePager v-if="!loading" :page="page" :page-count="pageCount" :total-rows="rowCount"
+                    :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
                 </div>
             </div>
         </div>

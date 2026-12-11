@@ -8,19 +8,20 @@ import { getPlanYears } from "@/utils/yearOptions";
 import BusySpinner from "@/components/BusySpinner.vue";
 import OrgUnitCell from "@/components/OrgUnitCell.vue";
 import OrgSelect from "@/components/OrgSelect.vue";
+import TablePager from "@/components/TablePager.vue";
+import { tablePaging } from "@/utils/tablePaging";
 import { RESULT_COLORS } from "@/utils/statusPalette";
 
 export default {
   name: "Report",
-  components: { BusySpinner, OrgSelect, OrgUnitCell },
+  components: { BusySpinner, OrgSelect, OrgUnitCell, TablePager },
+  mixins: [tablePaging({ rows: "filteredVehicles", resetOn: ["searchVehicles", "selectedYear"] })],
 
   // กำหนดตัวแปรข้อมูลที่จะใช้ให้ computed จำไว้
   data() {
     return {
       vehicles: [],
       searchVehicles: "",
-      currentPage: 1, // แบ่งหน้า หน้าละ 20 คัน (ใช้ทั้งการ์ดบนมือถือและตาราง)
-      pageSize: 20,
       resultColors: RESULT_COLORS, // สีคะแนนผ่าน/ไม่ผ่าน ชุดเดียวกับหน้าอื่น
       years: [],
       loading: true,
@@ -50,35 +51,7 @@ export default {
   },
 
   // computed จะทำการคำนวณใหม่ทุกครั้งที่ตัวแปรมีการเปลี่ยนแปลงข้อมูล ไม่ต้องเรียกใหม่ทุกครั้ง (ต่างจาก method)
-  // กลับไปหน้า 1 เมื่อพิมพ์ค้นหาใหม่ หรือโหลดรายการใหม่ (เช่น เปลี่ยนปี)
-  watch: {
-    searchVehicles() {
-      this.currentPage = 1;
-    },
-    vehicles() {
-      this.currentPage = 1;
-    },
-  },
-
   computed: {
-    // ── แบ่งหน้า ──
-    totalPages() {
-      return Math.ceil(this.filteredVehicles.length / this.pageSize) || 1;
-    },
-
-    // ลำดับแรกของหน้านี้ (เริ่ม 0) ใช้ต่อเลขลำดับในตารางให้นับต่อจากหน้าก่อน
-    pageStart() {
-      return (this.currentPage - 1) * this.pageSize;
-    },
-
-    pageEnd() {
-      return Math.min(this.pageStart + this.pageSize, this.filteredVehicles.length);
-    },
-
-    paginatedVehicles() {
-      return this.filteredVehicles.slice(this.pageStart, this.pageEnd);
-    },
-
     // รายการฝ่ายให้ช่องค้นหา OrgSelect (ค้นได้จาก ตัวย่อ ชื่อเต็ม และรหัส)
     orgOptions() {
       return this.orgs.map((org) => ({
@@ -144,13 +117,6 @@ export default {
 
   // เอาไว้เขียนฟังก์ชันที่สามารถให้ทุกส่วนดึงไปใช้งานได้ รวมถึงถูกเรียกใช้จาก template
   methods: {
-    // เปลี่ยนหน้าแล้วเลื่อนกลับขึ้นไปที่ช่องค้นหา (บนมือถือการ์ดยาว ไม่อย่างนั้นจะค้างอยู่ท้ายหน้า)
-    goToPage(page) {
-      if (page < 1 || page > this.totalPages) return;
-      this.currentPage = page;
-      this.$nextTick(() => this.$refs.listTop?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    },
-
     async fetchYears() {
       try {
         this.years = await getPlanYears();
@@ -432,7 +398,7 @@ export default {
           </p>
         </div>
 
-        <div ref="listTop" class="flex justify-center items-center scroll-mt-4">
+        <div ref="listTop" class="flex justify-center items-center scroll-mt-20">
           <input
             v-model="searchVehicles"
             type="text"
@@ -448,7 +414,7 @@ export default {
           <p v-else-if="filteredVehicles.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
 
           <ul v-else class="space-y-3">
-            <li v-for="item in paginatedVehicles" :key="'card-' + item.id"
+            <li v-for="item in pagedRows" :key="'card-' + item.id"
               class="border border-line rounded-xl bg-white text-left overflow-hidden">
               <div class="flex items-center justify-between gap-2 px-3 py-2.5">
                 <p class="text-sm font-semibold text-navy leading-snug">
@@ -514,7 +480,7 @@ export default {
               </tr>
               <!--วนลูปในการสร้างรายการข้อมูล-->
               <tr
-                v-for="(item, index) in paginatedVehicles"
+                v-for="(item, index) in pagedRows"
                 v-else
                 :key="item.id"
                 class="even:bg-mist/40 hover:bg-mist transition-colors"
@@ -578,22 +544,8 @@ export default {
         </div>
 
         <!-- แบ่งหน้า หน้าละ 20 คัน (มือถือและจอใหญ่ใช้ชุดเดียวกัน) -->
-        <div v-if="!loading && filteredVehicles.length > 0" class="mt-4 flex flex-col items-center gap-1.5">
-          <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 lg:gap-3 text-navy">
-            <button type="button" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)"
-              class="min-h-[36px] px-3 lg:px-4 bg-white border border-line rounded-lg font-medium hover:bg-mist disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors">
-              ‹ ก่อนหน้า
-            </button>
-            <span class="whitespace-nowrap">หน้า {{ currentPage }} / {{ totalPages }}</span>
-            <button type="button" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)"
-              class="min-h-[36px] px-3 lg:px-4 bg-white border border-line rounded-lg font-medium hover:bg-mist disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors">
-              ถัดไป ›
-            </button>
-          </div>
-          <p class="text-xs lg:text-sm text-slate-500">
-            แสดงลำดับที่ {{ pageStart + 1 }}–{{ pageEnd }} จากทั้งหมด {{ filteredVehicles.length }} คัน
-          </p>
-        </div>
+        <TablePager v-if="!loading" :page="page" :page-count="pageCount" :total-rows="rowCount"
+          :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
         </div>
       </div>
     </div>

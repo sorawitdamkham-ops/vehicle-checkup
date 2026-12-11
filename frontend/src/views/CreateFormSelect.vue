@@ -3,10 +3,13 @@ import Swal, { swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
 import OrgUnitCell from "@/components/OrgUnitCell.vue";
+import TablePager from "@/components/TablePager.vue";
+import { tablePaging } from "@/utils/tablePaging";
 
 export default {
   name: "CreateFormSelect",
-  components: { BusySpinner, OrgUnitCell },
+  components: { BusySpinner, OrgUnitCell, TablePager },
+  mixins: [tablePaging({ rows: "filteredVehicles", resetOn: ["searchKeyword", "vehicles"] })],
 
   data() {
     return {
@@ -14,8 +17,6 @@ export default {
       selectedVehicles: [],
       searchKeyword: "",
       currentThaiYear: new Date().getFullYear() + 543,
-      currentPage: 1,
-      pageSize: 25,
       // กำลังสร้างแผน เลือกรถหลายคันจะใช้เวลาสักพัก ระหว่างนี้ปุ่มกดซ้ำไม่ได้
       submitting: false,
       // หน้าต่างยืนยันก่อนสร้างแผนเปิดอยู่ (กันกดซ้ำ แต่ไม่ให้ปุ่มขึ้นว่ากำลังดำเนินการ)
@@ -63,17 +64,6 @@ export default {
         .sort((a, b) => a.vehicle_id - b.vehicle_id);
     },
 
-    totalPages() {
-      return Math.ceil(this.filteredVehicles.length / this.pageSize) || 1;
-    },
-
-    paginatedVehicles() {
-      const start = (this.currentPage - 1) * this.pageSize;
-      const end = this.currentPage * this.pageSize;
-
-      return this.filteredVehicles.slice(start, end);
-    },
-
     // ช่อง "ทั้งหมด" ดูรถที่ตรงกับคำค้นทุกหน้า ไม่ใช่แค่หน้าที่เปิดอยู่
     // เพราะเป้าหมายคือสร้างแผนให้รถทั้งหน่วยงานได้ในคลิกเดียว
     filteredIds() {
@@ -95,12 +85,6 @@ export default {
     },
   },
 
-  watch: {
-    searchKeyword() {
-      this.currentPage = 1;
-    },
-  },
-
   methods: {
     async fetchVehicles() {
       try {
@@ -119,7 +103,6 @@ export default {
 
         this.vehicles = response.data;
         this.selectedVehicles = [];
-        this.currentPage = 1;
       } catch (error) {
         console.error("Error fetching vehicle data:", error);
         this.vehicles = [];
@@ -148,18 +131,6 @@ export default {
         this.selectedVehicles = [...new Set([...this.selectedVehicles, ...this.filteredIds])];
       } else {
         this.selectedVehicles = this.selectedVehicles.filter((id) => !ids.has(id));
-      }
-    },
-
-    prevPage() {
-      if (this.currentPage > 1) {
-        this.currentPage--;
-      }
-    },
-
-    nextPage() {
-      if (this.currentPage < this.totalPages) {
-        this.currentPage++;
       }
     },
 
@@ -252,38 +223,6 @@ export default {
 </script>
 
 <style scoped>
-.pagination {
-  margin-top: 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  color: var(--navy);
-}
-
-/* เดิมเป็นปุ่มเปล่าของเบราว์เซอร์ซึ่งเป็นสีเทาระบบ ไม่เข้ากับธีม
-   ใช้ตัวแปรจากจานสีส่วนกลาง (tailwind.css) เพราะส่วนนี้เขียนเป็น CSS ตรง ๆ
-   ไม่ได้เขียนเป็นคลาสของ Tailwind */
-.pagination button {
-  background: #fff;
-  border: 1px solid var(--line);
-  color: var(--navy);
-  border-radius: 0.5rem;
-  padding: 0.4rem 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.pagination button:hover:not(:disabled) {
-  background: var(--mist);
-}
-
-.pagination button:disabled {
-  color: #9aa7bd;
-  cursor: not-allowed;
-}
-
 .error {
   color: red;
   font-size: 12px;
@@ -326,7 +265,7 @@ export default {
             class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 mb-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15 mt-4"
           />
 
-          <form @submit.prevent="handleSubmit" class="space-y-4 mt-4">
+          <form ref="listTop" @submit.prevent="handleSubmit" class="space-y-4 mt-4 scroll-mt-20">
             <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดทีละคันแทนตาราง ──
                  ทั้งการ์ดเป็น <label> แตะตรงไหนก็ติ๊กได้ ไม่ต้องเล็งช่องติ๊กเล็ก ๆ
                  การ์ดที่เลือกแล้ว: ขอบกรมท่า พื้นฟ้าอ่อน
@@ -342,10 +281,10 @@ export default {
                 <span class="text-slate-600">เลือกแล้ว <b class="text-navy">{{ selectedVehicles.length }}</b> คัน</span>
               </div>
 
-              <p v-if="paginatedVehicles.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
+              <p v-if="pagedRows.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
 
               <ul v-else class="space-y-3">
-                <li v-for="vehicle in paginatedVehicles" :key="'card-' + vehicle.vehicle_id">
+                <li v-for="vehicle in pagedRows" :key="'card-' + vehicle.vehicle_id">
                   <label class="block rounded-xl border text-left overflow-hidden cursor-pointer transition-colors"
                     :class="selectedVehicles.includes(vehicle.vehicle_id) ? 'border-navy border-2 bg-mist' : 'border-line bg-white'">
                     <div class="flex items-center gap-2.5 px-3 py-2.5">
@@ -396,14 +335,14 @@ export default {
                 </thead>
 
                 <tbody>
-                  <tr v-if="paginatedVehicles.length === 0">
+                  <tr v-if="pagedRows.length === 0">
                     <td colspan="7" class="text-center py-4 text-slate-500">
                       ไม่พบข้อมูล
                     </td>
                   </tr>
 
                   <tr
-                    v-for="vehicle in paginatedVehicles"
+                    v-for="vehicle in pagedRows"
                     :key="vehicle.vehicle_id"
                     class="even:bg-mist/40 hover:bg-mist transition-colors"
                   >
@@ -434,33 +373,16 @@ export default {
               </table>
             </div>
 
-            <div v-if="paginatedVehicles.length !== 0" class="pagination">
-              <button
-                type="button"
-                @click="prevPage"
-                :disabled="currentPage === 1"
-              >
-                ‹ ก่อนหน้า
-              </button>
+            <TablePager :page="page" :page-count="pageCount" :total-rows="rowCount"
+              :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
 
-              <span>หน้า {{ currentPage }} / {{ totalPages }}</span>
-
-              <button
-                type="button"
-                @click="nextPage"
-                :disabled="currentPage === totalPages"
-              >
-                ถัดไป ›
-              </button>
-            </div>
-
-            <p v-if="paginatedVehicles.length !== 0" class="hidden md:block text-navy">
+            <p v-if="pagedRows.length !== 0" class="hidden md:block text-navy">
               เลือกแล้ว <b>{{ selectedVehicles.length }}</b> คัน
               จากทั้งหมด {{ vehicles.length }} คัน
             </p>
 
             <button
-              v-if="paginatedVehicles.length !== 0"
+              v-if="pagedRows.length !== 0"
               type="submit"
               :disabled="submitting"
               :aria-busy="submitting"

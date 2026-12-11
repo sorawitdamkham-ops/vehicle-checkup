@@ -12,11 +12,11 @@ import StatusDoughnut from "@/components/dashboard/StatusDoughnut.vue";
 import StatusBars from "@/components/dashboard/StatusBars.vue";
 import StatusCards from "@/components/dashboard/StatusCards.vue";
 import ResultSummary from "@/components/dashboard/ResultSummary.vue";
-import TablePager from "@/components/dashboard/TablePager.vue";
+import TablePager from "@/components/TablePager.vue";
 import OrgPicker from "@/components/dashboard/OrgPicker.vue";
 import VehicleDetailModal from "@/components/dashboard/VehicleDetailModal.vue";
 
-import { loadPageSize, savePageSize, rowsPerPage } from "@/utils/pageSizePref";
+import { tablePaging } from "@/utils/tablePaging";
 
 export default {
   name: "DashboardOrg",
@@ -29,6 +29,7 @@ export default {
     OrgPicker,
     VehicleDetailModal,
   },
+  mixins: [tablePaging({ rows: "filteredRows", resetOn: ["search"] })],
   data() {
     return {
       years: [],
@@ -41,8 +42,6 @@ export default {
       activeStatus: null, // เลขสถานะ 0-7 หรือ null = ทั้งหมด
       activeResult: null, // 'pass' | 'fail' | null
       search: "",
-      page: 1,
-      pageSize: loadPageSize(), // แถวต่อหน้าที่เลือก 0 = ทั้งหมด (จำไว้ในเครื่อง)
       detail: null, // แถวรถที่เปิดหน้าต่างรายละเอียดอยู่
       resultColors: RESULT_COLORS,
     };
@@ -114,17 +113,6 @@ export default {
         })
         .sort(byPlate);
     },
-    // จำนวนแถวที่ตัดจริง ("ทั้งหมด" = ทุกแถวที่กรองแล้ว)
-    perPage() {
-      return rowsPerPage(this.pageSize, this.filteredRows.length);
-    },
-    pageCount() {
-      return Math.max(1, Math.ceil(this.filteredRows.length / this.perPage));
-    },
-    pagedRows() {
-      const start = (this.page - 1) * this.perPage;
-      return this.filteredRows.slice(start, start + this.perPage);
-    },
   },
   watch: {
     // เปลี่ยนฝ่ายหรือปี = โหลดใหม่และล้างตัวกรอง
@@ -137,14 +125,6 @@ export default {
       this.resetFilters();
       this.load();
       this.loadOrgOptions();
-    },
-    search() {
-      this.page = 1;
-    },
-    // เปลี่ยนจำนวนแถวต่อหน้า: จำไว้ และกลับไปหน้า 1 (หน้าเดิมอาจไม่มีแล้ว)
-    pageSize(value) {
-      savePageSize(value);
-      this.page = 1;
     },
   },
   async created() {
@@ -221,7 +201,7 @@ export default {
     },
 
     seq(index) {
-      return (this.page - 1) * this.perPage + index + 1;
+      return this.pageStart + index + 1;
     },
 
     scoreStyle(v) {
@@ -317,7 +297,7 @@ export default {
         <ResultSummary :result="data.result" clickable :active="activeResult" @select="pickResult" />
 
         <!-- ตารางรถ -->
-        <section class="bg-white border border-line rounded-xl p-4 space-y-3">
+        <section ref="listTop" class="scroll-mt-20 bg-white border border-line rounded-xl p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h2 class="text-sm lg:text-lg font-semibold text-navy text-left">
               ข้อมูลรถ - <span class="text-gold-deep">{{ filterLabel }}</span>
@@ -426,8 +406,8 @@ export default {
             </table>
           </div>
 
-          <TablePager v-model:page="page" :page-count="pageCount" :total-rows="filteredRows.length"
-            :page-size="perPage" v-model:size-choice="pageSize" />
+          <TablePager :page="page" :page-count="pageCount" :total-rows="rowCount"
+            :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
         </section>
       </template>
     </div>

@@ -31,7 +31,7 @@
             class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 mb-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
           <!-- มือถือ: แท็บแถวเดียวเลื่อนซ้ายขวาได้ ไม่ตกหลายบรรทัดดันรายการลงไป / แท็บเล็ตขึ้นไปตัดบรรทัดตามปกติ -->
-          <div class="flex flex-nowrap md:flex-wrap gap-2 mb-4 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
+          <div ref="listTop" class="scroll-mt-20 flex flex-nowrap md:flex-wrap gap-2 mb-4 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
             <button :class="tabClass('รอตรวจ')" @click="activeTab = 'รอตรวจ'">
               รอตรวจ
             </button>
@@ -71,7 +71,7 @@
             <ul v-else class="space-y-3">
               <!-- การ์ด 3 ชั้น: หัว (ทะเบียน + สถานะเม็ดยา) / เนื้อหา (ป้ายเทาซ้ายเท่ากัน + ค่า) / ปุ่ม
                    ความเด่น: ทะเบียน > สถานะ > ค่า > ป้าย -->
-              <li v-for="item in filteredItems" :key="'card-' + item.id"
+              <li v-for="item in pagedRows" :key="'card-' + item.id"
                 class="border border-line rounded-xl bg-white text-left overflow-hidden">
                 <div class="flex items-center justify-between gap-2 px-3 py-2.5">
                   <p class="text-sm font-semibold text-navy leading-snug">
@@ -200,9 +200,9 @@
                   </td>
                 </tr>
 
-                <tr v-else v-for="(item, index) in filteredItems" :key="item.id"
+                <tr v-else v-for="(item, index) in pagedRows" :key="item.id"
                   class="even:bg-mist/40 hover:bg-mist transition-colors">
-                  <td class="text-center py-2">{{ index + 1 }}</td>
+                  <td class="text-center py-2">{{ pageStart + index + 1 }}</td>
 
                   <td class="text-center py-2">{{ item.detail?.plate_no || "-" }}</td>
 
@@ -327,6 +327,9 @@
               </tbody>
             </table>
           </div>
+
+          <TablePager v-if="!loading" :page="page" :page-count="pageCount" :total-rows="rowCount"
+            :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
         </div>
       </div>
     </div>
@@ -341,10 +344,13 @@ import { getPlanYears } from "@/utils/yearOptions";
 import { statusColor } from "@/utils/statusPalette";
 import BusySpinner from "@/components/BusySpinner.vue";
 import OrgUnitCell from "@/components/OrgUnitCell.vue";
+import TablePager from "@/components/TablePager.vue";
+import { tablePaging } from "@/utils/tablePaging";
 
 export default {
   name: "SaveData",
-  components: { BusySpinner, OrgUnitCell },
+  components: { BusySpinner, OrgUnitCell, TablePager },
+  mixins: [tablePaging({ rows: "filteredItems", resetOn: ["activeTab", "searchKeyword", "selectedYear"] })],
 
   // กำหนดตัวแปรของข้อมูลให้ computed จำไว้
   data() {

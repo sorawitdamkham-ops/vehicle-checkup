@@ -42,18 +42,20 @@
             </span>
           </div>
 
+          <!-- คันที่ติ๊กไว้ยังอยู่แม้เปลี่ยนหน้าหรือค้นคำอื่น จึงบอกจำนวนไว้เสมอทุกขนาดจอ -->
+          <p ref="listTop" v-if="canDelete && vehicles.length" class="scroll-mt-20 text-slate-600 text-right md:text-center">
+            เลือกแล้ว <b class="text-navy">{{ selectedCount }}</b> คัน จากที่ลบได้ {{ vehicles.length - startedCount }} คัน
+          </p>
+          <div v-else ref="listTop" class="scroll-mt-20"></div>
+
           <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดทีละคันแทนตาราง (แบบเดียวกับหน้าเลือกรถเข้าแผน) ──
                ทั้งการ์ดเป็น <label> แตะตรงไหนก็ติ๊กได้ / การ์ดที่เลือกแล้ว ขอบแดง พื้นแดงอ่อน
                (หน้านี้ติ๊กเพื่อลบ จึงใช้สีแดงสื่อว่าจะถูกเอาออกจากแผน) -->
           <div class="md:hidden">
-            <p v-if="canDelete" class="mb-2 text-slate-600 text-right">
-              เลือกแล้ว <b class="text-navy">{{ selectedCount }}</b> คัน จากที่ลบได้ {{ vehicles.length - startedCount }} คัน
-            </p>
-
             <p v-if="filteredVehicles.length === 0" class="text-center py-6 text-slate-500">ไม่พบข้อมูล</p>
 
             <ul v-else class="space-y-3">
-              <li v-for="item in filteredVehicles" :key="'card-' + item.id">
+              <li v-for="item in pagedRows" :key="'card-' + item.id">
                 <!-- ลบไม่ได้ (ไม่ใช่ superadmin) การ์ดเป็นแค่ข้อมูล ไม่มีช่องติ๊ก ไม่เปลี่ยนสีตามการเลือก -->
                 <label class="block rounded-xl border text-left overflow-hidden transition-colors"
                   :class="!canDelete ? 'border-line bg-white'
@@ -108,7 +110,7 @@
                   </td>
                 </tr>
 
-                <tr v-for="(item, index) in filteredVehicles" :key="item.id"
+                <tr v-for="(item, index) in pagedRows" :key="item.id"
                   class="transition-colors"
                   :class="canDelete && item.started ? 'bg-slate-100 text-slate-500' : 'even:bg-mist/40 hover:bg-mist'"
                   :title="canDelete && item.started ? 'เริ่มตรวจแล้ว ลบไม่ได้' : ''">
@@ -117,7 +119,7 @@
                       :disabled="item.started" :aria-label="item.started ? 'เริ่มตรวจแล้ว ลบไม่ได้' : 'เลือกเพื่อลบ'" />
                   </td>
 
-                  <td class="text-center py-2">{{ index + 1 }}</td>
+                  <td class="text-center py-2">{{ pageStart + index + 1 }}</td>
 
                   <td class="text-center py-2">
                     {{ item.detail?.plate_no || "-" }}
@@ -150,6 +152,9 @@
               </tbody>
             </table>
           </div>
+
+          <TablePager :page="page" :page-count="pageCount" :total-rows="rowCount"
+            :page-size="perPage" v-model:size-choice="pageSize" @update:page="goPage" />
         </div>
       </div>
     </div>
@@ -158,7 +163,7 @@
     <div class="fixed md:static inset-x-0 bottom-0 z-20 flex justify-center gap-2 bg-white md:bg-transparent border-t md:border-0 border-line px-4 py-3 md:p-0 shadow-[0_-4px_12px_rgba(11,42,91,0.08)] md:shadow-none">
       <button v-if="canDelete" @click="deleteSelected"
         class="flex-1 md:flex-none min-h-[40px] bg-red-600 border border-red-600 text-white hover:bg-red-700 font-medium px-4 py-1.5 lg:py-2 focus:outline-none rounded-lg transition-colors">
-        ลบยานพาหนะ<span class="md:hidden"> ({{ selectedCount }} คัน)</span>
+        ลบยานพาหนะ ({{ selectedCount }} คัน)
       </button>
 
       <!-- คนที่ลบไม่ได้ หน้านี้เป็นแค่หน้าดูรายการ ปุ่มนี้จึงเป็นแค่ "กลับ" -->
@@ -175,9 +180,13 @@
 import Swal, { SWAL_DANGER, swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import { statusColor } from "@/utils/statusPalette";
+import TablePager from "@/components/TablePager.vue";
+import { tablePaging } from "@/utils/tablePaging";
 
 export default {
   name: "CreateFormEdit",
+  components: { TablePager },
+  mixins: [tablePaging({ rows: "filteredVehicles", resetOn: ["searchKeyword"] })],
 
   data() {
     return {
@@ -215,7 +224,7 @@ export default {
       return this.$route.query.year;
     },
 
-    // จำนวนคันที่ติ๊กไว้ (แสดงบนมือถือ และในปุ่มลบ)
+    // จำนวนคันที่ติ๊กไว้ทุกหน้า (แสดงเหนือรายการ และในปุ่มลบ)
     selectedCount() {
       return this.vehicles.filter((item) => item.selected).length;
     },
