@@ -105,7 +105,7 @@ export default {
                 ["เบอร์มือถือ", u.tel],
                 ["สิทธิ์", this.roleLabel(u.role)],
                 ["สถานะบัญชี", u.is_active ? "ใช้งาน" : "ปิดใช้งาน"],
-                ["หน่วยงาน", nameOf(u.organization) || u.orgid],
+                ["ฝ่าย", nameOf(u.organization) || u.orgid],
                 ["กอง", nameOf(section)],
                 ["แผนก", nameOf(department)],
                 ["เคยลงนาม", `${this.signCount} ครั้ง`],
@@ -452,7 +452,7 @@ export default {
 
             <!-- ตัวกรอง -->
             <div class="bg-white border border-line rounded-xl shadow-sm p-3 lg:p-4 mb-4">
-                <!-- มือถือ: ค้นหา+ปุ่ม แถวเดียวกัน / หน่วยงาน | สิทธิ์ / สถานะบัญชี | ปี -->
+                <!-- มือถือ: ค้นหา+ปุ่ม แถวเดียวกัน / ฝ่าย | สิทธิ์ / สถานะบัญชี | ปี -->
                 <div class="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-3">
                     <label class="block col-span-2 md:col-span-1">
                         <span class="text-xs lg:text-sm text-slate-600">ค้นหา</span>
@@ -466,8 +466,8 @@ export default {
                         </span>
                     </label>
                     <label class="block">
-                        <span class="text-xs lg:text-sm text-slate-600">หน่วยงาน</span>
-                        <OrgSelect v-model="filters.orgid" :options="divisionOptions" empty-label="ทุกหน่วยงาน"
+                        <span class="text-xs lg:text-sm text-slate-600">ฝ่าย</span>
+                        <OrgSelect v-model="filters.orgid" :options="divisionOptions" empty-label="ทุกฝ่าย"
                             class="mt-1" @change="applyFilter" />
                     </label>
                     <label class="block">
@@ -738,8 +738,8 @@ export default {
                 <h3 class="font-medium text-navy mt-4 md:mt-5 mb-2">สังกัด</h3>
                 <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3">
                     <label class="block col-span-2 md:col-span-1">
-                        <span class="text-xs lg:text-sm text-slate-600">หน่วยงาน</span>
-                        <OrgSelect v-model="draft.orgid" :options="divisionOptions" empty-label="— เลือกหน่วยงาน —"
+                        <span class="text-xs lg:text-sm text-slate-600">ฝ่าย</span>
+                        <OrgSelect v-model="draft.orgid" :options="divisionOptions" empty-label="— เลือกฝ่าย —"
                             :disabled="readonly" class="mt-1" @change="onOrgChange" />
                     </label>
 

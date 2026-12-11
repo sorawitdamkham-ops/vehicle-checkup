@@ -2,10 +2,11 @@
 import Swal, { swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import BusySpinner from "@/components/BusySpinner.vue";
+import OrgUnitCell from "@/components/OrgUnitCell.vue";
 
 export default {
   name: "CreateFormSelect",
-  components: { BusySpinner },
+  components: { BusySpinner, OrgUnitCell },
 
   data() {
     return {
@@ -199,7 +200,7 @@ export default {
           title: `สร้างแผนการตรวจ ${chosen.length} คัน?`,
           html: swalSummary({
             rows: [
-              { label: "หน่วยงาน", value: orgText },
+              { label: "หน่วยงานเจ้าของ", value: orgText },
               { label: "ปี", value: this.receivedYear },
               { label: "ยานพาหนะ", value: `${chosen.length} คัน`, sub: shown },
             ],
@@ -356,8 +357,8 @@ export default {
                       <span class="text-navy">{{ vehicle.asset_no || "-" }}</span>
                       <span class="text-xs text-slate-500">ยี่ห้อ :</span>
                       <span class="text-navy">{{ vehicle.brand || "-" }}</span>
-                      <span class="text-xs text-slate-500">หน่วยงาน :</span>
-                      <span class="text-navy">{{ vehicle.organization?.abbr || vehicle.organization?.name || "-" }}</span>
+                      <span class="text-xs text-slate-500">หน่วยงานเจ้าของ :</span>
+                      <OrgUnitCell class="text-navy" :owner="vehicle.owner" inline />
                       <span class="text-xs text-slate-500">อายุ :</span>
                       <span class="text-navy">{{ getVehicleAge(vehicle.first_use_date) }}{{ getVehicleAge(vehicle.first_use_date) === "-" ? "" : " ปี" }}</span>
                       <span class="text-xs text-slate-500">ตรวจปีล่าสุด :</span>
@@ -388,7 +389,7 @@ export default {
                     <th class="w-2/12 text-center py-2">ทะเบียน</th>
                     <th class="w-2/12 text-center py-2">หมายเลข กฟผ.</th>
                     <th class="w-2/12 text-center py-2">ยี่ห้อ</th>
-                    <th class="w-2/12 text-center py-2">หน่วยงาน</th>
+                    <th class="w-2/12 text-center py-2 whitespace-nowrap">หน่วยงานเจ้าของ</th>
                     <th class="w-2/12 text-center py-2">อายุ (ปี)</th>
                     <th class="w-2/12 text-center py-2">ตรวจปีล่าสุด</th>
                   </tr>
@@ -418,7 +419,7 @@ export default {
                     <td class="text-center py-2">{{ vehicle.asset_no }}</td>
                     <td class="text-center py-2">{{ vehicle.brand || "-" }}</td>
                     <td class="text-center py-2">
-                      {{ vehicle.organization?.abbr || vehicle.organization?.name }}
+                      <OrgUnitCell :owner="vehicle.owner" />
                     </td>
 
                     <td class="text-center py-2">

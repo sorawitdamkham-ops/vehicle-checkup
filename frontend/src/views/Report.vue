@@ -6,12 +6,13 @@ import Swal from "@/utils/swal";
 import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
 import BusySpinner from "@/components/BusySpinner.vue";
+import OrgUnitCell from "@/components/OrgUnitCell.vue";
 import OrgSelect from "@/components/OrgSelect.vue";
 import { RESULT_COLORS } from "@/utils/statusPalette";
 
 export default {
   name: "Report",
-  components: { BusySpinner, OrgSelect },
+  components: { BusySpinner, OrgSelect, OrgUnitCell },
 
   // กำหนดตัวแปรข้อมูลที่จะใช้ให้ computed จำไว้
   data() {
@@ -117,11 +118,11 @@ export default {
       return this.vehicles
         .filter((item) => {
           const plateNo = item.detail?.plate_no?.toLowerCase() || "";
-          const orgName = item.organization?.name?.toLowerCase() || "";
-          const orgabbr = item.organization?.abbr?.toLowerCase() || "";
+          // ค้นได้ทั้งหน่วยงานจริงและฝ่าย ทั้งตัวย่อและชื่อเต็ม
+          const owner = Object.values(item.owner || {}).join(" ").toLowerCase();
 
           const matchedSearch =
-            plateNo.includes(searchQuery) || orgName.includes(searchQuery) || orgabbr.includes(searchQuery);
+            plateNo.includes(searchQuery) || owner.includes(searchQuery);
 
           // แสดงเฉพาะสถานะ 6 "เสร็จสิ้น" (อนุมัติครบ 2 คน) ให้ตรงกับไฟล์ Excel
           // สถานะ 5 ตอนนี้คือ "อนุมัติแล้ว 1 คน" ยังไม่ใช่ผลทางการ
@@ -435,8 +436,8 @@ export default {
           <input
             v-model="searchVehicles"
             type="text"
-            placeholder="ค้นหาทะเบียน, หน่วยงาน"
-            class="w-full md:w-auto text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg text-center py-1.5 lg:py-2 px-4 mb-4 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
+            placeholder="ค้นหาทะเบียน, หน่วยงาน, ฝ่าย"
+            class="w-full md:w-80 text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg text-center py-1.5 lg:py-2 px-4 mb-4 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
           />
         </div>
 
@@ -463,8 +464,8 @@ export default {
               </div>
 
               <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1">
-                <span class="text-xs text-slate-500">หน่วยงาน :</span>
-                <span class="text-navy">{{ item.organization?.abbr || "-" }}</span>
+                <span class="text-xs text-slate-500">หน่วยงานเจ้าของ :</span>
+                <OrgUnitCell class="text-navy" :owner="item.owner" inline />
                 <span class="text-xs text-slate-500">ผลการตรวจสภาพ :</span>
                 <span class="font-semibold" :style="resultTone(item) ? { color: resultColors[resultTone(item)] } : {}">
                   {{ getInspectionPercent(item) }}
@@ -493,7 +494,7 @@ export default {
               <tr>
                 <th class="text-center py-2">ลำดับ</th>
                 <th class="text-center py-2">หมายเลขยานพาหนะ</th>
-                <th class="text-center py-2">หน่วยงาน</th>
+                <th class="text-center py-2 whitespace-nowrap">หน่วยงานเจ้าของ</th>
                 <th class="text-center py-2">ผลการตรวจสภาพ</th>
                 <th class="text-center py-2">สรุปผลการตรวจสภาพ</th>
                 <th class="text-center py-2">แบบฟอร์ม</th>
@@ -527,7 +528,7 @@ export default {
                 </td>
 
                 <td class="text-center py-2">
-                  {{ item.organization?.abbr || "-" }}
+                  <OrgUnitCell :owner="item.owner" />
                 </td>
 
                 <td class="text-center py-2">

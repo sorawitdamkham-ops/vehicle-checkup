@@ -71,7 +71,7 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     }
 
     await h.assignSigner(page, E.USERS.A3.usercode);
-    await expect(page.locator(".bg-red-100")).toBeVisible();
+    await expect(page.locator(".bg-red-100")).toContainText("ต้องอยู่ฝ่ายเดียวกับรถ คือ อสน.");
     await expect(page.getByPlaceholder("รหัสพนักงาน")).toBeVisible(); // ยังระบุใหม่ได้
 
     await h.assignSigner(page, E.USERS.A2.usercode);
@@ -96,7 +96,10 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     await row.getByRole("button").click();
 
     await expect(page).toHaveURL(/sign-detail/);
+    await expect(page.getByTestId("job-status")).toContainText("บันทึกผล");
     await h.sign(page);
+    // สถานะของงานเปลี่ยนตามทันที ไม่ต้องรีเฟรช
+    await expect(page.getByTestId("job-status")).toContainText("ลงนามแล้ว รออนุมัติ");
     // ลงนามแล้ว ปุ่มลงนามหายไป และผู้ลงนามอนุมัติงานเดียวกันเองไม่ได้
     await expect(page.getByRole("button", { name: "ลงนาม", exact: true })).toHaveCount(0);
     await expect(page.getByText("คุณเป็นผู้ลงนามของงานนี้ จึงอนุมัติงานเดียวกันไม่ได้")).toBeVisible();
@@ -107,6 +110,7 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     const { context, page } = await h.openAs(browser, "S1", testInfo);
     await h.openSignDetail(page, inspectionId);
     await h.approve(page);
+    await expect(page.getByTestId("job-status")).toContainText("อนุมัติแล้ว 1 คน");
     await expect(page.getByText("คุณอนุมัติแล้ว รอผู้ดูแลระบบอีกคนอนุมัติ")).toBeVisible();
     await expect(page.getByRole("button", { name: /^อนุมัติ/ })).toHaveCount(0);
     await context.close();
@@ -122,6 +126,7 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     await h.swalClick(page, "ตกลง");
 
     await h.approve(page, { final: true, torScore: 15 });
+    await expect(page.getByTestId("job-status")).toContainText("เสร็จสิ้น");
     await expect(page.getByText("อนุมัติครบ ปิดงานแล้ว")).toBeVisible();
     await context.close();
   });

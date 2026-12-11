@@ -44,13 +44,13 @@ test.describe.serial("สิทธิ์ข้ามฝ่าย", () => {
     await context.close();
   });
 
-  test("กดดูรายละเอียดแผนจากหน้าแผนการตรวจ: หัวข้อหน้าแก้ไขแสดงตัวย่อหน่วยงาน", async ({ browser }, testInfo) => {
+  test("กดดูรายละเอียดแผนจากหน้าแผนการตรวจ: หัวข้อหน้าแก้ไขแสดงตัวย่อฝ่าย", async ({ browser }, testInfo) => {
     const { context, page } = await h.openAs(browser, "A1", testInfo);
     await page.goto("create-form");
     const row = page.locator("tbody tr").filter({ has: page.getByRole("cell", { name: "อสน.", exact: true }) });
     await row.getByRole("button", { name: "ดูรายละเอียด" }).click();
     await expect(page).toHaveURL(/create-form-edit\?.*orgabbr=/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(`แก้ไขรายการยานพาหนะหน่วยงาน อสน. ปี ${thisYear}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(`แก้ไขรายการยานพาหนะฝ่าย อสน. ปี ${thisYear}`);
     await context.close();
   });
 

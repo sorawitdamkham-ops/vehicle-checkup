@@ -1,8 +1,8 @@
-<!-- แดชบอร์ด 9.2 รายหน่วยงาน
-     ขอบเขต: รถที่สังกัดหน่วยงานนี้โดยตรง + รถในกอง/แผนกที่อยู่ใต้หน่วยงานนี้
-     (หน่วยงานเป็นฝ่ายหรือ ผช. ก็ได้ ผช. ไม่รวมฝ่ายในสังกัด)
+<!-- แดชบอร์ด 9.2 รายฝ่าย
+     ขอบเขต: รถที่สังกัดฝ่ายนี้โดยตรง + รถในกอง/แผนกที่อยู่ใต้ฝ่ายนี้
+     (เป็นระดับ ผช. ก็ได้ ผช. ไม่รวมฝ่ายในสังกัด)
      ตัวเลขทั้งหมดคิดที่ backend (services/dashboardStats.js) หน้านี้แค่จัดแสดง กรอง และแบ่งหน้า
-     ดูได้ทั้ง admin และ superadmin ทุกหน่วยงาน -->
+     ดูได้ทั้ง admin และ superadmin ทุกฝ่าย -->
 <script>
 import api from "@/services/api";
 import { getPlanYears } from "@/utils/yearOptions";
@@ -127,7 +127,7 @@ export default {
     },
   },
   watch: {
-    // เปลี่ยนหน่วยงานหรือปี = โหลดใหม่และล้างตัวกรอง
+    // เปลี่ยนฝ่ายหรือปี = โหลดใหม่และล้างตัวกรอง
     orgid() {
       this.resetFilters();
       this.load();
@@ -190,7 +190,7 @@ export default {
         const res = await api.get("/dashboard/orgs", { params: { year: this.selectedYear } });
         this.orgOptions = res.data.items || [];
       } catch {
-        // ช่องเลือกหน่วยงานใช้ไม่ได้ แต่หน้าหลักยังแสดงต่อได้
+        // ช่องเลือกฝ่ายใช้ไม่ได้ แต่หน้าหลักยังแสดงต่อได้
         this.orgOptions = [];
       }
     },
@@ -246,7 +246,7 @@ export default {
       </nav>
 
       <!-- กล่องหัว -->
-      <!-- ห้ามใส่ overflow-hidden ที่กล่องนี้ รายการของช่อง "ดูหน่วยงาน" ต้องยื่นทับกล่องกราฟได้
+      <!-- ห้ามใส่ overflow-hidden ที่กล่องนี้ รายการของช่อง "ดูฝ่าย" ต้องยื่นทับกล่องกราฟได้
            จึงให้แถบทองโค้งตามมุมเองแทน และยกกล่องหัวขึ้นชั้นบน (relative z-20) -->
       <header class="relative z-20 bg-white border border-line rounded-xl shadow-sm">
         <div class="h-1 bg-gold rounded-t-xl"></div>
@@ -287,7 +287,7 @@ export default {
       <p v-if="loading && !data" class="text-center text-slate-500 py-10">กำลังโหลดข้อมูล...</p>
 
       <div v-else-if="notFound" class="bg-white border border-line rounded-xl p-8 text-center text-slate-600">
-        ไม่พบหน่วยงานรหัส {{ orgid }} ลองเลือกหน่วยงานจากช่อง "ดูหน่วยงาน" ด้านบน
+        ไม่พบฝ่ายรหัส {{ orgid }} ลองเลือกฝ่ายจากช่อง "ดูฝ่าย" ด้านบน
       </div>
 
       <div v-else-if="error" class="bg-white border border-line rounded-xl p-8 text-center">

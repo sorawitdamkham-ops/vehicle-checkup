@@ -19,6 +19,7 @@ const { loadTemplateFor } = require("../services/criteriaService");
 const { photoSlotsOf } = require("../services/photoSlots");
 const { scoreInspection, sanitizeAnswers } = require("../services/scoring");
 const { notifyNextSigner } = require("../services/signerNotify");
+const { ownerOf, unitLabelOf, labelOf } = require("../services/unitLabel");
 const { canActOn, ownerLabel, forbidden, sendForbidden } = require("../services/orgAccess");
 const { SUPPORT_CONTACT, withContact } = require("../config/support");
 
@@ -54,8 +55,8 @@ async function loadContext(inspectionId) {
       {
         model: ChkOrgUnit,
         as: "unit",
-        attributes: ["unit_id", "unit_type", "name"],
-        include: [{ model: ChkOrgUnit, as: "parent", attributes: ["unit_id", "name"] }],
+        attributes: ["unit_id", "unit_type", "name", "abbr"],
+        include: [{ model: ChkOrgUnit, as: "parent", attributes: ["unit_id", "name", "abbr"] }],
       },
     ],
   });
@@ -179,6 +180,8 @@ exports.getOne = async (req, res) => {
         org_abbr_snapshot: inspection.org_abbr_snapshot,
         org_name_snapshot: inspection.org_name_snapshot,
       },
+      // หน่วยงานและฝ่ายของรถที่ใช้แสดง (ส่งผลแล้ว = ค่าที่จดไว้) ใบรายงาน PDF ใช้ชุดเดียวกัน
+      owner: ownerOf(vehicle, inspection),
       // ข้อความที่หน้าเว็บต้องเอาไปแสดงข้างช่องติ๊ก ให้ตรงกับที่จะถูกบันทึกจริง
       certification_text: CERTIFICATION_TEXT,
       remark_limits: { per_item: REMARK_MAX, total: REMARK_TOTAL_MAX },
@@ -505,6 +508,8 @@ exports.save = async (req, res) => {
               : unit.name
             : null,
           section_snapshot: unit && unit.unit_type === "แผนก" ? unit.name : null,
+          unit_abbr_snapshot: unitLabelOf(vehicle),
+          division_abbr_snapshot: unit ? labelOf(unit.unit_type === "แผนก" ? unit.parent : unit) : null,
         }
       : {};
 

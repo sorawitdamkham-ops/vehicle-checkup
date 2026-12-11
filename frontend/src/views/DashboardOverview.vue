@@ -1,8 +1,8 @@
 <!-- แดชบอร์ด 9.1 ทั้ง กฟผ. (หน้าหลัก path /admin แทน AdminPage เดิม)
      โครงเดียวกับ 9.2: กล่องหัว กราฟวงกลม กราฟแท่ง การ์ด กล่องผ่าน/ไม่ผ่าน ตาราง
-     ต่างกันที่กราฟแท่งแยกตาม "สายงาน" และตารางเป็นรายหน่วยงาน (1 แถว = 1 หน่วยงานที่มีรถ)
-     เข้า 9.2 ได้ 2 ทาง: ช่อง "ดูหน่วยงาน" บนสุด หรือปุ่ม "ดูแดชบอร์ด" ในตาราง
-     กดการ์ดหรือกล่องผ่าน/ไม่ผ่าน = กรองตารางหน่วยงานให้เหลือหน่วยงานที่มีรถกลุ่มนั้น
+     ต่างกันที่กราฟแท่งแยกตาม "สายงาน" และตารางเป็นรายฝ่าย (1 แถว = 1 ฝ่ายหรือ ผช. ที่มีรถ นับรถของกอง/แผนกข้างใต้รวมด้วย)
+     เข้า 9.2 ได้ 2 ทาง: ช่อง "ดูฝ่าย" บนสุด หรือปุ่ม "ดูแดชบอร์ด" ในตาราง
+     กดการ์ดหรือกล่องผ่าน/ไม่ผ่าน = กรองตารางฝ่ายให้เหลือฝ่ายที่มีรถกลุ่มนั้น
      แล้วเพิ่มคอลัมน์จำนวนของกลุ่มนั้น เรียงจากมากไปน้อย
      ตัวเลขทั้งหมดคิดที่ backend (services/dashboardStats.js) -->
 <script>
@@ -58,12 +58,12 @@ export default {
       if (!this.data) return [];
       return this.data.lines.map((l) => ({
         label: l.abbr || l.name,
-        title: l.costctr ? `${l.abbr ? l.abbr + " " : ""}${l.name}` : "ไม่ระบุสายงาน (รหัสหน่วยงานไม่ใช่รูปแบบ 7 ตัว)",
+        title: l.costctr ? `${l.abbr ? l.abbr + " " : ""}${l.name}` : "ไม่ระบุสายงาน (รหัสฝ่ายไม่ใช่รูปแบบ 7 ตัว)",
         counts: l.counts,
         total: l.total,
       }));
     },
-    // รายการช่อง "ดูหน่วยงาน" ใช้แถวของตารางหน่วยงานได้เลย (เป็นชุดเดียวกับ /dashboard/orgs)
+    // รายการช่อง "ดูฝ่าย" ใช้แถวของตารางฝ่ายได้เลย (เป็นชุดเดียวกับ /dashboard/orgs)
     orgOptions() {
       return this.data ? this.data.orgs : [];
     },
@@ -92,7 +92,7 @@ export default {
           [o.abbr, o.name, o.orgid, o.line?.abbr].some((x) => String(x || "").toLowerCase().includes(q)));
       }
       if (!this.filtering) return list;
-      // เหลือหน่วยงานที่มีรถกลุ่มนี้ เรียงจากมากไปน้อย (เท่ากันเรียงตามรหัสเดิม)
+      // เหลือฝ่ายที่มีรถกลุ่มนี้ เรียงจากมากไปน้อย (เท่ากันเรียงตามรหัสเดิม)
       return list
         .filter((o) => this.filterCount(o) > 0)
         .slice()
@@ -170,7 +170,7 @@ export default {
       this.page = 1;
     },
 
-    // จำนวนรถของกลุ่มที่กำลังกรองในหน่วยงานนี้
+    // จำนวนรถของกลุ่มที่กำลังกรองในฝ่ายนี้
     filterCount(o) {
       if (this.activeResult) return o.result[this.activeResult] || 0;
       if (this.activeStatus !== null) return Number(o.counts[this.activeStatus] || 0);
@@ -203,7 +203,7 @@ export default {
   <div class="min-h-screen bg-mist text-[13px] lg:text-base">
     <div class="container mx-auto p-4 space-y-4">
       <!-- กล่องหัว
-           ห้ามใส่ overflow-hidden ที่กล่องนี้ รายการของช่อง "ดูหน่วยงาน" ต้องยื่นทับกล่องกราฟได้ -->
+           ห้ามใส่ overflow-hidden ที่กล่องนี้ รายการของช่อง "ดูฝ่าย" ต้องยื่นทับกล่องกราฟได้ -->
       <header class="relative z-20 mt-2 bg-white border border-line rounded-xl shadow-sm">
         <div class="h-1 bg-gold rounded-t-xl"></div>
         <div class="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-end gap-4">
@@ -252,37 +252,37 @@ export default {
           </section>
         </div>
 
-        <!-- การ์ดสถานะ (กดเพื่อกรองตารางหน่วยงาน) -->
+        <!-- การ์ดสถานะ (กดเพื่อกรองตารางฝ่าย) -->
         <StatusCards :statuses="data.statuses" :counts="data.counts" :total="data.total" clickable
           :active="activeStatus" :other-filter="activeResult !== null" @select="pickStatus" />
 
-        <!-- ผลการตรวจของรถที่เสร็จสิ้นแล้ว (กดเพื่อกรองตารางหน่วยงาน) -->
+        <!-- ผลการตรวจของรถที่เสร็จสิ้นแล้ว (กดเพื่อกรองตารางฝ่าย) -->
         <ResultSummary :result="data.result" clickable :active="activeResult" @select="pickResult" />
 
-        <!-- ตารางหน่วยงาน -->
+        <!-- ตารางฝ่าย -->
         <section class="bg-white border border-line rounded-xl p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h2 class="text-sm lg:text-lg font-semibold text-navy text-left">
-              หน่วยงานที่มีรถ<template v-if="filtering"> - <span class="text-gold-deep">{{ filterLabel }}</span></template>
-              <span class="text-xs lg:text-sm font-normal text-slate-500">  ({{ filteredOrgs.length }} หน่วยงาน)</span>
+              ฝ่ายที่มีรถ<template v-if="filtering"> - <span class="text-gold-deep">{{ filterLabel }}</span></template>
+              <span class="text-xs lg:text-sm font-normal text-slate-500">  ({{ filteredOrgs.length }} ฝ่าย)</span>
             </h2>
             <div class="flex items-center gap-2 w-full sm:w-auto">
               <button v-if="filtering" type="button" @click="pickStatus(null)"
                 class="shrink-0 text-xs lg:text-sm px-3 py-1.5 lg:py-2 rounded-lg border border-line text-navy hover:bg-mist whitespace-nowrap">
                 ล้างตัวกรอง
               </button>
-              <label for="dash-org-search" class="sr-only">ค้นหาหน่วยงาน</label>
-              <input id="dash-org-search" v-model="search" type="text" placeholder="ค้นหาหน่วยงาน สายงาน หรือรหัส"
+              <label for="dash-org-search" class="sr-only">ค้นหาฝ่าย</label>
+              <input id="dash-org-search" v-model="search" type="text" placeholder="ค้นหาฝ่าย สายงาน หรือรหัส"
                 class="w-full sm:w-72 text-[13px] lg:text-base bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
             </div>
           </div>
 
-          <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดหน่วยงานแบบสั้น ──
+          <!-- ── มือถือ (ต่ำกว่า 768px): การ์ดฝ่ายแบบสั้น ──
                แดชบอร์ดใช้ดูที่คอมเป็นหลัก บนมือถือแค่ดูภาพรวม จึงตัดแถบสัดส่วนสถานะออก
                เหลือ สายงาน / รถทั้งหมด / เสร็จสิ้น / ผ่าน·ไม่ผ่าน
                ตอนกดการ์ดสถานะเพื่อกรอง จะมีบรรทัดสีทองบอกจำนวนรถของสถานะนั้นเพิ่มขึ้นมา -->
           <div class="md:hidden">
-            <p v-if="!pagedOrgs.length" class="py-6 text-center text-slate-500">ไม่พบหน่วยงาน</p>
+            <p v-if="!pagedOrgs.length" class="py-6 text-center text-slate-500">ไม่พบฝ่าย</p>
             <ul v-else class="space-y-3">
               <li v-for="o in pagedOrgs" :key="'card-' + o.orgid"
                 class="border border-line rounded-xl bg-white text-left overflow-hidden">
@@ -320,7 +320,7 @@ export default {
                 <div class="border-t border-line px-3 py-2.5">
                   <button type="button" @click="goOrg(o.orgid)"
                     class="w-full min-h-[36px] rounded-lg border border-navy text-navy font-medium hover:bg-mist transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
-                    ดูแดชบอร์ดหน่วยงาน
+                    ดูแดชบอร์ดฝ่าย
                   </button>
                 </div>
               </li>
@@ -333,7 +333,7 @@ export default {
               <thead class="bg-mist text-navy">
                 <tr>
                   <th class="py-2 px-2 text-center w-14">ลำดับ</th>
-                  <th class="py-2 px-2 text-center">หน่วยงาน</th>
+                  <th class="py-2 px-2 text-center">ฝ่าย</th>
                   <th class="py-2 px-2 text-center">สายงาน</th>
                   <th class="py-2 px-2 text-center">รถ (คัน)</th>
                   <th v-if="filtering" class="py-2 px-2 text-right bg-gold/20 whitespace-nowrap">{{ filterLabel }}</th>
@@ -347,7 +347,7 @@ export default {
               </thead>
               <tbody>
                 <tr v-if="!pagedOrgs.length">
-                  <td :colspan="filtering ? 11 : 10" class="py-6 text-center text-slate-500">ไม่พบหน่วยงาน</td>
+                  <td :colspan="filtering ? 11 : 10" class="py-6 text-center text-slate-500">ไม่พบฝ่าย</td>
                 </tr>
                 <tr v-for="(o, i) in pagedOrgs" :key="o.orgid"
                   class="border-t border-line hover:bg-mist/60 transition-colors">
@@ -364,7 +364,7 @@ export default {
                     {{ filterCount(o) }}
                   </td>
                   <td class="py-2 px-2">
-                    <!-- แถบสัดส่วนสถานะของหน่วยงาน ชี้เมาส์ดูตัวเลข -->
+                    <!-- แถบสัดส่วนสถานะของฝ่าย ชี้เมาส์ดูตัวเลข -->
                     <div class="flex h-2.5 gap-[2px] rounded-full overflow-hidden bg-mist" :title="segmentsTitle(o)"
                       role="img" :aria-label="segmentsTitle(o)">
                       <div v-for="s in segments(o)" :key="s.id"

@@ -140,11 +140,10 @@ function vehicleIdentity(detail) {
     assetNo: pick(inspection.asset_no_snapshot, vehicle.asset_no),
     // สีที่ผู้ตรวจยืนยัน ถ้ายังไม่มี (ยังไม่เคยบันทึก) ใช้สีปัจจุบันของรถ
     color: pick(inspection.color_snapshot, vehicle.color),
-    // ฝ่ายตอนส่งผล ถ้าสำเนาไม่มีตัวย่อ ใช้ชื่อ ถ้ายังไม่ส่งผลใช้ฝ่ายปัจจุบันของรถ
-    orgLabel: pick(
-      inspection.org_abbr_snapshot || inspection.org_name_snapshot,
-      vehicle.organization?.abbr || vehicle.orgid,
-    ),
+    // หน่วยงานจริงและฝ่าย หลังบ้านเลือกค่าตอนส่งผลหรือค่าปัจจุบันมาให้แล้ว (backend/services/unitLabel.js)
+    // รถที่ขึ้นตรงกับฝ่าย สองค่านี้เท่ากัน
+    unitLabel: detail.owner?.unit,
+    orgLabel: detail.owner?.org,
   };
 }
 
@@ -329,7 +328,7 @@ function drawFirstPage(page, font, data, issues) {
   atSpot(I.engineNo, safe(vehicle.engine_no), I.size, I.onDots);
   atSpot(I.chassisNo, safe(vehicle.chassis_no), I.size, I.onDots);
   atSpot(I.ageYears, result.age?.years ?? "-", I.size, I.onDots);
-  // หน่วยงานเจ้าของรถ ใส่ระดับฝ่ายไปก่อน (อนาคตอาจเปลี่ยนเป็นสังกัดเต็ม)
+  atSpot(I.unitName, safe(id.unitLabel), I.size, I.onDots); // หน่วยงานเจ้าของรถ
   atSpot(I.orgName, safe(id.orgLabel), I.size, I.onDots);
   atSpot(I.color, safe(id.color), I.size, I.onDots);
 

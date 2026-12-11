@@ -14,7 +14,7 @@
         <div class="h-1"></div>
         <div class="p-4 space-y-4">
           <h1 class="text-navy text-base lg:text-3xl font-bold mb-2">
-            แก้ไขรายการยานพาหนะหน่วยงาน {{ receivedOrgAbbr }} ปี {{ receivedYear }}
+            แก้ไขรายการยานพาหนะฝ่าย {{ receivedOrgAbbr }} ปี {{ receivedYear }}
           </h1>
 
           <input v-model="searchKeyword" type="text" placeholder="ค้นหายานพาหนะ (ทะเบียน, ยี่ห้อ)"
@@ -205,8 +205,8 @@ export default {
       return this.$route.query.org;
     },
 
-    // ตัวย่อหน่วยงานที่หน้าแผนการตรวจ (CreateForm) ส่งมาทาง URL ใช้แสดงที่หัวข้อเท่านั้น
-    // การดึงข้อมูลและสิทธิ์ยึดรหัสหน่วยงาน (org) ไม่ใช้ค่านี้
+    // ตัวย่อฝ่ายที่หน้าแผนการตรวจ (CreateForm) ส่งมาทาง URL ใช้แสดงที่หัวข้อเท่านั้น
+    // การดึงข้อมูลและสิทธิ์ยึดรหัสฝ่าย (org) ไม่ใช้ค่านี้
     receivedOrgAbbr() {
       return this.$route.query.orgabbr;
     },

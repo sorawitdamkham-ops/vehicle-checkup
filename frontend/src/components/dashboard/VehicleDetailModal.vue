@@ -165,7 +165,7 @@ export default {
             <span class="text-navy">{{ [v.brand, v.model].filter(Boolean).join(" ") || "-" }}</span>
             <span class="dlabel text-slate-500">สี</span>
             <span class="text-navy">{{ v.color || "-" }}</span>
-            <span class="dlabel text-slate-500">หน่วยงาน</span>
+            <span class="dlabel text-slate-500">หน่วยงานเจ้าของ</span>
             <span class="text-navy">{{ unitText }}</span>
             <span class="dlabel text-slate-500">อายุการใช้งาน</span>
             <span class="text-navy">

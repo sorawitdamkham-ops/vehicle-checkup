@@ -45,6 +45,7 @@ const {
 const { checkAccess } = require("../services/accessYear");
 const { withContact } = require("../config/support");
 const { canActOn, forbidden, sendForbidden } = require("../services/orgAccess");
+const { ownerOf, vehicleOrgInclude, vehicleUnitInclude, OWNER_SNAPSHOT_FIELDS } = require("../services/unitLabel");
 
 const STATUS_SAVED = 3; // บันทึกผล (รอผู้ลงนาม)
 const STATUS_SIGNED = 4; // ลงนามแล้ว รออนุมัติ
@@ -266,9 +267,13 @@ exports.getSigners = async (req, res) => {
       order: [["returned_at", "DESC"]],
     });
 
+    // ชื่อสถานะจากตารางเดียวกับหน้ารายการลงนามและหน้าบันทึกข้อมูล
+    const status = await ChkStatus.findByPk(plan.statusid, { attributes: ["status"] });
+
     return res.json({
       inspection_id: inspectionId,
       statusid: plan.statusid,
+      status_name: status ? status.status : null,
       stage,
       legacy: parts.isLegacy,
       // กรอกรหัสผู้ลงนามได้เมื่อส่งผลแล้ว และยังไม่เคยกรอก
@@ -362,7 +367,10 @@ exports.pendingSignatures = async (req, res) => {
 
     const inspections = await ChkInspection.findAll({
       where: { inspection_id: { [Op.in]: inspectionIds } },
-      attributes: ["inspection_id", "plan_id", "inspection_date", "summary_score", "is_unfit"],
+      attributes: [
+        "inspection_id", "plan_id", "inspection_date", "summary_score", "is_unfit",
+        ...OWNER_SNAPSHOT_FIELDS,
+      ],
       raw: true,
     });
 
@@ -371,11 +379,11 @@ exports.pendingSignatures = async (req, res) => {
       attributes: ["id", "year", "orgid", "vehicle_id", "statusid"],
       include: [
         { model: ChkStatus, as: "status", attributes: ["status"] },
-        { model: ChkOrganize, as: "organization", attributes: ["costctr", "name", "abbr"] },
         {
           model: ChkVehicle,
           as: "detail",
-          attributes: ["plate_no", "plate_province", "brand", "model"],
+          attributes: ["plate_no", "plate_province", "brand", "model", "orgid"],
+          include: [vehicleOrgInclude, vehicleUnitInclude],
         },
       ],
     });
@@ -406,7 +414,8 @@ exports.pendingSignatures = async (req, res) => {
         year: plan.year,
         statusid: plan.statusid,
         status_name: plan.status ? plan.status.status : null,
-        organization: plan.organization,
+        // หน่วยงานและฝ่ายของรถที่ใช้แสดงในตาราง (services/unitLabel.js)
+        owner: ownerOf(plan.detail, inspection),
         vehicle: plan.detail,
         inspection_date: inspection.inspection_date
           ? String(inspection.inspection_date).slice(0, 10)
@@ -492,8 +501,8 @@ exports.assignSigners = async (req, res) => {
     // เพราะผู้ตรวจอาจเป็นช่างที่ยืมมาจากฝ่ายอื่น แต่คนรับรองผลต้องเป็นคนของเจ้าของรถ
     if (user.orgid !== vehicle.orgid) {
       const owner = await ChkOrganize.findByPk(vehicle.orgid);
-      const ownerName = owner ? owner.name : vehicle.orgid;
-      const message = `${label}ต้องอยู่ฝ่ายเดียวกับรถ คือ ${ownerName}`;
+      const ownerabbr = owner ? owner.abbr || owner.name : vehicle.orgid;
+      const message = `${label}ต้องอยู่ฝ่ายเดียวกับรถ คือ ${ownerabbr}`;
       return res.status(400).json({ message, code: "INVALID_SIGNERS", errors: [message] });
     }
 

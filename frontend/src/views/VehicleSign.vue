@@ -5,12 +5,14 @@ import Swal, { escapeHtml, swalSummary } from "@/utils/swal";
 import api from "@/services/api";
 import InspectionGuide from "@/components/InspectionGuide.vue";
 import { roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
+import { statusColor } from "@/utils/statusPalette";
 import BusySpinner from "@/components/BusySpinner.vue";
+import OrgUnitCell from "@/components/OrgUnitCell.vue";
 import ReturnHistory from "@/components/ReturnHistory.vue";
 
 export default {
     name: "VehicleSign",
-    components: { InspectionGuide, BusySpinner, ReturnHistory },
+    components: { InspectionGuide, BusySpinner, OrgUnitCell, ReturnHistory },
     data() {
         return {
             inspectionId: "",
@@ -177,6 +179,14 @@ export default {
         this.load();
     },
     methods: {
+        statusColor,
+
+        // ป้ายสถานะแบบเดียวกับการ์ดในหน้ารายการลงนาม: พื้นอ่อน (สีสถานะโปร่ง 12%) ขอบจาง
+        pillStyle(statusid) {
+            const c = statusColor(statusid);
+            return { backgroundColor: c + "1f", borderColor: c + "66" };
+        },
+
         async load() {
             this.loading = true;
             try {
@@ -424,8 +434,8 @@ export default {
                         <span class="text-navy font-semibold">{{ vehicle.plate_no }} {{ vehicle.plate_province }}</span>
                         <span class="text-slate-500">ยี่ห้อ/รุ่น :</span>
                         <span class="text-navy">{{ [vehicle.brand, vehicle.model].filter(Boolean).join(" ") || "-" }}</span>
-                        <span class="text-slate-500">หน่วยงาน :</span>
-                        <span class="text-navy">{{ vehicle.organization ? vehicle.organization.abbr || vehicle.organization.name : "-" }}</span>
+                        <span class="text-slate-500">หน่วยงานเจ้าของ :</span>
+                        <OrgUnitCell class="text-navy" :owner="detail.owner" inline />
                         <span class="text-slate-500">แบบตรวจ :</span>
                         <span class="text-navy">{{ vehicle.form ? vehicle.form.form_title : "-" }}</span>
                         <span class="text-slate-500">วันที่ตรวจ :</span>
@@ -439,7 +449,7 @@ export default {
                     <div class="hidden md:grid grid-cols-1 md:grid-cols-3 gap-2 text-xs lg:text-sm mb-4">
                         <div class="text-left">ทะเบียน: <b>{{ vehicle.plate_no }} {{ vehicle.plate_province }}</b></div>
                         <div class="text-left">ยี่ห้อ/รุ่น: <b>{{ vehicle.brand }} {{ vehicle.model }}</b></div>
-                        <div class="text-left">หน่วยงาน: <b>{{ vehicle.organization ? vehicle.organization.abbr : vehicle.organization.name }}</b></div>
+                        <div class="text-left">หน่วยงานเจ้าของ: <b><OrgUnitCell :owner="detail.owner" inline /></b></div>
                         <div class="text-left">แบบตรวจ: <b>{{ vehicle.form ? vehicle.form.form_title : "-" }}</b></div>
                         <div class="text-left">วันที่ตรวจ: <b>{{ thaiDate(detail.inspection.inspection_date) }}</b></div>
                         <div class="text-left">เลขไมล์: <b>{{ detail.inspection.mile !== null ? detail.inspection.mile : "-" }}</b></div>
@@ -537,7 +547,15 @@ export default {
                             class="bg-navy border border-navy text-white hover:bg-navy-deep font-medium rounded-lg px-3 py-1 text-xs lg:text-sm transition-colors">
                             วิธีสรุปผล
                         </button>
-                        <span class="text-xs lg:text-sm text-slate-500">สถานะ: {{ signInfo.statusid === 7 ? "ส่งกลับแก้ไข" : "" }}</span>
+                        <!-- สถานะของงานทุกขั้น เปลี่ยนตามทันทีหลังลงนาม/อนุมัติ/ตีกลับ (โหลดใหม่จาก load) -->
+                        <span data-testid="job-status" class="inline-flex items-center gap-1.5 text-xs lg:text-sm text-slate-500">
+                            สถานะ:
+                            <span class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-navy whitespace-nowrap"
+                                :style="pillStyle(signInfo.statusid)">
+                                <span :style="{ backgroundColor: statusColor(signInfo.statusid) }" class="w-2 h-2 rounded-full"></span>
+                                {{ signInfo.status_name || "-" }}
+                            </span>
+                        </span>
                     </div>
 
                     <p v-if="signInfo.tor_pending" class="mt-3 text-xs lg:text-sm text-orange-700">
@@ -591,7 +609,7 @@ export default {
                                     <span class="text-navy">{{ s.position }}</span>
                                 </template>
                                 <template v-if="s.orgabbr">
-                                    <span class="text-xs text-slate-500">หน่วยงาน :</span>
+                                    <span class="text-xs text-slate-500">ฝ่าย :</span>
                                     <span class="text-navy">{{ s.orgabbr }}</span>
                                 </template>
                                 <template v-if="s.tel">
@@ -617,7 +635,7 @@ export default {
                                     <th class="text-center py-2 px-2">ชื่อ - สกุล</th>
                                     <th class="text-center py-2 px-2">ตำแหน่ง</th>
                                     <th class="text-center py-2 px-2">โทรศัพท์</th>
-                                    <th class="text-center py-2 px-2">หน่วยงาน</th>
+                                    <th class="text-center py-2 px-2">ฝ่าย</th>
                                     <th class="text-center py-2 px-2">สถานะ</th>
                                     <th class="text-center py-2 px-2">วันเวลาที่ลงนาม/อนุมัติ</th>
                                     <th class="text-center py-2 px-2">คะแนนขณะนั้น</th>

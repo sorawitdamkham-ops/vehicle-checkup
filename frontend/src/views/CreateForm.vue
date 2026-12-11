@@ -130,7 +130,7 @@ export default {
       });
     },
 
-    // ส่งตัวย่อหน่วยงานไปแสดงที่หัวข้อหน้าแก้ไขแผน ให้ตรงกับคอลัมน์หน่วยงานในตารางหน้านี้
+    // ส่งตัวย่อฝ่ายไปแสดงที่หัวข้อหน้าแก้ไขแผน ให้ตรงกับคอลัมน์ฝ่ายในตารางหน้านี้ (1 แผน = 1 ฝ่าย)
     goTocreateformedit(orgid, orgabbr) {
       this.$router.push({
         name: "CreateFormEdit",
@@ -205,7 +205,7 @@ export default {
               </span>
             </div>
 
-            <div class="mb-4 flex items-center gap-2">
+            <div class="flex items-center gap-2">
               <p class="shrink-0">หน่วยงานเจ้าของยานพาหนะ :</p>
               <!-- แนบ emit ให้กับ component OrgDropdown -->
               <!-- กำหนดให้พารามิเตอร์ที่ส่งเข้า handleOrgSelected เป็นอันที่เลือกไปเลย -->
@@ -213,6 +213,12 @@ export default {
                    (1 คันสร้างแผนได้ครั้งเดียวต่อปี) -->
               <OrgDropdown class="flex-1 min-w-0" :year="selectedYear" @org-selected="handleOrgSelected" />
             </div>
+
+            <!-- เลือกเป็นหน่วยงาน แต่ตารางแผนเป็นรายฝ่าย ถ้าไม่บอกจะนึกว่าแผนที่เพิ่งสร้างหาย -->
+            <p class="mt-2 mb-4 text-left text-xs lg:text-sm text-slate-500">
+              <span class="text-red-600">*</span>
+              เลือกหน่วยงานที่รถสังกัด (ฝ่าย กอง หรือแผนก) แผนที่สร้างจะแสดงรวมในแถวของฝ่ายต้นสังกัด
+            </p>
 
             <div class="flex justify-end gap-2">
               <!--ทำให้ toggleModal กลับมาเป็น false อีกรอบ(คือสั่งปิด modal นั่นแหล่ะ)-->
@@ -238,7 +244,7 @@ export default {
               <tr>
                 <th class="py-2">ลำดับ</th>
                 <th class="py-2">ปี</th>
-                <th class="py-2">หน่วยงาน</th>
+                <th class="py-2">ฝ่าย</th>
                 <th class="py-2">จำนวน</th>
                 <th class="py-2">การดำเนินการ</th>
               </tr>

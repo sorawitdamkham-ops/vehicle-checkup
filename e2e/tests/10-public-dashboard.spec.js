@@ -26,7 +26,7 @@ test.describe.serial("แดชบอร์ดสาธารณะ (ไม่�
     await page.goto("dashboard");
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(page.getByRole("heading", { name: "ทั้ง กฟผ." })).toBeVisible();
-    await expect(page.getByText("หน่วยงานที่มีรถ")).toBeVisible();
+    await expect(page.getByText("ฝ่ายที่มีรถ")).toBeVisible();
 
     const nav = page.locator("nav").first();
     await expect(nav.getByRole("link", { name: "เข้าสู่ระบบ" })).toBeVisible();

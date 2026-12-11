@@ -3,9 +3,11 @@
 <script>
 import api from "@/services/api";
 import { statusColor, RESULT_COLORS } from "@/utils/statusPalette";
+import OrgUnitCell from "@/components/OrgUnitCell.vue";
 
 export default {
     name: "VehicleSignList",
+    components: { OrgUnitCell },
     data() {
         return {
             activeTab: "my_turn",
@@ -39,8 +41,8 @@ export default {
             if (keyword) {
                 rows = rows.filter((i) => {
                     const v = i.vehicle || {};
-                    const org = i.organization || {};
-                    return [v.plate_no, v.brand, v.model, org.name, org.abbr]
+                    // owner มีทั้งหน่วยงานจริงและฝ่าย ทั้งตัวย่อและชื่อเต็ม
+                    return [v.plate_no, v.brand, v.model, ...Object.values(i.owner || {})]
                         .map((x) => String(x || "").toLowerCase())
                         .some((x) => x.includes(keyword));
                 });
@@ -145,8 +147,8 @@ export default {
 
                 <p v-if="error" class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">{{ error }}</p>
 
-                <input v-model="searchKeyword" placeholder="ค้นหา (ทะเบียน, ยี่ห้อ, หน่วยงาน)"
-                    class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 mb-4 w-full md:w-64 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
+                <input v-model="searchKeyword" placeholder="ค้นหา (ทะเบียน, ยี่ห้อ, หน่วยงาน, ฝ่าย)"
+                    class="text-[13px] lg:text-base bg-mist border border-line text-navy text-center rounded-lg py-1.5 lg:py-2 px-4 mb-4 w-full md:w-80 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" />
 
                 <!-- มือถือ: แท็บแถวเดียวเลื่อนซ้ายขวาได้ / แท็บเล็ตขึ้นไปตัดบรรทัดตามปกติ -->
                 <div class="flex flex-nowrap md:flex-wrap gap-2 mb-4 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
@@ -186,8 +188,8 @@ export default {
                             <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 items-center">
                                 <span class="text-xs text-slate-500">ยี่ห้อ/รุ่น :</span>
                                 <span class="text-navy">{{ [item.vehicle?.brand, item.vehicle?.model].filter(Boolean).join(" ") || "-" }}</span>
-                                <span class="text-xs text-slate-500">หน่วยงาน :</span>
-                                <span class="text-navy">{{ item.organization?.abbr || "-" }}</span>
+                                <span class="text-xs text-slate-500">หน่วยงานเจ้าของ :</span>
+                                <OrgUnitCell class="text-navy" :owner="item.owner" inline />
                                 <span class="text-xs text-slate-500">วันที่ตรวจ :</span>
                                 <span class="text-navy">{{ thaiDate(item.inspection_date) }}</span>
                                 <span class="text-xs text-slate-500">คะแนน :</span>
@@ -219,7 +221,7 @@ export default {
                                 <th class="text-center py-2">ลำดับ</th>
                                 <th class="text-center py-2">ทะเบียน</th>
                                 <th class="text-center py-2">ยี่ห้อ / รุ่น</th>
-                                <th class="text-center py-2">หน่วยงาน</th>
+                                <th class="text-center py-2 whitespace-nowrap">หน่วยงานเจ้าของ</th>
                                 <th class="text-center py-2">วันที่ตรวจ</th>
                                 <th class="text-center py-2">คะแนน</th>
                                 <th class="text-center py-2">สถานะ</th>
@@ -247,7 +249,7 @@ export default {
                                 <td class="text-center py-2">
                                     {{ [item.vehicle?.brand, item.vehicle?.model].filter(Boolean).join(" ") || "-" }}
                                 </td>
-                                <td class="text-center py-2">{{ item.organization?.abbr || "-" }}</td>
+                                <td class="text-center py-2"><OrgUnitCell :owner="item.owner" /></td>
                                 <td class="text-center py-2">{{ thaiDate(item.inspection_date) }}</td>
                                 <td class="text-center py-2">
                                     {{ fmt(item.summary_score) }}

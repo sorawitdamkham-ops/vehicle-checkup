@@ -1,4 +1,5 @@
-<!-- ช่อง "ดูหน่วยงาน" ของแดชบอร์ด พิมพ์ตัวย่อ ชื่อ หรือรหัส แล้วเลือกจากรายการ
+<!-- ช่อง "ดูฝ่าย" ของแดชบอร์ด (รายการเป็นระดับฝ่ายหรือ ผช. ไม่มีกอง/แผนก)
+     พิมพ์ตัวย่อ ชื่อ หรือรหัส แล้วเลือกจากรายการ
      เลือกแล้วส่ง orgid ออกไป หน้าแม่เป็นคนพาไปหน้า 9.2 -->
 <script>
 const MAX_SHOWN = 50;
@@ -57,9 +58,9 @@ export default {
 
 <template>
   <div class="relative w-full" @focusout="(e) => { if (!$el.contains(e.relatedTarget)) close(); }">
-    <label :for="inputId" class="sr-only">ดูหน่วยงาน</label>
+    <label :for="inputId" class="sr-only">ดูฝ่าย</label>
     <input :id="inputId" ref="input" v-model="text" type="text" autocomplete="off"
-      placeholder="ดูหน่วยงาน: พิมพ์ตัวย่อ ชื่อ หรือรหัส เช่น อหท."
+      placeholder="ดูฝ่าย: พิมพ์ตัวย่อ ชื่อ หรือรหัส เช่น อหท."
       role="combobox" :aria-expanded="open" :aria-controls="inputId + '-list'"
       class="w-full text-[13px] lg:text-base bg-white border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
       @focus="show" @input="show"
@@ -68,7 +69,7 @@ export default {
 
     <ul v-if="open" :id="inputId + '-list'" role="listbox"
       class="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-line rounded-lg shadow-lg text-[13px] lg:text-sm">
-      <li v-if="!matches.length" class="px-3 py-2 text-slate-500">ไม่พบหน่วยงาน</li>
+      <li v-if="!matches.length" class="px-3 py-2 text-slate-500">ไม่พบฝ่าย</li>
       <li v-for="(o, i) in matches" :key="o.orgid" role="option" :aria-selected="i === cursor"
         tabindex="-1"
         class="px-3 py-2 cursor-pointer flex items-baseline gap-2"

@@ -74,6 +74,7 @@ async function buildReport({ year, orgid, verdict }) {
         i.inspection_id, i.inspection_date, i.mile, i.age_source, i.age_years, i.age_months,
         i.tor_required, i.tor_result, i.summary_score, i.is_unfit, i.criteria_snapshot,
         i.unit_id_snapshot, i.division_snapshot, i.section_snapshot,
+        i.unit_abbr_snapshot, i.division_abbr_snapshot,
         i.org_abbr_snapshot, i.org_name_snapshot,
         p.id AS plan_id, p.year, p.orgid AS plan_orgid,
         v.vehicle_id,
@@ -87,8 +88,8 @@ async function buildReport({ year, orgid, verdict }) {
         v.vehicle_type, v.first_use_date, v.form_id, v.orgid AS vehicle_orgid,
         o.name AS org_name, o.abbr AS org_abbr,
         f.form_title,
-        unit.name AS unit_name, unit.unit_type AS unit_type,
-        parent.name AS parent_name
+        COALESCE(NULLIF(unit.abbr, ''), unit.name) AS unit_label, unit.unit_type AS unit_type,
+        COALESCE(NULLIF(parent.abbr, ''), parent.name) AS parent_label
      FROM chk_inspections i
      JOIN chk_checkupplan p ON p.id = i.plan_id
      JOIN chk_vehicles v ON v.vehicle_id = p.vehicle_id
@@ -238,15 +239,24 @@ async function buildReport({ year, orgid, verdict }) {
     const hasSnapshot =
       row.unit_id_snapshot !== null || row.division_snapshot || row.section_snapshot;
 
+    // ตอนส่งผลรถขึ้นตรงกับฝ่าย: สำเนากอง/แผนกว่างเพราะไม่มีจริง ไม่ใช่เพราะไม่ได้จด
+    // รู้ได้จากหน่วยงานที่จดไว้ (migration 029) เป็นตัวเดียวกับฝ่าย
+    // ต้องปล่อยว่าง ห้ามอ่านกองปัจจุบันของรถ ไม่งั้นรถที่ย้ายเข้ากองทีหลังจะไม่ตรงกับหน้าเว็บและ PDF
+    const directUnderOrg =
+      !!row.unit_abbr_snapshot &&
+      row.unit_abbr_snapshot === (row.org_abbr_snapshot || row.org_name_snapshot);
+
+    // แสดงเป็นตัวย่อ หน่วยที่ไม่มีตัวย่อใช้ชื่อเต็ม
     let division = null;
     let section = null;
 
     if (hasSnapshot) {
-      division = row.division_snapshot || null;
-      section = row.section_snapshot || null;
-    } else if (row.unit_name && row.vehicle_orgid === row.plan_orgid) {
-      division = row.unit_type === "แผนก" ? row.parent_name : row.unit_name;
-      section = row.unit_type === "แผนก" ? row.unit_name : null;
+      division = row.division_abbr_snapshot || row.division_snapshot || null;
+      // รถใต้แผนก หน่วยงานชั้นลึกสุดที่จดไว้คือแผนกนั้นเอง
+      section = row.section_snapshot ? row.unit_abbr_snapshot || row.section_snapshot : null;
+    } else if (!directUnderOrg && row.unit_label && row.vehicle_orgid === row.plan_orgid) {
+      division = row.unit_type === "แผนก" ? row.parent_label : row.unit_label;
+      section = row.unit_type === "แผนก" ? row.unit_label : null;
     }
 
     summary.push({

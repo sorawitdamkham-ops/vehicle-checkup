@@ -6,6 +6,7 @@ import InspectionPhotos from "@/components/InspectionPhotos.vue";
 import InspectionAttachments from "@/components/InspectionAttachments.vue";
 import InspectionGuide from "@/components/InspectionGuide.vue";
 import BusySpinner from "@/components/BusySpinner.vue";
+import OrgUnitCell from "@/components/OrgUnitCell.vue";
 
 function todayYmd() {
     const d = new Date();
@@ -15,10 +16,11 @@ function todayYmd() {
 
 export default {
     name: "VehicleScoring",
-    components: { InspectionSigners, InspectionPhotos, InspectionAttachments, InspectionGuide, BusySpinner },
+    components: { InspectionSigners, InspectionPhotos, InspectionAttachments, InspectionGuide, BusySpinner, OrgUnitCell },
     data() {
         return {
             selectedVehicle: null, // มาจากรอบตรวจที่เปิดอยู่
+            vehicleOwner: null, // หน่วยงานและฝ่ายของรถที่ใช้แสดง { unit, org }
             // สีที่ผู้ตรวจยืนยัน เติมจากข้อมูลรถไว้ให้ แก้ได้ถ้ารถทำสีใหม่ (ไม่เปลี่ยนสีในข้อมูลรถ)
             vehicleColor: "",
             template: null,
@@ -240,6 +242,7 @@ export default {
                 const data = res.data;
 
                 this.selectedVehicle = data.vehicle;
+                this.vehicleOwner = data.owner;
                 this.vehicleColor = data.inspection?.color_snapshot ?? data.vehicle.color ?? "";
                 this.template = data.template;
                 this.planStatusId = data.plan.statusid;
@@ -492,8 +495,7 @@ export default {
                             <div>ทะเบียน: <b>{{ selectedVehicle.plate_no }} {{ selectedVehicle.plate_province }}</b>
                             </div>
                             <div>ยี่ห้อ/รุ่น: <b>{{ selectedVehicle.brand }} {{ selectedVehicle.model }}</b></div>
-                            <div>หน่วยงาน: <b>{{ selectedVehicle.organization ? selectedVehicle.organization.abbr : ""
-                            }}</b></div>
+                            <div>หน่วยงานเจ้าของ: <b><OrgUnitCell :owner="vehicleOwner" inline /></b></div>
                             <div>แบบตรวจ: <b>{{ selectedVehicle.form ? selectedVehicle.form.form_title : "" }}</b></div>
                             <div>
                                 วันเริ่มใช้งาน:

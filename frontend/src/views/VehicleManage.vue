@@ -418,7 +418,7 @@ export default {
 
             <!-- ตัวกรอง -->
             <div class="bg-white border border-line rounded-xl shadow-sm p-3 lg:p-4 mb-4">
-                <!-- มือถือ: ค้นหา+ปุ่ม แถวเดียวกัน / หน่วยงาน | สถานะ / แบบตรวจเต็มแถว (ชื่อยาว) -->
+                <!-- มือถือ: ค้นหา+ปุ่ม แถวเดียวกัน / ฝ่าย | สถานะ / แบบตรวจเต็มแถว (ชื่อยาว) -->
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
                     <label class="block col-span-2 md:col-span-1">
                         <span class="text-xs lg:text-sm text-slate-600">ค้นหา</span>
@@ -433,8 +433,8 @@ export default {
                         </span>
                     </label>
                     <label class="block">
-                        <span class="text-xs lg:text-sm text-slate-600">หน่วยงาน</span>
-                        <OrgSelect v-model="filters.orgid" :options="divisionOptions" empty-label="ทุกหน่วยงาน"
+                        <span class="text-xs lg:text-sm text-slate-600">ฝ่าย</span>
+                        <OrgSelect v-model="filters.orgid" :options="divisionOptions" empty-label="ทุกฝ่าย"
                             class="mt-1" @change="applyFilter" />
                     </label>
                     <label class="block order-last md:order-none col-span-2 md:col-span-1">
@@ -501,7 +501,7 @@ export default {
                                     <span class="text-navy">{{ v.vehicle_type || "-" }}</span>
                                     <span class="text-xs text-slate-500">สี :</span>
                                     <span class="text-navy">{{ v.color || "-" }}</span>
-                                    <span class="text-xs text-slate-500">หน่วยงาน :</span>
+                                    <span class="text-xs text-slate-500">หน่วยงานเจ้าของ :</span>
                                     <span class="text-navy">{{ orgLabel(v) }}</span>
                                 </div>
 
@@ -529,7 +529,7 @@ export default {
                                     <th class="text-center py-2 px-2">ยี่ห้อ</th>
                                     <th class="text-center py-2 px-2">ลักษณะ/ประเภท</th>
                                     <th class="text-center py-2 px-2">สี</th>
-                                    <th class="text-center py-2 px-2">หน่วยงาน</th>
+                                    <th class="text-center py-2 px-2 whitespace-nowrap">หน่วยงานเจ้าของ</th>
                                     <th class="text-center py-2 px-2">สถานะ</th>
                                     <th class="text-center py-2 px-2">การดำเนินการ</th>
                                 </tr>

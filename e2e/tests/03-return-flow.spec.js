@@ -35,6 +35,7 @@ test.describe.serial("ตีกลับแล้วส่งใหม่", () =
     await page.getByPlaceholder("เหตุผลที่ตีกลับ (จำเป็น)").fill("E2E: เลขไมล์ไม่ตรงกับรูป กรุณาตรวจสอบ");
     await page.getByRole("button", { name: "ยืนยันการตีกลับ" }).click();
     await expect(page.getByText("ตีกลับให้ผู้ตรวจแก้ไขเรียบร้อย")).toBeVisible();
+    await expect(page.getByTestId("job-status")).toContainText("ส่งกลับแก้ไข");
     await expect(page.getByText("ถูกตีกลับ รอผู้ตรวจแก้ไขและส่งผลใหม่")).toBeVisible();
     // ประวัติการตีกลับแสดงเหตุผล
     await expect(page.getByText("E2E: เลขไมล์ไม่ตรงกับรูป กรุณาตรวจสอบ")).toBeVisible();

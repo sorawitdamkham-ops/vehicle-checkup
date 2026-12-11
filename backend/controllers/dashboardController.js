@@ -25,7 +25,7 @@ exports.overview = async (req, res) => {
   }
 };
 
-// GET /dashboard/orgs?year=2569  (รายการให้เลือกในช่อง "ดูหน่วยงาน")
+// GET /dashboard/orgs?year=2569  (รายการให้เลือกในช่อง "ดูฝ่าย")
 exports.orgs = async (req, res) => {
   const year = readYear(req, res);
   if (year === null) return undefined;
@@ -33,7 +33,7 @@ exports.orgs = async (req, res) => {
     return res.json({ items: await orgOptions(year) });
   } catch (error) {
     console.error("dashboard orgs error:", error);
-    return res.status(500).json({ message: "โหลดรายชื่อหน่วยงานไม่สำเร็จ" });
+    return res.status(500).json({ message: "โหลดรายชื่อฝ่ายไม่สำเร็จ" });
   }
 };
 
@@ -44,7 +44,7 @@ exports.org = async (req, res) => {
   const orgid = String(req.params.orgid || "").trim().toUpperCase();
   try {
     const data = await orgDashboard(year, orgid);
-    if (!data) return res.status(404).json({ message: "ไม่พบหน่วยงานนี้" });
+    if (!data) return res.status(404).json({ message: "ไม่พบฝ่ายนี้" });
     return res.json(data);
   } catch (error) {
     console.error("dashboard org error:", error);

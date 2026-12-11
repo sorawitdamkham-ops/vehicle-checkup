@@ -328,7 +328,7 @@ async function overview(year) {
   };
 }
 
-// รายชื่อหน่วยงานที่มีรถนับในปีนั้น สำหรับช่อง "ดูหน่วยงาน"
+// รายชื่อหน่วยงานที่มีรถนับในปีนั้น สำหรับช่อง "ดูฝ่าย"
 async function orgOptions(year) {
   const scope = vehicleScope(year, null);
   const [rows] = await sequelize.query(

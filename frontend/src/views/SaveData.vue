@@ -85,11 +85,11 @@
                   </span>
                 </div>
 
-                <div class="border-t border-line px-3 py-2.5 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 items-center">
+                <div class="border-t border-line px-3 py-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 items-center">
                   <span class="text-xs text-slate-500">ยี่ห้อ/รุ่น :</span>
                   <span class="text-navy">{{ [item.detail?.brand, item.detail?.model].filter(Boolean).join(" ") || "-" }}</span>
-                  <span class="text-xs text-slate-500">หน่วยงาน :</span>
-                  <span class="text-navy">{{ item.organization?.abbr || "-" }}</span>
+                  <span class="text-xs text-slate-500">หน่วยงานเจ้าของ :</span>
+                  <OrgUnitCell class="text-navy" :owner="item.owner" inline />
                   <template v-if="item.inspections?.[0]?.inspection_date">
                     <span class="text-xs text-slate-500">วันที่ตรวจ :</span>
                     <span class="text-navy">{{ shortDate(item.inspections[0].inspection_date) }}</span>
@@ -165,7 +165,7 @@
                     ยี่ห้อ / รุ่น
                   </th>
 
-                  <th class="w-1/12 text-center py-2">หน่วยงาน</th>
+                  <th class="w-1/12 text-center py-2 whitespace-nowrap">หน่วยงานเจ้าของ</th>
 
                   <th v-if="activeTab === 'รอตรวจ'" class="w-1/12 text-center py-2">
                     แบบฟอร์ม
@@ -212,7 +212,7 @@
                   </td>
 
                   <td class="text-center py-2">
-                    {{ item.organization?.abbr || "-" }}
+                    <OrgUnitCell :owner="item.owner" />
                   </td>
 
                   <td v-if="activeTab === 'รอตรวจ'" class="text-center py-2">
@@ -340,10 +340,11 @@ import { generatePdf } from "@/utils/pdfGenerator";
 import { getPlanYears } from "@/utils/yearOptions";
 import { statusColor } from "@/utils/statusPalette";
 import BusySpinner from "@/components/BusySpinner.vue";
+import OrgUnitCell from "@/components/OrgUnitCell.vue";
 
 export default {
   name: "SaveData",
-  components: { BusySpinner },
+  components: { BusySpinner, OrgUnitCell },
 
   // กำหนดตัวแปรของข้อมูลให้ computed จำไว้
   data() {
@@ -430,15 +431,14 @@ export default {
           const plateNo = item.detail?.plate_no?.toLowerCase() || "";
           const brand = item.detail?.brand?.toLowerCase() || "";
           const model = item.detail?.model?.toLowerCase() || "";
-          const orgName = item.organization?.name?.toLowerCase() || "";
-          const orgabbr = item.organization?.abbr?.toLowerCase() || "";
+          // ค้นได้ทั้งหน่วยงานจริงและฝ่าย ทั้งตัวย่อและชื่อเต็ม
+          const owner = Object.values(item.owner || {}).join(" ").toLowerCase();
 
           return (
             plateNo.includes(searchQuery) ||
             brand.includes(searchQuery) ||
             model.includes(searchQuery) ||
-            orgName.includes(searchQuery) ||
-            orgabbr.includes(searchQuery)
+            owner.includes(searchQuery)
           );
         });
       }

@@ -1,6 +1,7 @@
-const { ChkVehicle, ChkOrganize, ChkForm, ChkCheckupplan } = require("../models");
+const { ChkVehicle, ChkForm, ChkCheckupplan } = require("../models");
 const { Op } = require("sequelize");
 const { canActOn, forbidden, sendForbidden } = require("../services/orgAccess");
+const { ownerOf, vehicleOrgInclude, vehicleUnitInclude } = require("../services/unitLabel");
 
 // GET /vehicles/available?orgid=O0002&year=2569&unit_id=500
 // ดึงรถที่ status=1 ของหน่วยงาน (orgid + unit_id) ที่ "ยังไม่อยู่ในแผน" ของปี (year) นั้น
@@ -53,11 +54,8 @@ exports.listAvailable = async (req, res) => {
     const vehicles = await ChkVehicle.findAll({
       where: whereCondition,
       include: [
-        {
-          model: ChkOrganize,
-          as: "organization",
-          attributes: ["costctr", "name", "abbr"],
-        },
+        vehicleOrgInclude,
+        vehicleUnitInclude,
         { model: ChkForm, as: "form", attributes: ["id", "form_title"] },
       ],
       order: [["vehicle_id", "ASC"]],
@@ -92,6 +90,7 @@ exports.listAvailable = async (req, res) => {
       const plain = vehicle.toJSON();
       return {
         ...plain,
+        owner: ownerOf(plain),
         lastCheckYear: lastCheckYearMap[plain.vehicle_id] || "-",
       };
     });

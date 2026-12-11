@@ -9,6 +9,7 @@ const { Op } = require("sequelize");
 // ทุกคนดูแผนได้ทุกฝ่าย แต่สร้าง/ลบ/เริ่มตรวจได้เฉพาะรถในฝ่ายตัวเอง
 const { checkVehicleIds, checkPlanIds, sendForbidden } = require("../services/orgAccess");
 const { withContact } = require("../config/support");
+const { ownerOf, vehicleOrgInclude, vehicleUnitInclude, OWNER_SNAPSHOT_FIELDS } = require("../services/unitLabel");
 
 // ลบแผนได้เฉพาะ superadmin (2026-12-03) ผู้ใช้ทั่วไปสร้างแผนผิดต้องติดต่อ กพน-ห.
 // ข้อความเดียวกันใช้ทั้งตอนปฏิเสธการลบ และส่งไปแสดงเป็นแถบแจ้งเตือนในหน้าแก้ไขแผน
@@ -232,6 +233,7 @@ exports.findVehiclePlans = async (req, res) => {
             "inspection_date",
             "summary_score",
             "summary_result",
+            ...OWNER_SNAPSHOT_FIELDS,
           ],
         },
         {
@@ -249,10 +251,9 @@ exports.findVehiclePlans = async (req, res) => {
             {
               // ฝ่ายปัจจุบันของรถ หน้าเว็บใช้ตัดสินว่ากดปุ่มได้ไหม (services/orgAccess.js)
               // และใช้ตัวย่อเขียนบนปุ่มที่กดไม่ได้ เช่น "เฉพาะฝ่าย อบค."
-              model: ChkOrganize,
-              as: "organization",
-              attributes: ["costctr", "abbr", "name"],
+              ...vehicleOrgInclude,
             },
+            vehicleUnitInclude,
           ],
         },
       ],
@@ -268,7 +269,14 @@ exports.findVehiclePlans = async (req, res) => {
       order: [["vehicle_id", "ASC"]],
     });
 
-    res.status(200).json(vehicles);
+    // owner = หน่วยงานและฝ่ายที่ใช้แสดงในตาราง (services/unitLabel.js)
+    // สำเนาบนรอบตรวจใช้คำนวณแล้วตัดออก หน้าเว็บอ่านจาก owner ที่เดียว
+    res.status(200).json(vehicles.map((row) => {
+      const plan = row.toJSON();
+      const owner = ownerOf(plan.detail, plan.inspections[0]);
+      plan.inspections.forEach((i) => OWNER_SNAPSHOT_FIELDS.forEach((f) => delete i[f]));
+      return { ...plan, owner };
+    }));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

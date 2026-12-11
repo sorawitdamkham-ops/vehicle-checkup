@@ -38,6 +38,10 @@ const ChkInspection = sequelize.define(
     unit_id_snapshot: { type: DataTypes.INTEGER, allowNull: true },
     division_snapshot: { type: DataTypes.STRING(128), allowNull: true },
     section_snapshot: { type: DataTypes.STRING(128), allowNull: true },
+    // ตัวย่อกอง คู่กับ division_snapshot (migration 030) ใช้ในไฟล์ Excel
+    division_abbr_snapshot: { type: DataTypes.STRING(128), allowNull: true },
+    // ตัวย่อหน่วยงานชั้นลึกสุด ณ ตอนส่งผล (migration 029) รถที่ขึ้นตรงกับฝ่ายเก็บตัวย่อฝ่าย
+    unit_abbr_snapshot: { type: DataTypes.STRING(128), allowNull: true },
     age_years: { type: DataTypes.TINYINT.UNSIGNED, allowNull: true },
     age_months: { type: DataTypes.TINYINT.UNSIGNED, allowNull: true },
     age_source: { type: DataTypes.ENUM("calculated", "manual"), allowNull: true },
