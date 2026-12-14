@@ -1,5 +1,5 @@
 <!-- เนื้อหาคู่มือการตรวจ แยกตามหมวด ใช้ร่วมกันทั้งหน้าบันทึกผลและหน้าลงนาม
-     ตัวเลขทุกตัวอ่านจากแบบตรวจของรถคันนั้น ถ้าแก้เกณฑ์ในฐานข้อมูล คู่มือจะเปลี่ยนตามเอง -->
+     ตัวเลขทุกตัวอ่านจากแบบตรวจของยานพาหนะคันนั้น ถ้าแก้เกณฑ์ในฐานข้อมูล คู่มือจะเปลี่ยนตามเอง -->
 <script>
 const KM_FORMAT = new Intl.NumberFormat("en-US");
 
@@ -153,7 +153,7 @@ export default {
             <div>
                 <h3 class="font-bold text-navy mb-1">วิธีคิดคะแนน</h3>
                 <ol class="list-decimal pl-5 space-y-1">
-                    <li>ดูคะแนนตามอายุรถจากตารางที่ 1</li>
+                    <li>ดูคะแนนตามอายุยานพาหนะจากตารางที่ 1</li>
                     <li>ดูคะแนนตามระยะทางจากตารางที่ 2</li>
                     <li>นำทั้งสองค่ามาเทียบกัน แล้วใช้ค่าที่ต่ำกว่าเป็นคะแนนของข้อนี้
                         (เต็ม {{ ageMileItem.total_score }} คะแนน)</li>
@@ -162,8 +162,8 @@ export default {
             </div>
 
             <div v-if="result" class="p-2.5 lg:p-3 rounded-lg bg-mist border border-line">
-                <p class="font-bold text-navy mb-1">รถคันนี้</p>
-                <!-- ข้อมูลรถชิดซ้าย คะแนนชิดขวา อ่านเทียบคะแนนอายุกับระยะทางได้ง่าย -->
+                <p class="font-bold text-navy mb-1">ยานพาหนะคันนี้</p>
+                <!-- ข้อมูลยานพาหนะชิดซ้าย คะแนนชิดขวา อ่านเทียบคะแนนอายุกับระยะทางได้ง่าย -->
                 <p v-if="ageMonths === null">อายุ <b>ยังไม่ทราบ</b></p>
                 <p v-else class="flex justify-between gap-3">
                     <span>อายุ <b>{{ ageText(ageMonths) }}</b></span>
@@ -181,11 +181,11 @@ export default {
             </div>
 
             <div>
-                <h3 class="font-bold text-navy mb-1">ตารางที่ 1 คะแนนตามอายุรถ</h3>
+                <h3 class="font-bold text-navy mb-1">ตารางที่ 1 คะแนนตามอายุยานพาหนะ</h3>
                 <table class="w-full border border-line">
                     <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                         <tr>
-                            <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">อายุรถ</th>
+                            <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">อายุยานพาหนะ</th>
                             <th class="text-center py-1.5 lg:py-2 px-2.5 lg:px-3 w-24">คะแนน</th>
                         </tr>
                     </thead>
@@ -216,7 +216,7 @@ export default {
                         </tr>
                     </tbody>
                 </table>
-                <p class="mt-2 text-xs text-slate-500">แถบสีเหลืองคือช่วงของรถคันนี้</p>
+                <p class="mt-2 text-xs text-slate-500">แถบสีเหลืองคือช่วงของยานพาหนะคันนี้</p>
             </div>
         </template>
 
@@ -224,13 +224,13 @@ export default {
         <template v-else-if="topic === 'tor'">
             <div>
                 <h3 class="font-bold text-navy mb-1">วิธีคิดคะแนน</h3>
-                <p>ข้อนี้เต็ม {{ torItem.total_score }} คะแนน และแบ่งตามอายุรถเป็น 2 กรณี</p>
+                <p>ข้อนี้เต็ม {{ torItem.total_score }} คะแนน และแบ่งตามอายุยานพาหนะเป็น 2 กรณี</p>
             </div>
 
             <table class="w-full border border-line">
                 <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                     <tr>
-                        <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">อายุรถ</th>
+                        <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3 whitespace-nowrap">อายุยานพาหนะ</th>
                         <th class="text-left py-1.5 lg:py-2 px-2.5 lg:px-3">วิธีให้คะแนน</th>
                     </tr>
                 </thead>
@@ -251,16 +251,16 @@ export default {
             </table>
 
             <p v-if="torRequired === null" class="text-orange-700">
-                ต้องทราบอายุรถก่อน จึงจะรู้ว่ารถคันนี้อยู่กรณีไหน
+                ต้องทราบอายุยานพาหนะก่อน จึงจะรู้ว่ายานพาหนะคันนี้อยู่กรณีไหน
             </p>
-            <p v-else class="text-xs text-slate-500">แถบสีเหลืองคือกรณีของรถคันนี้</p>
+            <p v-else class="text-xs text-slate-500">แถบสีเหลืองคือกรณีของยานพาหนะคันนี้</p>
 
             <p>
                 กรณีที่ กพน-ห. เป็นผู้ให้คะแนน ผู้ตรวจส่งผลการตรวจได้เลยโดยไม่ต้องรอคะแนนข้อนี้
             </p>
         </template>
 
-        <!-- ============ ข้อ 3 ตรวจโดยหน่วยงานเจ้าของรถ ============ -->
+        <!-- ============ ข้อ 3 ตรวจโดยหน่วยงานเจ้าของยานพาหนะ ============ -->
         <template v-else-if="topic === 'checklist'">
             <div>
                 <h3 class="font-bold text-navy mb-1">วิธีคิดคะแนน</h3>
@@ -335,7 +335,7 @@ export default {
             </div>
 
             <div>
-                <h3 class="font-bold text-navy mb-1">คะแนนของรถคันนี้</h3>
+                <h3 class="font-bold text-navy mb-1">คะแนนของยานพาหนะคันนี้</h3>
                 <table class="w-full border border-line">
                     <thead class="bg-blue-200 text-navy border-b-2 text-xs lg:text-sm">
                         <tr>
@@ -386,13 +386,13 @@ export default {
             </div>
 
             <p class="p-2.5 lg:p-3 rounded-lg bg-mist border border-line">
-                ผลของรถคันนี้: <b>{{ verdictText }}</b>
+                ผลของยานพาหนะคันนี้: <b>{{ verdictText }}</b>
             </p>
 
             <p>
-                ถ้ารถคันนี้รอ กพน-ห. ให้คะแนนข้อ 2 จะสรุปผลได้หลังจากกรอกคะแนนตอนอนุมัติ
+                ถ้ายานพาหนะคันนี้รอ กพน-ห. ให้คะแนนข้อ 2 จะสรุปผลได้หลังจากกรอกคะแนนตอนอนุมัติ
             </p>
-            <p>การดัดแปลงรถและคำรับรองของผู้ตรวจไม่มีผลต่อคะแนน</p>
+            <p>การดัดแปลงยานพาหนะและคำรับรองของผู้ตรวจไม่มีผลต่อคะแนน</p>
         </template>
     </div>
 </template>

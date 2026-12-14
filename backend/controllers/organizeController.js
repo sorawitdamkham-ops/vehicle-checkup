@@ -141,7 +141,7 @@ exports.vehicleOwners = async (req, res) => {
     console.error("Error fetching vehicle owners:", error);
 
     return res.status(500).json({
-      message: "ไม่สามารถดึงรายการหน่วยงานที่มีรถได้",
+      message: "ไม่สามารถดึงรายการหน่วยงานที่มียานพาหนะได้",
       error: error.message,
     });
   }

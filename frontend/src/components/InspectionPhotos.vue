@@ -144,7 +144,7 @@ export default {
         </div>
         <p class="mb-3 text-xs text-gray-500">
             ช่องที่มี <span class="text-red-600">*</span> ต้องแนบรูปให้ครบก่อนส่งผลการตรวจ
-            ช่องที่เขียนว่า "ไม่บังคับ" เว้นว่างได้ถ้ารถไม่มีส่วนนั้น
+            ช่องที่เขียนว่า "ไม่บังคับ" เว้นว่างได้ถ้ายานพาหนะไม่มีส่วนนั้น
         </p>
 
         <p v-if="error" class="mb-3 p-2 rounded bg-red-100 text-red-800 text-xs lg:text-sm">{{ error }}</p>

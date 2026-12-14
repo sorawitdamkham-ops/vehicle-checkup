@@ -227,7 +227,7 @@ export default {
             <StatusDoughnut :statuses="data.statuses" :counts="data.counts" :total="data.total" />
           </section>
           <section class="lg:col-span-3 bg-white border border-line rounded-xl p-4 min-w-0">
-            <h2 class="text-sm font-semibold text-navy mb-3">จำนวนรถตามสถานะ แยกตามสายงาน</h2>
+            <h2 class="text-sm font-semibold text-navy mb-3">จำนวนยานพาหนะตามสถานะ แยกตามสายงาน</h2>
             <StatusBars :statuses="data.statuses" :rows="barRows" />
           </section>
         </div>
@@ -243,7 +243,7 @@ export default {
         <section ref="listTop" class="scroll-mt-20 bg-white border border-line rounded-xl p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h2 class="text-sm lg:text-lg font-semibold text-navy text-left">
-              ฝ่ายที่มีรถ<template v-if="filtering"> - <span class="text-gold-deep">{{ filterLabel }}</span></template>
+              ฝ่ายที่มียานพาหนะ<template v-if="filtering"> - <span class="text-gold-deep">{{ filterLabel }}</span></template>
               <span class="text-xs lg:text-sm font-normal text-slate-500">  ({{ filteredOrgs.length }} ฝ่าย)</span>
             </h2>
             <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -285,7 +285,7 @@ export default {
                     <span class="text-xs text-gold-deep font-medium">{{ filterLabel }} :</span>
                     <span class="text-navy font-semibold"><span class="bg-gold/20 rounded px-1">{{ filterCount(o) }}</span> คัน</span>
                   </template>
-                  <span class="text-xs text-slate-500">รถทั้งหมด :</span>
+                  <span class="text-xs text-slate-500">ยานพาหนะทั้งหมด :</span>
                   <span class="text-navy">{{ o.total }} คัน</span>
                   <span class="text-xs text-slate-500">เสร็จสิ้น :</span>
                   <span class="text-navy">{{ o.result.done }} คัน</span>
@@ -315,7 +315,7 @@ export default {
                   <th class="py-2 px-2 text-center w-14">ลำดับ</th>
                   <th class="py-2 px-2 text-center">ฝ่าย</th>
                   <th class="py-2 px-2 text-center">สายงาน</th>
-                  <th class="py-2 px-2 text-center">รถ (คัน)</th>
+                  <th class="py-2 px-2 text-center">ยานพาหนะ (คัน)</th>
                   <th v-if="filtering" class="py-2 px-2 text-right bg-gold/20 whitespace-nowrap">{{ filterLabel }}</th>
                   <th class="py-2 px-2 text-center w-48">สัดส่วนสถานะ</th>
                   <th class="py-2 px-2 text-center">เสร็จสิ้น</th>

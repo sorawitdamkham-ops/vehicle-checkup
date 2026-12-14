@@ -118,7 +118,7 @@ async function listCriteria() {
 const isInt = (v) => Number.isInteger(v);
 const twoDecimals = (v) => Number.isFinite(v) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
 const UNIT = { AGE: "เดือน", MILEAGE: "กม." };
-const NAME = { AGE: "ช่วงอายุรถ", MILEAGE: "ช่วงเลขไมล์" };
+const NAME = { AGE: "ช่วงอายุยานพาหนะ", MILEAGE: "ช่วงเลขไมล์" };
 
 // ช่วงคะแนนต้องต่อกันพอดี ทุกค่าต้องตกช่วงเดียวเท่านั้น
 //   ช่วงแรกไม่มีขอบล่าง (over_value = null)
@@ -182,7 +182,7 @@ function validateCriteria(input, limits, formId) {
     errors.push(`เกณฑ์ไม่ควรใช้งานต่อ ต้องอยู่ระหว่าง 0-${limits.total_max} (ทศนิยมไม่เกิน 2 ตำแหน่ง)`);
   }
   if (!isInt(input.tor_min_age_months) || input.tor_min_age_months < 1 || input.tor_min_age_months > 600) {
-    errors.push("อายุรถที่ต้องตรวจ ตรอ. ต้องเป็นจำนวนเต็ม 1-600 เดือน");
+    errors.push("อายุยานพาหนะที่ต้องตรวจ ตรอ. ต้องเป็นจำนวนเต็ม 1-600 เดือน");
   }
   BAND_TYPES.forEach((type) => validateBands(type, input.bands[type], limits.band_max, errors));
   if (input.photo_slots) validateSlots(input.photo_slots, errors, formId);

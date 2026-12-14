@@ -38,7 +38,7 @@ export default {
 <template>
   <div class="rounded-lg border border-line bg-white p-3 lg:p-4">
     <p class="text-xs lg:text-sm text-slate-600 mb-2">
-      ผลการตรวจของรถที่เสร็จสิ้นแล้ว <b class="text-navy">{{ result.done }}</b> คัน
+      ผลการตรวจของยานพาหนะที่เสร็จสิ้นแล้ว <b class="text-navy">{{ result.done }}</b> คัน
     </p>
 
     <!-- แถบสัดส่วน -->

@@ -66,8 +66,8 @@ function isRealDate(year, month, day) {
 function validateVehicle(input, { isNew = true } = {}) {
   const errors = [];
 
-  if (!clean(input.plate_no)) errors.push("กรุณากรอกทะเบียนรถ");
-  if (clean(input.plate_no).length > 20) errors.push("ทะเบียนรถยาวเกิน 20 ตัวอักษร");
+  if (!clean(input.plate_no)) errors.push("กรุณากรอกทะเบียนยานพาหนะ");
+  if (clean(input.plate_no).length > 20) errors.push("ทะเบียนยานพาหนะยาวเกิน 20 ตัวอักษร");
   if (clean(input.plate_province).length > 50) errors.push("จังหวัดยาวเกิน 50 ตัวอักษร");
   if (clean(input.asset_no).length > 30) errors.push("เลข กฟผ. ยาวเกิน 30 ตัวอักษร");
   if (clean(input.color).length > COLOR_MAX) errors.push(`สียาวเกิน ${COLOR_MAX} ตัวอักษร`);
@@ -90,7 +90,7 @@ function validateVehicle(input, { isNew = true } = {}) {
     errors.push("สถานะต้องเป็น ใช้งาน ระงับการใช้งานชั่วคราว หรือ จำหน่าย");
   }
 
-  if (!isNew && !input.vehicle_id) errors.push("ไม่พบรหัสรถที่จะแก้ไข");
+  if (!isNew && !input.vehicle_id) errors.push("ไม่พบรหัสยานพาหนะที่จะแก้ไข");
 
   return errors;
 }

@@ -98,7 +98,7 @@ exports.listAvailable = async (req, res) => {
     res.json(result);
   } catch (error) {
     console.error("listAvailable error:", error);
-    res.status(500).json({ message: "ดึงรายการรถไม่สำเร็จ" });
+    res.status(500).json({ message: "ดึงรายการยานพาหนะไม่สำเร็จ" });
   }
 };
 

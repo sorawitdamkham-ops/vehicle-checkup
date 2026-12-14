@@ -316,7 +316,7 @@ function drawFirstPage(page, font, data, issues) {
   const plate = [id.plateNo, id.province].filter(Boolean).join(" ");
   const mile = inspection.mile;
 
-  atSpot(I.brand, safe(vehicle.brand), I.size, I.onDots); // ชื่อรถ = ยี่ห้อ ไม่เอารุ่น
+  atSpot(I.brand, safe(vehicle.brand), I.size, I.onDots); // ชื่อยานพาหนะ = ยี่ห้อ ไม่เอารุ่น
   atSpot(I.assetNo, safe(id.assetNo), I.size, I.onDots);
   atSpot(I.plateNo, plate || "-", I.size, I.onDots);
   atSpot(
@@ -328,7 +328,7 @@ function drawFirstPage(page, font, data, issues) {
   atSpot(I.engineNo, safe(vehicle.engine_no), I.size, I.onDots);
   atSpot(I.chassisNo, safe(vehicle.chassis_no), I.size, I.onDots);
   atSpot(I.ageYears, result.age?.years ?? "-", I.size, I.onDots);
-  atSpot(I.unitName, safe(id.unitLabel), I.size, I.onDots); // หน่วยงานเจ้าของรถ
+  atSpot(I.unitName, safe(id.unitLabel), I.size, I.onDots); // หน่วยงานเจ้าของยานพาหนะ
   atSpot(I.orgName, safe(id.orgLabel), I.size, I.onDots);
   atSpot(I.color, safe(id.color), I.size, I.onDots);
 
@@ -343,7 +343,7 @@ function drawFirstPage(page, font, data, issues) {
   const issueCount = {};
   issues.forEach((x) => { issueCount[x.itemId] = (issueCount[x.itemId] || 0) + 1; });
 
-  // --- หมวด 1: อายุรถหรือระยะทาง (2 ข้อย่อย) ---
+  // --- หมวด 1: อายุยานพาหนะหรือระยะทาง (2 ข้อย่อย) ---
   const age = result.age || {};
   const mileage = result.mileage || {};
 

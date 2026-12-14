@@ -316,7 +316,7 @@ export default {
         // อัปเดตสีในข้อมูลรถให้ตรงกับที่ผู้ตรวจยืนยัน (superadmin) แก้เฉพาะข้อมูลรถ ไม่แตะผลตรวจ
         async applyColor() {
             const ok = await Swal.fire({
-                title: "อัปเดตสีในข้อมูลรถ?",
+                title: "อัปเดตสีในข้อมูลยานพาหนะ?",
                 // สีเป็นข้อความที่ผู้ตรวจพิมพ์เอง ต้อง escapeHtml ไม่งั้นโค้ดในช่องสีจะทำงานในเครื่อง superadmin
                 html: `จาก <b>${escapeHtml(this.vehicle.color || "ไม่ได้ระบุ")}</b> เป็น <b>${escapeHtml(this.inspectedColor)}</b>`,
                 icon: "question",
@@ -460,13 +460,13 @@ export default {
                         class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs lg:text-sm text-amber-900 text-left flex flex-wrap items-center justify-between gap-2">
                         <span>
                             ⚠ สีที่ผู้ตรวจบันทึก: <b>{{ inspectedColor }}</b> ·
-                            สีในข้อมูลรถ: <b>{{ vehicle.color || "ไม่ได้ระบุ" }}</b>
-                            <span class="block text-xs">รถอาจทำสีใหม่แล้ว แต่ข้อมูลรถยังไม่ได้อัปเดต</span>
+                            สีในข้อมูลยานพาหนะ: <b>{{ vehicle.color || "ไม่ได้ระบุ" }}</b>
+                            <span class="block text-xs">ยานพาหนะอาจทำสีใหม่แล้ว แต่ข้อมูลยานพาหนะยังไม่ได้อัปเดต</span>
                         </span>
                         <button v-if="isSuperadmin" type="button" :disabled="applyingColor" @click="applyColor"
                             class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-navy text-navy hover:bg-navy hover:text-white disabled:opacity-50 transition-colors">
                             <BusySpinner v-if="applyingColor" />
-                            {{ applyingColor ? "กำลังดำเนินการ..." : `อัปเดตสีในข้อมูลรถเป็น "${inspectedColor}"` }}
+                            {{ applyingColor ? "กำลังดำเนินการ..." : `อัปเดตสีในข้อมูลยานพาหนะเป็น "${inspectedColor}"` }}
                         </button>
                     </div>
 

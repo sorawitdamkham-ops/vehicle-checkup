@@ -12,7 +12,7 @@ const { buildReport } = require("../services/inspectionReport");
 
 // ชื่อหมวดที่หน่วยงานตรวจเอง 4 หมวด (คะแนนหมวดละ 10)
 const CHECKLIST_HEADERS = [
-  "คะแนนตัวถังและโครงรถ",
+  "คะแนนตัวถังและโครงยานพาหนะ",
   "คะแนนช่วงล่างและระบบส่งกำลัง",
   "คะแนนเครื่องยนต์/มอเตอร์ไฟฟ้า",
   "คะแนนอุปกรณ์ประกอบทั่วไป",
@@ -32,12 +32,12 @@ const SUMMARY_COLUMNS = [
   { header: "หมายเลขทะเบียน", key: "plateNo", width: 15 },
   { header: "จังหวัด", key: "plateProvince", width: 14 },
   { header: "ยี่ห้อ", key: "brand", width: 14 },
-  { header: "ประเภทรถ", key: "vehicleType", width: 18 },
+  { header: "ประเภทยานพาหนะ", key: "vehicleType", width: 18 },
   { header: "สี", key: "color", width: 10 },
   { header: "แบบตรวจ", key: "formTitle", width: 30 },
   { header: "วันเริ่มใช้งาน", key: "firstUseDate", width: 13 },
-  { header: "อายุรถ (ปี)", key: "ageYears", width: 10, numFmt: INT_FORMAT },
-  { header: "อายุรถ (เดือน)", key: "ageMonths", width: 12, numFmt: INT_FORMAT },
+  { header: "อายุยานพาหนะ (ปี)", key: "ageYears", width: 15, numFmt: INT_FORMAT },
+  { header: "อายุยานพาหนะ (เดือน)", key: "ageMonths", width: 15, numFmt: INT_FORMAT },
   { header: "เลขไมล์ (กม.)", key: "mile", width: 13, numFmt: INT_FORMAT },
   { header: "วันที่ตรวจ", key: "inspectionDate", width: 12 },
   { header: "คะแนนอายุ/ระยะทาง", key: "ageMileScore", width: 17, numFmt: SCORE_FORMAT },

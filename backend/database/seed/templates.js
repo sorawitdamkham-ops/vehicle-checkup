@@ -16,9 +16,9 @@ const BANDS = {
 
 // 6 หมวดเหมือนกันทุกแบบ (หมวด 1-2 ระบบคำนวณเอง หมวด 3-6 ผู้ตรวจตอบ ปกติ/ไม่ปกติ)
 const CATEGORIES = [
-    { sort: 1, name: "อายุรถหรือระยะทาง (กม.)", type: "AGE_MILE", total: 40 },
+    { sort: 1, name: "อายุยานพาหนะหรือระยะทาง (กม.)", type: "AGE_MILE", total: 40 },
     { sort: 2, name: "ตรอ./กรมขนส่งทางบก", type: "TOR", total: 20 },
-    { sort: 3, name: "สภาพตัวถังและโครงรถ", type: "CHECKLIST", total: 10 },
+    { sort: 3, name: "สภาพตัวถังและโครงยานพาหนะ", type: "CHECKLIST", total: 10 },
     { sort: 4, name: "ช่วงล่างและระบบส่งกำลัง", type: "CHECKLIST", total: 10 },
     { sort: 5, name: "เครื่องยนต์หรือมอเตอร์ไฟฟ้า", type: "CHECKLIST", total: 10 },
     { sort: 6, name: "อุปกรณ์ประกอบทั่วไป", type: "CHECKLIST", total: 10 },

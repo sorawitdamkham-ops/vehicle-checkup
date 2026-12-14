@@ -12,7 +12,7 @@ exports.preview = async (req, res) => {
         if (!Number.isInteger(vehicleId)) return res.status(400).json({ message: "vehicle_id ไม่ถูกต้อง" });
 
         const vehicle = await ChkVehicle.findByPk(vehicleId);
-        if (!vehicle) return res.status(404).json({ message: "ไม่พบรถ" });
+        if (!vehicle) return res.status(404).json({ message: "ไม่พบยานพาหนะ" });
 
         // มีรอบตรวจ = ใช้เกณฑ์ที่ล็อกไว้ตอนเริ่มตรวจ พรีวิวจะได้ตรงกับคะแนนที่บันทึกจริง
         // ตรวจด้วยว่ารอบตรวจเป็นของรถคันนี้ ไม่งั้นยิง inspection_id ของคันอื่นมาปนได้
@@ -26,7 +26,7 @@ exports.preview = async (req, res) => {
             }
         }
         if (!template) template = await loadTemplate(vehicle.form_id);
-        if (!template) return res.status(404).json({ message: "ไม่พบแบบตรวจของรถคันนี้" });
+        if (!template) return res.status(404).json({ message: "ไม่พบแบบตรวจของยานพาหนะคันนี้" });
 
         const result = scoreInspection(template, {
             inspectionDate: body.inspection_date,

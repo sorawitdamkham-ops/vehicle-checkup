@@ -240,7 +240,7 @@ export default {
                 class="align-middle ml-1 text-xs font-medium px-2 py-0.5 rounded bg-mist text-navy border border-line">ระดับ ผช.</span>
             </h1>
             <p v-if="org && org.level === 'ผช.'" class="mt-1 text-xs lg:text-sm text-slate-600">
-              นับเฉพาะรถที่สังกัด {{ org.abbr || org.name }} โดยตรง และกอง/แผนกที่ขึ้นตรงกับ {{ org.abbr || org.name }}
+              นับเฉพาะยานพาหนะที่สังกัด {{ org.abbr || org.name }} โดยตรง และกอง/แผนกที่ขึ้นตรงกับ {{ org.abbr || org.name }}
               ไม่รวมฝ่ายในสังกัด
             </p>
             <p class="mt-1 text-xs lg:text-sm text-slate-500">การตรวจสภาพประจำปี {{ selectedYear }}</p>
@@ -284,7 +284,7 @@ export default {
             <StatusDoughnut :statuses="data.statuses" :counts="data.counts" :total="data.total" />
           </section>
           <section class="lg:col-span-3 bg-white border border-line rounded-xl p-4 min-w-0">
-            <h2 class="text-sm font-semibold text-navy mb-3">จำนวนรถตามสถานะ แยกตามกอง/แผนก</h2>
+            <h2 class="text-sm font-semibold text-navy mb-3">จำนวนยานพาหนะตามสถานะ แยกตามกอง/แผนก</h2>
             <StatusBars :statuses="data.statuses" :rows="barRows" />
           </section>
         </div>
@@ -300,7 +300,7 @@ export default {
         <section ref="listTop" class="scroll-mt-20 bg-white border border-line rounded-xl p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h2 class="text-sm lg:text-lg font-semibold text-navy text-left">
-              ข้อมูลรถ - <span class="text-gold-deep">{{ filterLabel }}</span>
+              ข้อมูลยานพาหนะ - <span class="text-gold-deep">{{ filterLabel }}</span>
               <span class="text-xs lg:text-sm font-normal text-slate-500"> ({{ filteredRows.length }} คัน)</span>
             </h2>
             <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -319,7 +319,7 @@ export default {
                ทะเบียน + ป้ายสถานะ / เลข กฟผ. ยี่ห้อ/รุ่น ผลการตรวจ / ปุ่มรายละเอียด
                อายุการใช้งานกับสถานะการใช้งานดูได้ในหน้าต่างรายละเอียด -->
           <div class="md:hidden">
-            <p v-if="!pagedRows.length" class="py-6 text-center text-slate-500">ไม่พบรถตามเงื่อนไขนี้</p>
+            <p v-if="!pagedRows.length" class="py-6 text-center text-slate-500">ไม่พบยานพาหนะตามเงื่อนไขนี้</p>
             <ul v-else class="space-y-3">
               <li v-for="v in pagedRows" :key="'card-' + v.vehicle_id"
                 class="border border-line rounded-xl bg-white text-left overflow-hidden">
@@ -360,7 +360,7 @@ export default {
               <thead class="bg-mist text-navy">
                 <tr>
                   <th class="py-2 px-2 text-center w-14">ลำดับ</th>
-                  <th class="py-2 px-2 text-center">ทะเบียนรถ</th>
+                  <th class="py-2 px-2 text-center">ทะเบียนยานพาหนะ</th>
                   <th class="py-2 px-2 text-center">เลข กฟผ.</th>
                   <th class="py-2 px-2 text-center">ยี่ห้อ</th>
                   <th class="py-2 px-2 text-center">อายุการใช้งาน</th>
@@ -372,7 +372,7 @@ export default {
               </thead>
               <tbody>
                 <tr v-if="!pagedRows.length">
-                  <td colspan="9" class="py-6 text-center text-slate-500">ไม่พบรถตามเงื่อนไขนี้</td>
+                  <td colspan="9" class="py-6 text-center text-slate-500">ไม่พบยานพาหนะตามเงื่อนไขนี้</td>
                 </tr>
                 <tr v-for="(v, i) in pagedRows" :key="v.vehicle_id"
                   class="border-t border-line hover:bg-mist/60 transition-colors">

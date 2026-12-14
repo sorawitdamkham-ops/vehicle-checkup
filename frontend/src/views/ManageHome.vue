@@ -21,7 +21,7 @@ export default {
                 {
                     key: "org",
                     title: "หน่วยงาน",
-                    description: "ฝ่าย กอง แผนก และตัวย่อที่ใช้จับคู่ตอนนำเข้าข้อมูล",
+                    description: "ฝ่าย กอง แผนก และตัวย่อ",
                     route: "OrgManage",
                     ready: true,
                 },
@@ -35,7 +35,7 @@ export default {
                 {
                     key: "user",
                     title: "ผู้ใช้งาน",
-                    description: "รหัสพนักงาน สิทธิ์การใช้งานรายปี และการรีเซ็ตรหัสผ่าน",
+                    description: "รหัสพนักงาน สิทธิ์การใช้งานรายปี",
                     route: "UserManage",
                     ready: true,
                 },

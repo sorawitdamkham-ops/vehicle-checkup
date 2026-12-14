@@ -502,7 +502,7 @@ exports.assignSigners = async (req, res) => {
     if (user.orgid !== vehicle.orgid) {
       const owner = await ChkOrganize.findByPk(vehicle.orgid);
       const ownerabbr = owner ? owner.abbr || owner.name : vehicle.orgid;
-      const message = `${label}ต้องอยู่ฝ่ายเดียวกับรถ คือ ${ownerabbr}`;
+      const message = `${label}ต้องอยู่ฝ่ายเดียวกับยานพาหนะ คือ ${ownerabbr}`;
       return res.status(400).json({ message, code: "INVALID_SIGNERS", errors: [message] });
     }
 

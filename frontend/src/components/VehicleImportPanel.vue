@@ -47,7 +47,7 @@ export default {
             if (!this.result) return [];
             const n = this.result.notes;
             return [
-                { label: "ยานพาหนะที่เปลี่ยนทะเบียนหรือเลข กฟผ. (อัปเดตบนรถคันเดิม)", rows: n.identity_changed },
+                { label: "ยานพาหนะที่เปลี่ยนทะเบียนหรือเลข กฟผ. (อัปเดตบนยานพาหนะคันเดิม)", rows: n.identity_changed },
                 {
                     label: "ยานพาหนะที่ระงับการใช้งานชั่วคราวแต่มีในไฟล์ (ไม่เปลี่ยนสถานะให้ ถ้าจะใช้งานให้เปลี่ยนที่หน้าจัดการยานพาหนะ)",
                     rows: n.paused_but_in_file,

@@ -135,7 +135,7 @@ export default {
     <div v-if="rows.length" :style="{ height: height + 'px' }" class="w-full">
       <Bar :data="chartData" :options="chartOptions" />
     </div>
-    <p v-else class="text-sm text-slate-500 text-center py-8">ไม่มีรถในปีนี้</p>
+    <p v-else class="text-sm text-slate-500 text-center py-8">ไม่มียานพาหนะในปีนี้</p>
 
     <ul v-if="usedStatuses.length" class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-slate-600">
       <li v-for="s in usedStatuses" :key="s.id" class="inline-flex items-center gap-1.5">

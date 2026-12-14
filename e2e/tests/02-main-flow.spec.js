@@ -71,7 +71,7 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     }
 
     await h.assignSigner(page, E.USERS.A3.usercode);
-    await expect(page.locator(".bg-red-100")).toContainText("ต้องอยู่ฝ่ายเดียวกับรถ คือ อสน.");
+    await expect(page.locator(".bg-red-100")).toContainText("ต้องอยู่ฝ่ายเดียวกับยานพาหนะ คือ อสน.");
     await expect(page.getByPlaceholder("รหัสพนักงาน")).toBeVisible(); // ยังระบุใหม่ได้
 
     await h.assignSigner(page, E.USERS.A2.usercode);
@@ -165,7 +165,7 @@ test.describe.serial("เส้นทางหลัก: ตรวจ ลงน�
     expect((await save.json()).message).toBe("ผลการตรวจนี้อนุมัติครบและปิดงานแล้ว แก้ไขไม่ได้ กรุณาติดต่อ กพน-ห. 60521");
     const removePhoto = await page.request.delete(`${E.API_URL}/vehicle-inspection/${inspectionId}/files/1?kind=condition`);
     expect(removePhoto.status()).toBe(403);
-    expect((await removePhoto.json()).message).toBe("ผลการตรวจนี้ปิดงานแล้ว แก้ไขรูปสภาพรถไม่ได้ กรุณาติดต่อ กพน-ห. 60521");
+    expect((await removePhoto.json()).message).toBe("ผลการตรวจนี้ปิดงานแล้ว แก้ไขรูปสภาพยานพาหนะไม่ได้ กรุณาติดต่อ กพน-ห. 60521");
     await context.close();
   });
 });

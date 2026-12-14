@@ -194,7 +194,7 @@ export default {
         async removeUnit(unit) {
             const confirm = await Swal.fire({
                 titleText: `ลบ${unit.unit_type} "${unit.name}"?`,
-                text: "ลบได้เฉพาะหน่วยงานที่ยังไม่มีรถหรือผู้ใช้สังกัดอยู่",
+                text: "ลบได้เฉพาะหน่วยงานที่ยังไม่มียานพาหนะหรือผู้ใช้สังกัดอยู่",
                 icon: "warning",
                 showCancelButton: true,
                 customClass: SWAL_DANGER,
@@ -301,7 +301,7 @@ export default {
 
                             <div v-if="!editingDivision" class="flex items-center gap-2">
                                 <span class="hidden md:inline text-xs text-slate-500">
-                                    มีรถ ผู้ใช้ และแผนตรวจอ้างอิงอยู่ {{ selectedDivision.in_use }} รายการ
+                                    มียานพาหนะ ผู้ใช้ และแผนตรวจอ้างอิงอยู่ {{ selectedDivision.in_use }} รายการ
                                 </span>
                                 <button type="button" @click="editingDivision = true"
                                     class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
@@ -319,7 +319,7 @@ export default {
                             </div>
                         </div>
                         <p v-if="!editingDivision" class="md:hidden mb-3 text-xs text-slate-500">
-                            มีรถ ผู้ใช้ และแผนตรวจอ้างอิงอยู่ {{ selectedDivision.in_use }} รายการ
+                            มียานพาหนะ ผู้ใช้ และแผนตรวจอ้างอิงอยู่ {{ selectedDivision.in_use }} รายการ
                         </p>
 
                         <div class="grid grid-cols-2 gap-2 md:gap-3">
@@ -328,7 +328,7 @@ export default {
                                 <input :value="divisionDraft.costctr" readonly
                                     class="mt-1 w-full bg-gray-100 border border-line text-slate-600 rounded-lg px-3 py-1.5 lg:py-2" />
                                 <span class="text-xs text-slate-500">
-                                    แก้ไม่ได้ เพราะมีรถ ผู้ใช้ และแผนตรวจอ้างอิงอยู่
+                                    แก้ไม่ได้ เพราะมียานพาหนะ ผู้ใช้ และแผนตรวจอ้างอิงอยู่
                                 </span>
                             </label>
 
@@ -345,7 +345,7 @@ export default {
                                     class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
                                     :class="{ '!bg-gray-100': !editingDivision }" placeholder="เช่น อปภ." />
                                 <span v-if="!divisionDraft.abbr" class="text-xs text-orange-600">
-                                    ยังไม่มีตัวย่อ ตอนนำเข้าข้อมูลรถจะจับคู่ฝ่ายนี้ไม่ได้
+                                    ยังไม่มีตัวย่อ ตอนนำเข้าข้อมูลยานพาหนะจะจับคู่ฝ่ายนี้ไม่ได้
                                 </span>
                             </label>
 

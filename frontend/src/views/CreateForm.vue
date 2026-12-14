@@ -182,7 +182,7 @@ export default {
 
         <!-- แสดงหัวข้อแบบมีเงื่อนไข แสดงรายการกับไม่แสดงรายการ(เพราะไม่มีรายการ) -->
         <h2 v-if="totalVehicleCount !== null && totalVehicleCount > 0" class="text-navy-soft text-sm lg:text-2xl mb-4">
-          {{ totalVehicleCount }} รายการ
+          ยานพาหนะทั้งหมด {{ totalVehicleCount }} คัน
         </h2>
 
         <h2 v-else-if="totalVehicleCount === 0" class="text-slate-500 text-sm lg:text-2xl mb-4">
@@ -222,7 +222,7 @@ export default {
             <!-- เลือกเป็นหน่วยงาน แต่ตารางแผนเป็นรายฝ่าย ถ้าไม่บอกจะนึกว่าแผนที่เพิ่งสร้างหาย -->
             <p class="mt-2 mb-4 text-left text-xs lg:text-sm text-slate-500">
               <span class="text-red-600">*</span>
-              เลือกหน่วยงานที่รถสังกัด (ฝ่าย กอง หรือแผนก) แผนที่สร้างจะแสดงรวมในแถวของฝ่ายต้นสังกัด
+              เลือกหน่วยงานที่ยานพาหนะสังกัด (ฝ่าย กอง หรือแผนก) แผนที่สร้างจะแสดงรวมในแถวของฝ่ายต้นสังกัด
             </p>
 
             <div class="flex justify-end gap-2">

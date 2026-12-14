@@ -89,7 +89,7 @@ export default {
             blinkSave: false,
             leavePrompt: false,
             sections: [
-                { type: "AGE", title: "ช่วงอายุรถ", unit: "ปี" },
+                { type: "AGE", title: "ช่วงอายุยานพาหนะ", unit: "ปี" },
                 { type: "MILEAGE", title: "ช่วงเลขไมล์", unit: "กม." },
             ],
         };
@@ -113,7 +113,7 @@ export default {
             const num = (v) => v !== "" && v !== null && Number.isFinite(Number(v));
 
             TYPES.forEach((type) => {
-                const name = type === "AGE" ? "ช่วงอายุรถ" : "ช่วงเลขไมล์";
+                const name = type === "AGE" ? "ช่วงอายุยานพาหนะ" : "ช่วงเลขไมล์";
                 const rows = this.draft[type];
                 rows.forEach((r, i) => {
                     const last = i === rows.length - 1;
@@ -461,7 +461,7 @@ export default {
                             <span class="mt-1 block text-xs text-slate-500">คะแนนเต็มรวม {{ form.limits.total_max }}</span>
                         </label>
                         <label class="block">
-                            <span class="text-slate-600">รถอายุเกินกี่ปีต้องตรวจ ตรอ. (ปีเต็ม)</span>
+                            <span class="text-slate-600">ยานพาหนะอายุเกินกี่ปีต้องตรวจ ตรอ. (ปีเต็ม)</span>
                             <input v-model.number="draft.tor_years" type="number" min="1" max="50" step="1"
                                 class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:bg-white focus:border-navy" />
                         </label>
@@ -564,7 +564,7 @@ export default {
                         </ul>
 
                         <p class="mt-3 text-xs text-slate-500">
-                            จำนวนช่องกำหนดตามประเภทรถ (รถยนต์ 8 ช่อง / รถจักรยานยนต์ 6 ช่อง) ใบรายงาน PDF วางรูปทั้งหมดในหน้าเดียว
+                            จำนวนช่องกำหนดตามประเภทยานพาหนะ (รถยนต์ 8 ช่อง / รถจักรยานยนต์ 6 ช่อง) ใบรายงาน PDF วางรูปทั้งหมดในหน้าเดียว
                             ชื่อภาพยาวได้ไม่เกิน {{ nameMax }} ตัวอักษร เพราะชื่อใต้รูปใน PDF มีบรรทัดเดียว
                         </p>
                     </div>

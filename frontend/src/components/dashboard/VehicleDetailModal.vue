@@ -158,7 +158,7 @@ export default {
 
         <!-- ข้อมูลรถ -->
         <section class="border border-line rounded-lg overflow-hidden text-left">
-          <h3 class="bg-mist border-b border-line px-3 py-1.5 lg:px-4 lg:py-2 text-[13px] lg:text-sm font-semibold text-navy">ข้อมูลรถ</h3>
+          <h3 class="bg-mist border-b border-line px-3 py-1.5 lg:px-4 lg:py-2 text-[13px] lg:text-sm font-semibold text-navy">ข้อมูลยานพาหนะ</h3>
           <!-- คอลัมน์เดียว ลาเบลกว้างเท่ากันทุกแถว ข้อมูลจึงเริ่มที่แนวเดียวกัน -->
           <div class="grid grid-cols-[6.5rem_1fr] lg:grid-cols-[8.5rem_1fr] gap-x-3 gap-y-1 lg:gap-y-2 px-3 py-2.5 lg:px-4 lg:py-3 lg:text-sm">
             <span class="dlabel text-slate-500">ยี่ห้อ / รุ่น</span>

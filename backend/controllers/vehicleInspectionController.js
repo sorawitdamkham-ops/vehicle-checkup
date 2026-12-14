@@ -409,7 +409,7 @@ exports.save = async (req, res) => {
 
       // ต้องแยก "ตอบว่าไม่มี" กับ "ลืมตอบ" ให้ได้ จึงบังคับให้ตอบก่อนส่ง
       if (isModified === null) {
-        extraIssues.push({ message: "กรุณาระบุว่ารถมีการดัดแปลงหรือไม่" });
+        extraIssues.push({ message: "กรุณาระบุว่ายานพาหนะมีการดัดแปลงหรือไม่" });
       }
 
       if (isModified === 1) {
@@ -651,7 +651,7 @@ exports.applyColor = async (req, res) => {
     const before = vehicle.color || null;
     await vehicle.update({ color: inspection.color_snapshot });
     return res.json({
-      message: `อัปเดตสีในข้อมูลรถเป็น "${inspection.color_snapshot}" เรียบร้อย`,
+      message: `อัปเดตสีในข้อมูลยานพาหนะเป็น "${inspection.color_snapshot}" เรียบร้อย`,
       before,
       color: inspection.color_snapshot,
     });

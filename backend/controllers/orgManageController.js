@@ -287,7 +287,7 @@ exports.deleteUnit = async (req, res) => {
     if (vehicles > 0 || users > 0) {
       return res.status(409).json({
         message:
-          `ลบไม่ได้ มีรถ ${vehicles} คัน และผู้ใช้ ${users} คน สังกัด${unit.unit_type}นี้อยู่ ` +
+          `ลบไม่ได้ มียานพาหนะ ${vehicles} คัน และผู้ใช้ ${users} คน สังกัด${unit.unit_type}นี้อยู่ ` +
           "ให้ปิดการใช้งานแทน",
         code: "IN_USE",
       });

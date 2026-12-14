@@ -88,7 +88,7 @@ export default {
             const nameOf = (o) => (o ? [o.abbr, o.name].filter(Boolean).join(" ") : "");
 
             return [
-                ["ทะเบียนรถ", [v.plate_no, v.plate_province].filter(Boolean).join(" ")],
+                ["ทะเบียนยานพาหนะ", [v.plate_no, v.plate_province].filter(Boolean).join(" ")],
                 ["เลข กฟผ.", v.asset_no],
                 ["ยี่ห้อ", v.brand],
                 ["ลักษณะ/ประเภท", v.vehicle_type],
@@ -613,7 +613,7 @@ export default {
                     </label>
 
                     <label class="block order-1 md:order-none">
-                        <span class="text-xs lg:text-sm text-slate-600">ทะเบียนรถ</span>
+                        <span class="text-xs lg:text-sm text-slate-600">ทะเบียนยานพาหนะ</span>
                         <input v-model="draft.plate_no" :readonly="readonly" maxlength="20"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
                     </label>
@@ -668,7 +668,7 @@ export default {
                         <span class="text-xs lg:text-sm text-slate-600">วันจดทะเบียน</span>
                         <input v-model="draft.first_use_date" :readonly="readonly" type="date"
                             class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-1.5 lg:py-2 focus:outline-none focus:border-navy focus:ring-2 focus:ring-navy/15" :class="{ '!bg-gray-100': readonly }" />
-                        <span v-if="!readonly" class="text-xs text-slate-500">ใช้คำนวณอายุรถตอนให้คะแนน</span>
+                        <span v-if="!readonly" class="text-xs text-slate-500">ใช้คำนวณอายุยานพาหนะตอนให้คะแนน</span>
                     </label>
 
                     <label class="block order-10 md:order-none col-span-2 md:col-span-1">
@@ -695,14 +695,14 @@ export default {
                             <option :value="2">จำหน่ายแล้ว</option>
                         </select>
                         <span v-if="!readonly" class="hidden md:inline text-xs text-slate-500">
-                            รถที่ระงับชั่วคราวหรือจำหน่ายแล้วจะไม่ถูกนำไปสร้างแผนตรวจ
-                            · รถที่ระงับชั่วคราวเปลี่ยนกลับเป็นใช้งานได้
+                            ยานพาหนะที่ระงับชั่วคราวหรือจำหน่ายแล้วจะไม่ถูกนำไปสร้างแผนตรวจ
+                            · ยานพาหนะที่ระงับชั่วคราวเปลี่ยนกลับเป็นใช้งานได้
                         </span>
                     </label>
                     <!-- มือถือ: คำอธิบายสถานะยาว แยกเป็นแถวเต็ม ไม่ให้ช่องครึ่งแถวสูงเกินไป -->
                     <p v-if="!readonly" class="md:hidden order-8 col-span-2 -mt-1 text-xs text-slate-500">
-                        รถที่ระงับชั่วคราวหรือจำหน่ายแล้วจะไม่ถูกนำไปสร้างแผนตรวจ
-                        · รถที่ระงับชั่วคราวเปลี่ยนกลับเป็นใช้งานได้
+                        ยานพาหนะที่ระงับชั่วคราวหรือจำหน่ายแล้วจะไม่ถูกนำไปสร้างแผนตรวจ
+                        · ยานพาหนะที่ระงับชั่วคราวเปลี่ยนกลับเป็นใช้งานได้
                     </p>
                 </div>
 

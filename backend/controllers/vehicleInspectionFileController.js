@@ -47,7 +47,7 @@ const UPLOAD_DIR = path.join(__dirname, "..", "uploads");
 const LIST_HARD_CAP = 30;
 
 const KINDS = {
-  condition: { mode: "slots", noun: "รูป", label: "รูปสภาพรถ" },
+  condition: { mode: "slots", noun: "รูป", label: "รูปสภาพยานพาหนะ" },
   modify_photo: { mode: "list", noun: "รูป", label: "รูปจุดที่ดัดแปลง" },
   modify_doc: { mode: "list", noun: "เอกสาร", label: "เอกสารแนบ" },
   defect_photo: { mode: "list", noun: "รูป", label: "รูปจุดชำรุด" },

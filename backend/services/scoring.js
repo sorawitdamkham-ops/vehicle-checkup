@@ -106,7 +106,7 @@ function scoreInspection(template, input) {
         const first = parseYmd(String(input.firstUseDate).slice(0, 10));
         if (first && date) {
             const m = monthsBetween(first, date);
-            if (m < 0) addIssue("DATE_BEFORE_FIRST_USE", "วันที่ตรวจอยู่ก่อนวันที่เริ่มใช้งานรถ");
+            if (m < 0) addIssue("DATE_BEFORE_FIRST_USE", "วันที่ตรวจอยู่ก่อนวันที่เริ่มใช้งานยานพาหนะ");
             else ageMonths = m;
         }
     } else if (input.ageManual) {
@@ -118,7 +118,7 @@ function scoreInspection(template, input) {
             const yy = y === null ? 0 : y;
             const mm = mo === null ? 0 : mo;
             if (Number.isNaN(yy) || Number.isNaN(mm) || yy < 0 || yy > 100 || mm < 0 || mm > 11) {
-                addIssue("AGE_INVALID", "อายุรถไม่ถูกต้อง (ปี 0-100, เดือน 0-11)");
+                addIssue("AGE_INVALID", "อายุยานพาหนะไม่ถูกต้อง (ปี 0-100, เดือน 0-11)");
             } else {
                 ageMonths = yy * 12 + mm;
             }
@@ -173,10 +173,10 @@ function scoreInspection(template, input) {
             // เลือกค่าที่น้อยกว่าระหว่างคะแนนอายุกับคะแนนระยะทาง
             const candidates = [ageScoreH, mileScoreH].filter((x) => x !== null);
             if (candidates.length) scoreH = Math.min(...candidates);
-            else pending("AGE_MILEAGE_MISSING", "กรอกเลขไมล์และอายุรถ");
+            else pending("AGE_MILEAGE_MISSING", "กรอกเลขไมล์และอายุยานพาหนะ");
         } else if (item.item_type === "TOR") {
             if (torRequired === null) {
-                pending("AGE_UNKNOWN", "ต้องทราบอายุรถก่อน จึงจะรู้ว่าต้องตรวจ ตรอ. หรือไม่");
+                pending("AGE_UNKNOWN", "ต้องทราบอายุยานพาหนะก่อน จึงจะรู้ว่าต้องตรวจ ตรอ. หรือไม่");
             } else if (torRequired) {
                 if (torResult === null) pending("TOR_RESULT_MISSING", "เลือกผลตรวจ ตรอ.: ผ่าน หรือ ไม่ผ่าน");
                 else scoreH = torResult === 1 ? item.total_score * 100 : 0;

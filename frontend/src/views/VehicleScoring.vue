@@ -507,7 +507,7 @@ export default {
                         <!-- สีที่ผู้ตรวจเห็นจริง เติมจากข้อมูลรถไว้ให้ ถ้ารถทำสีใหม่ให้แก้ตรงนี้
                              สีในข้อมูลรถไม่เปลี่ยน ผู้อนุมัติจะเห็นแถบเตือนและกดอัปเดตเอง -->
                         <label v-if="selectedVehicle" class="mt-3 block max-w-sm">
-                            <span class="text-xs lg:text-sm text-slate-600">สีรถ (ตามที่เห็นจริงตอนตรวจ)</span>
+                            <span class="text-xs lg:text-sm text-slate-600">สียานพาหนะ (ตามที่เห็นจริงตอนตรวจ)</span>
                             <input v-model.trim="vehicleColor" :disabled="!editable" list="scoringColorList" maxlength="50"
                                 class="mt-1 w-full bg-mist border border-line text-navy rounded-lg px-3 py-2 focus:outline-none focus:bg-white focus:border-navy disabled:bg-gray-100"
                                 placeholder="เช่น ขาว" />
@@ -515,8 +515,8 @@ export default {
                                 <option v-for="c in colorSuggestions" :key="c" :value="c" />
                             </datalist>
                             <span v-if="colorDiffers" class="mt-1 block text-xs text-orange-700">
-                                ต่างจากสีในข้อมูลรถ ({{ selectedVehicle.color || "ไม่ได้ระบุ" }})
-                                ผู้อนุมัติจะเห็นและอัปเดตข้อมูลรถให้
+                                ต่างจากสีในข้อมูลยานพาหนะ ({{ selectedVehicle.color || "ไม่ได้ระบุ" }})
+                                ผู้อนุมัติจะเห็นและอัปเดตข้อมูลยานพาหนะให้
                             </span>
                         </label>
                     </section>

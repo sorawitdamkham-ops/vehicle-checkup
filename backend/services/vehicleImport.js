@@ -308,7 +308,7 @@ function buildPlan(rows, orgIndex, existing, { retireMissing = false } = {}) {
         notes.assetTaken.push({
           excelRow: c.row.excelRow,
           asset_no: c.row.asset_no,
-          detail: `เลข กฟผ. นี้เป็นของรถทะเบียน ${plateText(assetHolder) || "-"}`,
+          detail: `เลข กฟผ. นี้เป็นของยานพาหนะทะเบียน ${plateText(assetHolder) || "-"}`,
         });
         return;
       }
