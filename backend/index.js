@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const fs = require("fs");
 const path = require("path");
 const bodyParser = require("body-parser");
 const session = require("express-session");
@@ -80,14 +81,37 @@ app.use(BASE, planRoutes);
 // Uploads
 app.use(`${BASE}/uploads`, express.static(path.join(__dirname, "uploads")));
 
-// Frontend
-const frontendPath = path.join(__dirname, "..", "frontend");
+// ── หน้าเว็บที่ build แล้ว (2026-12-14) ─────────────────
+// npm run build (ในโฟลเดอร์ frontend) วางไฟล์ไว้ที่ frontend/dist
+// หลังบ้านส่งไฟล์ชุดนั้นที่ /checkupapp/ ให้ตรงกับ publicPath ใน frontend/vue.config.js
+// เปิดเว็บกับเรียก API จึงอยู่ที่เดียวกัน http://<IP>:<PORT>/checkupapp/
+//
+// ตอนพัฒนา (npm run serve พอร์ต 8080) และเทสต์ e2e หน้าเว็บมาจาก dev server ของตัวเอง
+// คำขอที่มาถึงหลังบ้านมีแต่ BASE (/api/v1/checkup/...) ซึ่งถูกตอบไปก่อนถึงส่วนนี้ จึงไม่กระทบ
+//
+// build ใหม่ได้โดยไม่ต้องรีสตาร์ทหลังบ้าน เพราะอ่านไฟล์จากโฟลเดอร์ทุกครั้งที่มีคำขอ
+// แต่ค่า VUE_APP_API_BASE_URL ใน frontend/.env ถูกฝังลงไฟล์ตอน build ต้องเป็น IP ของเครื่อง ไม่ใช่ localhost
+const APP_PATH = "/checkupapp";
+const distPath = path.join(__dirname, "..", "frontend", "dist");
+const distIndex = path.join(distPath, "index.html");
 
-app.use(express.static(frontendPath));
+// ไฟล์ js/css/รูป ของหน้าเว็บ (ชื่อไฟล์เปลี่ยนทุกครั้งที่ build จึงแคชได้ตามปกติ)
+app.use(APP_PATH, express.static(distPath, { index: false }));
 
-app.get("*", (req, res) => {
-  res.sendFile(path.resolve(frontendPath, "index.html"));
-});
+// index.html ห้ามแคช build ใหม่แล้วกดรีเฟรชครั้งเดียวต้องได้หน้าล่าสุด
+// ใช้กับทุกเส้นทางของหน้าเว็บ เช่น /checkupapp/save-data ที่เปิดลิงก์ตรงหรือกดรีเฟรชกลางหน้า
+// path ที่มีนามสกุลไฟล์ (เช่น js ที่ไม่มีอยู่จริง) ไม่ส่ง index.html แทน ให้เป็น 404 ตรง ๆ จะได้รู้ว่าไฟล์หาย
+function sendAppIndex(req, res, next) {
+  if (path.extname(req.path)) return next();
+  if (!fs.existsSync(distIndex)) {
+    return res.status(503).type("text").send("ยังไม่มีหน้าเว็บที่ build ไว้ ให้รัน npm run build ในโฟลเดอร์ frontend ก่อน");
+  }
+  res.set("Cache-Control", "no-store");
+  return res.sendFile(distIndex);
+}
+app.get(`${APP_PATH}/*`, sendAppIndex);
+app.get(APP_PATH, (_req, res) => res.redirect(`${APP_PATH}/`));
+app.get("/", (_req, res) => res.redirect(`${APP_PATH}/`));
 
 // DB
 sequelize
@@ -100,6 +124,11 @@ sequelize
 
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
+      console.log(
+        fs.existsSync(distIndex)
+          ? `หน้าเว็บที่ build แล้ว: http://<IP เครื่องนี้>:${PORT}${APP_PATH}/`
+          : "ยังไม่มีหน้าเว็บที่ build ไว้ (frontend/dist) ถ้าจะเปิดเว็บผ่านหลังบ้าน ให้รัน npm run build ในโฟลเดอร์ frontend",
+      );
     });
   })
   .catch((err) => {
