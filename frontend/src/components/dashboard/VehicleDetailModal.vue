@@ -3,9 +3,11 @@
           (รวมผู้ลงนาม/ผู้อนุมัติเป็นขั้นตอน ✔ ทำแล้ว / ○ ยังรอ) -> ปุ่ม PDF กึ่งกลาง
      ข้อมูลรถมาจากแถวในตาราง (โหลดมากับแดชบอร์ดแล้ว)
      ผู้ลงนาม/ผู้อนุมัติโหลดเพิ่มเฉพาะเมื่อมีผลตรวจ
-     ปุ่ม PDF ใช้ตัวสร้างรายงานเดิม แสดงเมื่อมีผลตรวจแล้วเท่านั้น -->
+     ปุ่ม PDF ใช้ตัวสร้างรายงานเดิม แสดงเมื่อมีผลตรวจแล้วเท่านั้น
+     ปุ่ม "ประวัติการตรวจทุกปี" เปิด VehicleHistoryModal ซ้อนบนหน้าต่างนี้ (ทุกคนเห็น รวมคนที่ไม่ได้เข้าสู่ระบบ) -->
 <script>
 import api from "@/services/api";
+import VehicleHistoryModal from "@/components/VehicleHistoryModal.vue";
 import { generatePdf } from "@/utils/pdfGenerator";
 import { statusColor, RESULT_COLORS } from "@/utils/statusPalette";
 import { roleLabel, rowStatus, displayRows } from "@/utils/signerRoles";
@@ -16,6 +18,7 @@ const HAS_RESULT = new Set([3, 4, 5, 6, 7]);
 
 export default {
   name: "VehicleDetailModal",
+  components: { VehicleHistoryModal },
   props: {
     vehicle: { type: Object, required: true }, // แถวจาก /dashboard/org
     org: { type: Object, required: true },
@@ -29,6 +32,7 @@ export default {
       signError: "",
       pdfBusy: false,
       pdfError: "",
+      showHistory: false,
       resultColors: RESULT_COLORS,
     };
   },
@@ -91,7 +95,8 @@ export default {
     roleLabel,
     rowStatus,
     onKey(e) {
-      if (e.key === "Escape") this.$emit("close");
+      // หน้าต่างประวัติซ้อนอยู่ Esc ปิดแค่หน้าต่างประวัติ (หน้าต่างนั้นปิดตัวเอง)
+      if (e.key === "Escape" && !this.showHistory) this.$emit("close");
     },
     async loadSigners() {
       try {
@@ -233,18 +238,27 @@ export default {
         </section>
       </div>
 
-      <!-- ปุ่มเดียวของหน้าต่าง วางกึ่งกลาง (มือถือเต็มแถว อยู่ล่างหน้าต่างตลอด) -->
+      <!-- ปุ่มของหน้าต่าง วางกึ่งกลาง (มือถือเต็มแถวซ้อนกัน อยู่ล่างหน้าต่างตลอด / PC วางคู่กัน)
+           PDF ของปีที่เลือก = ปุ่มหลักสีกรมท่า / ประวัติทุกปี = ปุ่มรองขาวขอบกรมท่า -->
       <div class="shrink-0 border-t lg:border-0 border-line px-4 py-3 lg:px-6 lg:pt-1 lg:pb-6">
         <div class="flex flex-col items-center gap-2">
-          <button v-if="canPdf" type="button" :disabled="pdfBusy" @click="openPdf"
-            class="w-full lg:w-auto min-h-[36px] bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-6 py-2 text-[13px] lg:text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
-            {{ pdfBusy ? "กำลังสร้าง PDF..." : "ดูรายงาน PDF" }}
-          </button>
-          <span v-else class="text-xs lg:text-sm text-slate-500">ยังไม่มีผลตรวจในปีนี้ จึงยังไม่มีรายงาน PDF</span>
+          <span v-if="!canPdf" class="text-xs lg:text-sm text-slate-500">ยังไม่มีผลตรวจในปีนี้ จึงยังไม่มีรายงาน PDF</span>
+          <div class="w-full flex flex-col lg:flex-row lg:justify-center gap-2">
+            <button v-if="canPdf" type="button" :disabled="pdfBusy" @click="openPdf"
+              class="w-full lg:w-auto min-h-[36px] bg-navy hover:bg-navy-deep disabled:opacity-50 text-white rounded-lg px-6 py-2 text-[13px] lg:text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+              {{ pdfBusy ? "กำลังสร้าง PDF..." : "ดูรายงาน PDF" }}
+            </button>
+            <button type="button" @click="showHistory = true"
+              class="w-full lg:w-auto min-h-[36px] bg-white border border-navy text-navy hover:bg-mist rounded-lg px-6 py-2 text-[13px] lg:text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+              ประวัติการตรวจทุกปี
+            </button>
+          </div>
           <p v-if="pdfError" class="text-xs lg:text-sm text-orange-700 text-center">{{ pdfError }}</p>
         </div>
       </div>
     </div>
+
+    <VehicleHistoryModal v-if="showHistory" :vehicle-id="v.vehicle_id" @close="showHistory = false" />
   </div>
 </template>
 

@@ -2,6 +2,7 @@
 // superadmin และ admin เห็นได้ทุกหน่วยงานเหมือนกัน (ตกลงกับผู้ใช้แล้ว)
 // กติกาการนับทั้งหมดอยู่ที่ services/dashboardStats.js
 const { overview, orgOptions, orgDashboard } = require("../services/dashboardStats");
+const { vehicleHistory } = require("../services/vehicleHistory");
 
 // ปี พ.ศ. 4 หลัก
 function readYear(req, res) {
@@ -34,6 +35,22 @@ exports.orgs = async (req, res) => {
   } catch (error) {
     console.error("dashboard orgs error:", error);
     return res.status(500).json({ message: "โหลดรายชื่อฝ่ายไม่สำเร็จ" });
+  }
+};
+
+// GET /dashboard/vehicle/:vehicle_id/history  (ประวัติการตรวจทุกปีของยานพาหนะ 1 คัน)
+exports.vehicleHistory = async (req, res) => {
+  const vehicleId = Number(req.params.vehicle_id);
+  if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+    return res.status(400).json({ message: "ระบุยานพาหนะไม่ถูกต้อง" });
+  }
+  try {
+    const data = await vehicleHistory(vehicleId);
+    if (!data) return res.status(404).json({ message: "ไม่พบยานพาหนะ" });
+    return res.json(data);
+  } catch (error) {
+    console.error("vehicle history error:", error);
+    return res.status(500).json({ message: "โหลดประวัติการตรวจไม่สำเร็จ" });
   }
 };
 

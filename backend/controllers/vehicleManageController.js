@@ -8,7 +8,6 @@ const {
   ChkOrganize,
   ChkOrgUnit,
   ChkForm,
-  ChkCheckupplan,
 } = require("../models");
 const {
   guessFormId,
@@ -17,6 +16,7 @@ const {
   VEHICLE_TYPE_SUGGESTIONS,
   VEHICLE_COLOR_SUGGESTIONS,
 } = require("../services/vehicleRules");
+const { historyCount } = require("../services/vehicleHistory");
 
 const includeRefs = [
   { model: ChkOrganize, as: "organization", attributes: ["costctr", "name", "abbr"] },
@@ -112,9 +112,8 @@ exports.getOne = async (req, res) => {
     const vehicle = await ChkVehicle.findByPk(req.params.vehicle_id, { include: includeRefs });
     if (!vehicle) return res.status(404).json({ message: "ไม่พบยานพาหนะนี้" });
 
-    const planCount = await ChkCheckupplan.count({ where: { vehicle_id: vehicle.vehicle_id } });
-
-    return res.json({ vehicle, plan_count: planCount });
+    // จำนวนปีที่ปิดงานแล้ว (ปุ่ม "ประวัติการตรวจ (N ปี)") นับแบบเดียวกับหน้าต่างประวัติ
+    return res.json({ vehicle, history_count: await historyCount(vehicle.vehicle_id) });
   } catch (error) {
     console.error("vehicle getOne error:", error);
     return res.status(500).json({ message: "โหลดข้อมูลยานพาหนะไม่สำเร็จ" });

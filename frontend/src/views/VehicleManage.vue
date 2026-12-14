@@ -6,6 +6,7 @@ import Swal from "@/utils/swal";
 import api from "@/services/api";
 import OrgSelect from "@/components/OrgSelect.vue";
 import TablePager from "@/components/TablePager.vue";
+import VehicleHistoryModal from "@/components/VehicleHistoryModal.vue";
 import { tablePaging } from "@/utils/tablePaging";
 
 const emptyVehicle = () => ({
@@ -38,7 +39,7 @@ const STATUS_CLASS = {
 
 export default {
     name: "VehicleManage",
-    components: { OrgSelect, TablePager },
+    components: { OrgSelect, TablePager, VehicleHistoryModal },
     mixins: [tablePaging({ rows: "vehicles" })], // กลับไปหน้า 1 ตอนค้นหา/กรอง ทำใน applyFilter
     data() {
         return {
@@ -62,7 +63,8 @@ export default {
             departments: [], // แผนก ในกองที่เลือก
             selectedSectionId: null,
 
-            planCount: 0,
+            historyCount: 0, // จำนวนปีที่ปิดงานแล้ว (ปุ่มประวัติการตรวจ)
+            showHistory: false, // หน้าต่างประวัติการตรวจของคันที่เลือก
             loading: true,
             saving: false,
             error: "",
@@ -75,6 +77,11 @@ export default {
         },
         readonly() {
             return this.mode === "view";
+        },
+
+        // ปุ่มประวัติการตรวจ: นับเฉพาะปีที่ปิดงานแล้ว ยังไม่มีก็ไม่ใส่ตัวเลข
+        historyLabel() {
+            return this.historyCount ? `ประวัติการตรวจ (${this.historyCount} ปี)` : "ประวัติการตรวจ";
         },
 
         // โหมดดูบนมือถือ: "ป้าย : ค่า" บรรทัดละข้อมูล แทนช่องกรอกสีเทา
@@ -103,7 +110,6 @@ export default {
                 ["กอง", nameOf(section)],
                 ["แผนก", nameOf(department)],
                 ["หมายเหตุ", v.note],
-                ["อยู่ในแผนตรวจ", `${this.planCount} แผน`],
             ].map(([label, value]) => ({ label, value: value || "-" }));
         },
     },
@@ -159,7 +165,7 @@ export default {
 
             try {
                 const res = await api.get(`/vehicles/manage/${vehicle.vehicle_id}`);
-                this.planCount = res.data.plan_count;
+                this.historyCount = res.data.history_count;
                 this.detail = res.data.vehicle;
                 this.fillDraft(res.data.vehicle);
                 this.error = "";
@@ -237,7 +243,7 @@ export default {
 
         startCreate() {
             this.selectedId = null;
-            this.planCount = 0;
+            this.historyCount = 0;
             this.draft = emptyVehicle();
             this.sections = [];
             this.departments = [];
@@ -574,7 +580,11 @@ export default {
                     </button>
 
                     <div v-if="mode === 'view'" class="hidden md:flex items-center gap-2">
-                        <span class="text-xs text-slate-500">อยู่ในแผนตรวจ {{ planCount }} แผน</span>
+                        <!-- ปุ่มรอง (ขาวขอบกรมท่า) คู่กับปุ่มแก้ไข มีทุกคัน ยังไม่มีผลที่ปิดงานก็กดได้ หน้าต่างจะบอกเอง -->
+                        <button type="button" @click="showHistory = true"
+                            class="bg-white border border-navy text-navy hover:bg-mist font-medium rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
+                            {{ historyLabel }}
+                        </button>
                         <button type="button" @click="mode = 'edit'"
                             class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
                             แก้ไข
@@ -757,10 +767,17 @@ export default {
 
                 <!-- มือถือ: ปุ่มอยู่ล่างหน้าต่างตลอด -->
                 <div class="md:hidden shrink-0 border-t border-line px-4 py-3">
-                    <button v-if="readonly" type="button" @click="mode = 'edit'"
-                        class="w-full bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
-                        แก้ไข
-                    </button>
+                    <!-- มือถือ โหมดดู: ประวัติการตรวจคู่กับแก้ไข แบ่งครึ่งแถว -->
+                    <div v-if="readonly" class="grid grid-cols-2 gap-2">
+                        <button type="button" @click="showHistory = true"
+                            class="bg-white border border-navy text-navy hover:bg-mist font-medium rounded-lg min-h-[36px] px-3 py-1.5 text-[13px] transition-colors">
+                            {{ historyLabel }}
+                        </button>
+                        <button type="button" @click="mode = 'edit'"
+                            class="bg-gold hover:bg-gold-deep text-navy font-semibold rounded-lg min-h-[36px] px-3 py-1.5 text-[13px] transition-colors">
+                            แก้ไข
+                        </button>
+                    </div>
                     <div v-else class="grid grid-cols-2 gap-2">
                         <button type="button" :disabled="saving" @click="save"
                             class="bg-navy hover:bg-navy-deep disabled:opacity-50 text-white font-medium rounded-lg min-h-[36px] lg:min-h-0 px-3 lg:px-4 py-1.5 lg:py-2 text-[13px] lg:text-sm transition-colors">
@@ -773,6 +790,8 @@ export default {
                 </div>
             </div>
         </div>
+
+        <VehicleHistoryModal v-if="showHistory && detail" :vehicle-id="detail.vehicle_id" @close="showHistory = false" />
     </div>
 </template>
 

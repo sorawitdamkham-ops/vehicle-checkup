@@ -36,6 +36,7 @@ const requireAuth = (req, res, next) => {
 const PUBLIC_READ_PATHS = [
   /^\/dashboard\/(overview|orgs)$/, // แดชบอร์ดรวม / รายชื่อหน่วยงานในช่องค้นหา
   /^\/dashboard\/org\/[^/]+$/, // แดชบอร์ดรายหน่วยงาน
+  /^\/dashboard\/vehicle\/\d+\/history$/, // ประวัติการตรวจทุกปีของยานพาหนะ 1 คัน
   /^\/plan\/year$/, // รายการปีในช่องเลือกปี
   /^\/vehicle-inspection\/\d+$/, // ผลตรวจ (รายงาน PDF)
   /^\/vehicle-inspection\/\d+\/signers$/, // ผู้ลงนาม/ผู้อนุมัติ (หน้าต่างรายละเอียดรถ + PDF)

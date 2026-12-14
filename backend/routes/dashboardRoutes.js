@@ -8,5 +8,6 @@ const dashboardController = require("../controllers/dashboardController");
 router.get("/dashboard/overview", dashboardController.overview);
 router.get("/dashboard/orgs", dashboardController.orgs);
 router.get("/dashboard/org/:orgid", dashboardController.org);
+router.get("/dashboard/vehicle/:vehicle_id/history", dashboardController.vehicleHistory);
 
 module.exports = router;
