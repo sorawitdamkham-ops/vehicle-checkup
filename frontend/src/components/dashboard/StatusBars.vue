@@ -25,6 +25,19 @@ const AXIS_SPACE = 40;
 // ช่วงที่แคบกว่านี้ (สัดส่วนของแท่งยาวสุด) ไม่ใส่ตัวเลข
 const MIN_LABEL_SHARE = 0.06;
 
+// ตัวเลขรวมท้ายแท่ง ("145 คัน") วาดนอกแท่ง จึงต้องเว้นที่ทางขวาให้พอ ไม่งั้นโดนตัด (เดิมเว้นตายตัว 36px ไม่พอ)
+// วัดความกว้างจริงด้วยฟอนต์ชุดเดียวกับที่วาด / ถ้าฟอนต์ไทยยังโหลดไม่เสร็จจะวัดได้แคบไปนิด จึงเผื่อไว้
+const TOTAL_FONT = { weight: "600", size: 12 };
+const TOTAL_OFFSET = 4; // ระยะจากปลายแท่งถึงตัวเลข (ค่า offset ของ datalabels ด้านล่าง)
+const TOTAL_SPARE = 10;
+let measureCtx = null;
+function textWidth(text) {
+  if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
+  measureCtx.font = `${TOTAL_FONT.weight} ${TOTAL_FONT.size}px ${THAI_FONT}`;
+  return measureCtx.measureText(text).width;
+}
+const totalLabel = (n) => `${n} คัน`;
+
 export default {
   name: "StatusBars",
   components: { Bar },
@@ -34,6 +47,10 @@ export default {
     rows: { type: Array, required: true },
   },
   computed: {
+    totalLabelSpace() {
+      const widest = Math.max(0, ...this.rows.map((r) => textWidth(totalLabel(r.total))));
+      return Math.ceil(widest) + TOTAL_OFFSET + TOTAL_SPARE;
+    },
     maxTotal() {
       return Math.max(1, ...this.rows.map((r) => r.total));
     },
@@ -68,8 +85,8 @@ export default {
         responsive: true,
         maintainAspectRatio: false,
         animation: { duration: 300 },
-        // เว้นขวาไว้ให้ตัวเลขรวมท้ายแท่ง
-        layout: { padding: { right: 36 } },
+        // เว้นขวาไว้ให้ตัวเลขรวมท้ายแท่ง กว้างเท่าข้อความที่ยาวที่สุดในกราฟนี้
+        layout: { padding: { right: this.totalLabelSpace } },
         font: { family: THAI_FONT },
         scales: {
           x: {
@@ -113,10 +130,10 @@ export default {
                 display: (ctx) => ctx.datasetIndex === lastIndex,
                 anchor: "end",
                 align: "end",
-                offset: 4,
+                offset: TOTAL_OFFSET,
                 color: "#0b2a5b",
-                font: { weight: "600", size: 12, family: THAI_FONT },
-                formatter: (v, ctx) => `${rows[ctx.dataIndex].total} คัน`,
+                font: { ...TOTAL_FONT, family: THAI_FONT },
+                formatter: (v, ctx) => totalLabel(rows[ctx.dataIndex].total),
               },
             },
           },

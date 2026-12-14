@@ -378,8 +378,8 @@ export default {
                   class="border-t border-line hover:bg-mist/60 transition-colors">
                   <td class="py-2 px-2 text-center tabular-nums text-slate-500">{{ seq(i) }}</td>
                   <td class="py-2 px-2 whitespace-nowrap">
-                    <span class="text-navy font-medium">{{ v.plate_no || "-" }}</span>
-                    <span class="text-slate-500">{{ v.plate_province }}</span>
+                    <!-- วางสองก้อนบรรทัดเดียวกัน ถ้าขึ้นบรรทัดใหม่ Vue จะตัดช่องว่างระหว่างก้อนทิ้ง ทะเบียนกับจังหวัดจะติดกัน -->
+                    <span class="text-navy font-medium">{{ v.plate_no || "-" }}</span> <span class="text-slate-500">{{ v.plate_province }}</span>
                   </td>
                   <td class="py-2 px-2 whitespace-nowrap">{{ v.asset_no || "-" }}</td>
                   <td class="py-2 px-2">{{ [v.brand, v.model].filter(Boolean).join(" ") || "-" }}</td>

@@ -7,6 +7,7 @@
     "start": "nodemon index.js",
     "migrate": "node database/migrate.js",
     "seed": "node database/seed/seed.js",
+    "seed:forms": "node database/seed/seed.js --ref-only",
     "check:models": "node scripts/check-models.js",
     "test:scoring": "node --test scripts/scoring.test.js",
     "import:orgs": "node scripts/importOrgs.js",
@@ -18,6 +19,7 @@
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "body-parser": "^1.20.2",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "exceljs": "^4.4.0",

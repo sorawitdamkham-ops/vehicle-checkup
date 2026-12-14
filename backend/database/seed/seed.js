@@ -1,5 +1,6 @@
-// รัน:  npm run seed               (ข้อมูลอ้างอิง + ข้อมูลตัวอย่าง ใช้ตอนพัฒนา)
-//       npm run seed -- --ref-only (เฉพาะข้อมูลอ้างอิง ใช้บนเครื่องจริง)
+// รัน:  npm run seed         (แบบตรวจ + ข้อมูลตัวอย่าง ใช้ตอนพัฒนา)
+//       npm run seed:forms   (เฉพาะแบบตรวจ: แบบ 01-04 ช่วงคะแนน หมวด ข้อย่อย ใช้กับฐานใหม่และเครื่องจริง)
+//       seed:forms คือคำสั่งเดียวกับ npm run seed -- --ref-only (ตั้งชื่อใหม่ 2026-12-14 ให้สื่อว่าสร้างแบบตรวจ)
 require("dotenv").config();
 const mysql = require("mysql2/promise");
 const bcrypt = require("bcryptjs"); // เวอร์ชัน JS ล้วน ไม่ต้อง build บน Windows
@@ -112,7 +113,7 @@ async function seedDemo(conn) {
 async function main() {
     // กันพลาด: เครื่องจริงห้ามใส่ข้อมูลตัวอย่าง (รหัสผ่านตัวอย่างใครๆ ก็รู้)
     if (isProduction && !refOnly) {
-        console.error("NODE_ENV=production: ห้าม seed ข้อมูลตัวอย่าง ให้ใช้  npm run seed -- --ref-only");
+        console.error("NODE_ENV=production: ห้าม seed ข้อมูลตัวอย่าง ให้ใช้  npm run seed:forms");
         process.exit(1);
     }
 

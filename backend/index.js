@@ -6,6 +6,7 @@ const path = require("path");
 const bodyParser = require("body-parser");
 const session = require("express-session");
 const cors = require("cors");
+const compression = require("compression");
 
 const sequelize = require("./config/database");
 
@@ -27,6 +28,11 @@ const criteriaRoutes = require("./routes/criteriaRoutes");
 const { requireAuthExceptPublicRead } = require("./middlewares/authMiddleware");
 
 const app = express();
+
+// บีบอัด (gzip) ทุกคำตอบที่เป็นข้อความ: หน้าเว็บที่ build แล้ว js/css และ JSON ของ API (2026-12-14)
+// หน้าเว็บ 2.1 MB เหลือราว 0.8 MB มือถือที่ใช้ wifi ร่วมกันเปิดครั้งแรกเร็วขึ้น
+// รูปและ PDF บีบอัดมาแล้วในตัว compression ข้ามให้เอง (ดูจากชนิดไฟล์) จึงไม่เปลือง CPU
+app.use(compression());
 
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
