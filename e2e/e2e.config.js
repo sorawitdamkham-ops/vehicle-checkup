@@ -53,6 +53,9 @@ const UNKNOWN_USERCODE = "999999";
 
 const OWNER_ORG = "O0002";
 
+// ลิงก์ฟอร์มแจ้งปัญหาที่เทสต์ส่งให้หน้าเว็บ (ไม่ใช่ลิงก์จริง เทสต์ไม่ได้เปิดไปที่นั่น)
+const FEEDBACK_URL = "https://forms.example.com/e2e-feedback";
+
 // รถทดสอบที่สคริปต์ล้างฐานเพิ่มให้ (ทะเบียนขึ้นต้น "ทดสอบ" ไม่ซ้ำกับรถจาก seed)
 const VEHICLES = {
   MAIN: { plate_no: "ทดสอบ 1001", form_id: 1, ageYears: 3 }, // ยังไม่ถึงเกณฑ์ ตรอ. (7 ปี) → ผู้อนุมัติคนสุดท้ายกรอกคะแนน
@@ -81,6 +84,7 @@ module.exports = {
   USERS,
   UNKNOWN_USERCODE,
   OWNER_ORG,
+  FEEDBACK_URL,
   VEHICLES,
   authFile,
 };

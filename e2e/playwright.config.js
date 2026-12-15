@@ -72,6 +72,8 @@ module.exports = defineConfig({
       stderr: "pipe",
       env: {
         VUE_APP_API_BASE_URL: E.API_URL,
+        // ลิงก์ฟอร์มแจ้งปัญหาตายตัวสำหรับเทสต์ (ค่าใน frontend/.env ถูกค่านี้ทับ)
+        VUE_APP_FEEDBACK_URL: E.FEEDBACK_URL,
       },
     },
   ],

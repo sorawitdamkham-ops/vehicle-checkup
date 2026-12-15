@@ -46,6 +46,14 @@ export default {
     roleText() {
       return this.userRole === "superadmin" ? "ผู้ดูแลระบบ" : "ผู้ใช้งาน";
     },
+
+    // ลิงก์ฟอร์มแจ้งปัญหา (Microsoft Forms) จาก VUE_APP_FEEDBACK_URL ใน frontend/.env (2026-12-15)
+    // ใส่ลิงก์ = ปุ่ม "แจ้งปัญหา" ขึ้น / ลบออก = ปุ่มหาย (แก้แล้วต้อง build ใหม่ หรือรีสตาร์ท npm run serve)
+    // รับเฉพาะ http(s) กันค่าที่พิมพ์ผิดไปเป็นลิงก์แปลก ๆ
+    feedbackUrl() {
+      const url = String(process.env.VUE_APP_FEEDBACK_URL || "").trim();
+      return /^https?:\/\//i.test(url) ? url : "";
+    },
   },
 
   watch: {
@@ -165,12 +173,26 @@ export default {
             :key="userRole"
             class="hidden lg:flex items-center space-x-4"
           >
-          <!--สร้างตัวแปร menu เพื่อวนลูปสร้างปุ่มใน allowedMenus-->
+          <!-- ปุ่มแจ้งปัญหา: พาออกไปฟอร์มของ Microsoft จึงเป็นปุ่มเปิดแท็บใหม่ ไม่ใช่เมนูแบบอื่น
+               (เปิดแท็บเดิมแล้วงานที่กรอกค้างจะหาย) มีไอคอน ↗ บอกว่าออกนอกระบบ
+               พื้นขาว ตัวกรมท่า ให้เด่นบนแถบกรมท่า และไม่ซ้ำกับสีทองที่ใช้บอกหน้าที่อยู่ / ปุ่มเข้าสู่ระบบ
+               เห็นเฉพาะคนที่เข้าสู่ระบบ (อยู่ในกล่องเมนูที่มี v-if เดียวกัน) -->
+            <a v-if="feedbackUrl" :href="feedbackUrl" target="_blank" rel="noopener noreferrer"
+              aria-label="แจ้งปัญหาการใช้งาน (เปิดแท็บใหม่)"
+              class="inline-flex items-center gap-1 rounded-full bg-white text-navy font-semibold px-3 py-1 hover:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-gold transition-colors whitespace-nowrap">
+              แจ้งปัญหา
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+              </svg>
+            </a>
+          <!--สร้างตัวแปร menu เพื่อวนลูปสร้างปุ่มใน allowedMenus
+              ชื่อเมนูห้ามตัดคำ (whitespace-nowrap) จอ 1024px ที่เมนูของ superadmin เบียดสุด ให้ชื่อระบบด้านซ้ายขึ้น 2 บรรทัดแทน-->
             <router-link
               v-for="menu in allowedMenus"
               :key="menu.path"
               :to="menu.path"
-              class="transition-colors"
+              class="transition-colors whitespace-nowrap"
               :class="menuClass(menu.path)"
             >
               {{ menu.label }}
@@ -283,6 +305,19 @@ export default {
       :key="'mobile-' + userRole"
       class="lg:hidden absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain bg-navy border-b-4 border-gold text-white text-left text-sm shadow-lg divide-y divide-white/15"
     >
+      <!-- ปุ่มแจ้งปัญหา (มือถือ): แถวแรกของเมนู เป็นปุ่มพื้นขาวเต็มความกว้าง เด่นกว่าแถวเมนูปกติ เปิดแท็บใหม่ -->
+      <div v-if="feedbackUrl" class="px-4 py-3">
+        <a :href="feedbackUrl" target="_blank" rel="noopener noreferrer" @click="closeMenus"
+          aria-label="แจ้งปัญหาการใช้งาน (เปิดแท็บใหม่)"
+          class="flex items-center justify-center gap-1.5 w-full min-h-[44px] rounded-lg bg-white text-navy font-semibold active:bg-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+          แจ้งปัญหาการใช้งาน
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+          </svg>
+        </a>
+      </div>
+
       <!--วนลูปเพื่อสร้างปุ่มเมนูเหมือนเดิม-->
       <router-link
         v-for="menu in allowedMenus"
