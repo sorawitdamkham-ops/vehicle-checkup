@@ -14,6 +14,7 @@
 const { sequelize } = require("../models");
 const { frontendBaseUrl } = require("../config/env");
 const { sendMany } = require("./mailer");
+const { ownerOf } = require("./unitLabel");
 const {
   signerTurn,
   approvalRequest,
@@ -48,18 +49,36 @@ async function loadContext(inspectionId) {
   const [head] = await sequelize.query(
     `SELECT i.inspection_id, i.inspection_date, i.return_count,
             i.summary_score, i.is_unfit,
-            v.asset_no, v.plate_no, v.plate_province, v.brand,
-            o.name AS org_name, f.unfit_threshold
+            i.plate_snapshot, i.plate_province_snapshot, i.asset_no_snapshot,
+            i.org_abbr_snapshot, i.org_name_snapshot, i.unit_abbr_snapshot, i.division_snapshot, i.section_snapshot,
+            v.asset_no, v.plate_no, v.plate_province, v.brand, v.orgid,
+            o.name AS org_name, o.abbr AS org_abbr, ou.name AS unit_name, ou.abbr AS unit_abbr,
+            f.unfit_threshold
      FROM chk_inspections i
      JOIN chk_checkupplan p ON p.id = i.plan_id
      JOIN chk_vehicles v ON v.vehicle_id = p.vehicle_id
      LEFT JOIN chk_organize o ON o.costctr = v.orgid
+     LEFT JOIN chk_orgunit ou ON ou.unit_id = v.unit_id
      LEFT JOIN chk_forms f ON f.id = v.form_id
      WHERE i.inspection_id = :id`,
     { replacements: { id: inspectionId } },
   );
   if (!head.length) return null;
   const row = head[0];
+
+  // ทะเบียน จังหวัด หมายเลข กฟผ. และหน่วยงานเจ้าของ ใช้กฎเดียวกับใบรายงาน PDF (2026-12-15)
+  //   ส่งผลแล้วใช้ค่าที่จดไว้ตอนส่งผล ยังไม่มีค่าที่จดไว้ใช้ข้อมูลปัจจุบันของรถ
+  //   (frontend/src/utils/pdfGenerator.js vehicleIdentity และ services/unitLabel.js ownerOf)
+  // อีเมลทุกฉบับส่งหลังส่งผลแล้ว ปกติจึงได้ค่าที่จดไว้ ถ้ารถย้ายสังกัดหรือเปลี่ยนทะเบียนภายหลัง อีเมลยังตรงกับ PDF
+  const pick = (snapshot, live) => (snapshot !== null && snapshot !== undefined && snapshot !== "" ? snapshot : live);
+  const owner = ownerOf(
+    {
+      orgid: row.orgid,
+      organization: row.org_name || row.org_abbr ? { name: row.org_name, abbr: row.org_abbr } : null,
+      unit: row.unit_name || row.unit_abbr ? { name: row.unit_name, abbr: row.unit_abbr } : null,
+    },
+    row,
+  );
 
   const [signers] = await sequelize.query(
     `SELECT s.order_approve, s.signer_role, s.status, s.assigned_by,
@@ -83,11 +102,13 @@ async function loadContext(inspectionId) {
       return_count: row.return_count,
     },
     vehicle: {
-      asset_no: row.asset_no,
-      plate_no: row.plate_no,
-      plate_province: row.plate_province,
+      asset_no: pick(row.asset_no_snapshot, row.asset_no),
+      plate_no: pick(row.plate_snapshot, row.plate_no),
+      plate_province: pick(row.plate_province_snapshot, row.plate_province),
       brand: row.brand,
-      orgName: row.org_name,
+      // ตัวย่อแบบเดียวกับใบ PDF: หน่วยงานจริงชั้นลึกสุด (แผนก > กอง > ฝ่าย) และฝ่ายที่สังกัด
+      unitLabel: owner.unit,
+      orgLabel: owner.org,
     },
     result: {
       total: row.summary_score === null ? null : Number(row.summary_score),

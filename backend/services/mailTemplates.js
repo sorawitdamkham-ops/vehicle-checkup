@@ -15,7 +15,7 @@
 // ป้ายบทบาทของขั้นตอนเดิม (ลงนาม 3 คนตามลำดับ)
 const ROLE_LABEL = {
   1: "ผู้ตรวจสภาพยานพาหนะ",
-  2: "ผู้ตรวจสอบ (ตัวแทนหน่วยงานเจ้าของรถ)",
+  2: "ผู้ตรวจสอบ (ตัวแทนหน่วยงานเจ้าของยานพาหนะ)",
   3: "ผู้รับรองผล (กพน-ห.)",
 };
 
@@ -64,9 +64,11 @@ function vehicleLines(ctx) {
 
   return [
     ["ทะเบียน", plateOf(vehicle)],
-    ["เลขครุภัณฑ์ (กฟผ.)", dash(vehicle.asset_no)],
+    ["หมายเลข กฟผ.", dash(vehicle.asset_no)],
     ["ยี่ห้อ", dash(vehicle.brand)],
-    ["หน่วยงานเจ้าของรถ", dash(vehicle.orgName)],
+    // หน่วยงานจริงของยานพาหนะคู่กับฝ่าย แบบเดียวกับใบรายงาน PDF (ค่าที่จดไว้ตอนส่งผล services/signerNotify.js)
+    ["หน่วยงานเจ้าของยานพาหนะ", dash(vehicle.unitLabel)],
+    ["ฝ่าย", dash(vehicle.orgLabel)],
     ["วันที่ตรวจ", thaiDate(inspection.inspection_date)],
     // คะแนนสรุปถูกเขียนตอนปิดงานเท่านั้น ก่อนหน้านั้นยังไม่มีคะแนนที่เป็นทางการ
     // จึงไม่แสดงผลผ่าน/ไม่ผ่านคู่กับคะแนนว่าง ซึ่งจะอ่านแล้วเข้าใจผิด
@@ -105,6 +107,18 @@ function htmlTable(pairs) {
         <td style="padding:6px 0;color:#111;font-weight:500">${esc(v)}</td>
       </tr>`).join("");
   return `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:15px">${rows}</table>`;
+}
+
+// รายชื่อผู้ลงนามและผู้อนุมัติ: บทบาทบรรทัดบน (ตัวเล็กสีเทา) ชื่อและสถานะบรรทัดล่าง
+// ไม่วางซ้ายขวาแบบ htmlTable เพราะป้าย "ผู้ตรวจ/ผู้แทนหน่วยงานเจ้าของยานพาหนะ" ยาวมาก
+// บนจอมือถือจะดันช่องชื่อจนเหลือบรรทัดละ 2-3 ตัวอักษร (โปรแกรมอ่านเมลหลายตัวไม่รองรับ media query จึงจัดแบบเดียวทุกจอ)
+function htmlPeople(pairs) {
+  const rows = pairs.map(([role, who]) => `
+      <div style="padding:6px 0;border-bottom:1px solid #f0f0f0">
+        <div style="color:#555;font-size:13px">${esc(role)}</div>
+        <div style="color:#111;font-weight:500;font-size:15px">${esc(who)}</div>
+      </div>`).join("");
+  return `<div>${rows}</div>`;
 }
 
 function htmlShell({ title, noticeHtml, bodyHtml, link, linkLabel = "เปิดหน้าลงนาม" }) {
@@ -187,7 +201,7 @@ function signerAssigned(ctx) {
       <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
       ${htmlTable(info)}
       <div style="font-weight:600;margin:20px 0 8px">ลำดับผู้ลงนาม</div>
-      ${htmlTable(signerLines(ctx))}
+      ${htmlPeople(signerLines(ctx))}
       <div style="margin-top:20px;padding:12px 14px;background:#eff6ff;border-left:4px solid #3b82f6;
                   font-size:14px;line-height:1.6;color:#1e3a5f">
         ${esc(note)}
@@ -262,7 +276,7 @@ function signerTurn(ctx) {
       <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
       ${htmlTable(info)}
       <div style="font-weight:600;margin:20px 0 8px">${SIGNERS_HEADING}</div>
-      ${htmlTable(signerLines(ctx))}`,
+      ${htmlPeople(signerLines(ctx))}`,
   });
 
   return { subject, text, html };
@@ -306,7 +320,7 @@ function approvalRequest(ctx) {
       <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
       ${htmlTable(info)}
       <div style="font-weight:600;margin:20px 0 8px">${SIGNERS_HEADING}</div>
-      ${htmlTable(signerLines(ctx))}
+      ${htmlPeople(signerLines(ctx))}
       <div style="margin-top:20px;padding:12px 14px;background:#eff6ff;border-left:4px solid #3b82f6;
                   font-size:14px;line-height:1.6;color:#1e3a5f">${esc(note)}</div>`,
   });
@@ -349,7 +363,7 @@ function inspectionApproved(ctx) {
       <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
       ${htmlTable(info)}
       <div style="font-weight:600;margin:20px 0 8px">${SIGNERS_HEADING}</div>
-      ${htmlTable(signerLines(ctx))}
+      ${htmlPeople(signerLines(ctx))}
       <div style="margin-top:20px;padding:12px 14px;background:#f0fdf4;border-left:4px solid #16a34a;
                   font-size:14px;line-height:1.6;color:#14532d">${esc(note)}</div>`,
   });
@@ -474,7 +488,7 @@ function inspectionReturned(ctx) {
       <div style="font-weight:600;margin:0 0 8px">รายละเอียดยานพาหนะ</div>
       ${htmlTable(info)}
       <div style="font-weight:600;margin:20px 0 8px">${SIGNERS_HEADING}</div>
-      ${htmlTable(signerLines(ctx))}
+      ${htmlPeople(signerLines(ctx))}
       <div style="margin-top:20px;padding:12px 14px;background:#fff7ed;border-left:4px solid #f59e0b;
                   font-size:14px;line-height:1.7;color:#7c2d12">${esc(note)}</div>`,
   });
